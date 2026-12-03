@@ -333,9 +333,11 @@ fun AutoConfigDialog(
                     }
 
                     // 2. Chuỗi hoạt động ngày theo thứ tự: Dã Tẩu, Sát Thủ -> Phó Bản
-                    val dtStChecked = draft.dt || draft.st
-                    AutoCheckRow("Dã Tẩu, Sát Thủ", dtStChecked, "auto_check_dt_st") { checked ->
-                        draft = draft.copy(dt = checked, st = checked)
+                    AutoCheckRow("Dã Tẩu", draft.dt, "auto_check_dt") { checked ->
+                        draft = draft.copy(dt = checked)
+                    }
+                    AutoCheckRow("Sát Thủ", draft.st, "auto_check_st") { checked ->
+                        draft = draft.copy(st = checked)
                     }
                     AutoCheckRow("Mua LBDT", draft.ldtMua, "auto_check_ldtMua") {
                         draft = draft.copy(ldtMua = it)
