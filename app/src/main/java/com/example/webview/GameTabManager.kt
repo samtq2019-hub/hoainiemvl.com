@@ -1888,6 +1888,41 @@ class GameTabManager(
         }
     }
 
+    private fun postGameAlert(title: String, text: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.POST_NOTIFICATIONS
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) return
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(
+                    android.app.NotificationChannel(
+                        "boss_drop_alert",
+                        "Thông báo rơi đồ",
+                        android.app.NotificationManager.IMPORTANCE_DEFAULT
+                    )
+                )
+            }
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            val pi = android.app.PendingIntent.getActivity(
+                context, 0, launch,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val n = androidx.core.app.NotificationCompat.Builder(context, "boss_drop_alert")
+                .setContentTitle(title.take(80))
+                .setContentText(text.take(200))
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text.take(400)))
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(7000 + (System.currentTimeMillis() % 900).toInt(), n)
+        } catch (_: Exception) {
+        }
+    }
+
     inner class AndroidGameBridge(private val tabIndex: Int) {
         @JavascriptInterface
         fun onInGameDetected(idx: Int) {
@@ -1999,6 +2034,11 @@ class GameTabManager(
                     }
                 } catch (_: Exception) {}
             }
+        }
+
+        @JavascriptInterface
+        fun onGameAlert(idx: Int, title: String, text: String) {
+            mainHandler.post { postGameAlert(title, text) }
         }
 
         @JavascriptInterface
