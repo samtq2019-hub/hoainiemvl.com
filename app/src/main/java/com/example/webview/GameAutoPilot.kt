@@ -5661,6 +5661,191 @@ class GameAutoPilot(
       unlockModal();
     }
   }
+  // ===== Di thuyen Phong Lang Do: mo tab Nhiem vu -> "Di thuyen" -> bam "Len thuyen" =====
+  async function startBoatTrip() {
+    var out = { ok: false, left: -1, why: '' };
+    if (!canRunHiddenConsumable()) { out.why = 'ban'; return out; }
+    var isShown = function (el) { return isDomUsable(el); };
+    var getQuestRoot = function () {
+      var md = document.getElementById('modal');
+      if (md && !md.classList.contains('hidden')) return document.getElementById('mBody') || md;
+      var pIds = ['t-quest', 'p-quest', 'questPane', 'questTab', 'nvPane'];
+      for (var pi = 0; pi < pIds.length; pi++) {
+        var pe = document.getElementById(pIds[pi]);
+        if (pe && isShown(pe)) return pe;
+      }
+      return null;
+    };
+    var findByLabel = function (root, label, btnOnly) {
+      if (!root) return null;
+      var sel = btnOnly
+        ? 'button, [role="button"], .btn'
+        : 'button, [role="tab"], [role="button"], .tab, .qtab, li, a, div, span';
+      var els = root.querySelectorAll(sel);
+      var cap = Math.min(els.length, 400);
+      for (var i = 0; i < cap; i++) {
+        var el = els[i];
+        if (!el || !isShown(el) || el.disabled || el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
+        if (el.closest && el.closest('#tabs, #u20bar, #modeSw, #mswMenu')) continue;
+        if (el.children && el.children.length > 3) continue;
+        if (cleanUiLabel(el.textContent || '') === label) return el;
+      }
+      return null;
+    };
+    var prevTabBtn = document.querySelector('#tabs .on, #tabs .active, #tabs [aria-selected="true"], #u20bar .on, #u20bar .active');
+    var qBtn = findGameNavButton('quest');
+    var openedMoreBtn = null;
+    lockModal(14000);
+    stealthObj().enter();
+    try {
+      var root = getQuestRoot();
+      if (!root) {
+        if (!qBtn) {
+          var mb = findMoreNavButton();
+          if (mb) {
+            openedMoreBtn = mb;
+            try { mb.click(); } catch (eMb) {}
+            await sleep(240);
+            qBtn = findGameNavButton('quest');
+          }
+        }
+        if (!qBtn) { out.why = 'no_quest_btn'; return out; }
+        try { qBtn.click(); } catch (eQ0) { try { dispatchRealUiClick(qBtn); } catch (eQ1) {} }
+        var wEnd = Date.now() + 1800;
+        while (Date.now() < wEnd) {
+          await sleep(100);
+          root = getQuestRoot();
+          if (root) break;
+        }
+      }
+      if (!root) { out.why = 'no_panel'; return out; }
+      try { stealthObj().hideNode(root); } catch (eH) {}
+      var boatItem = findByLabel(root, 'di thuyen', false);
+      if (boatItem) {
+        try { boatItem.click(); } catch (eB0) { try { dispatchRealUiClick(boatItem); } catch (eB1) {} }
+        await sleep(420);
+        root = getQuestRoot() || root;
+      }
+      var txt = noAccent(root.textContent || '').replace(/\s+/g, ' ');
+      var mLeft = /chuyen con hom nay\s*(\d+)\s*\/\s*(\d+)/.exec(txt);
+      if (mLeft) out.left = parseInt(mLeft[1], 10);
+      if (mLeft && out.left <= 0) { out.why = 'het_luot'; return out; }
+      var go = findByLabel(root, 'len thuyen', true);
+      if (!go) { out.why = 'no_go_btn'; return out; }
+      try { go.click(); } catch (eG0) { try { dispatchRealUiClick(go); } catch (eG1) {} }
+      await sleep(900);
+      out.ok = true;
+      return out;
+    } catch (eBt) {
+      out.why = 'err';
+      return out;
+    } finally {
+      try {
+        var mdEnd = document.getElementById('modal');
+        if (mdEnd && !mdEnd.classList.contains('hidden')) {
+          await closeModalCleanly(mdEnd);
+        } else if (prevTabBtn && prevTabBtn.isConnected && prevTabBtn !== qBtn) {
+          try { prevTabBtn.click(); } catch (ePr) {}
+        }
+        if (openedMoreBtn && openedMoreBtn.isConnected) {
+          var popB = document.querySelector('#u20pop, .u20-pop, .u20-more, .more-menu, [data-more-pop]');
+          if (popB && isDomUsable(popB)) { try { openedMoreBtn.click(); } catch (eMp) {} }
+        }
+      } catch (eCl) {}
+      stealthObj().leave();
+      unlockModal();
+    }
+  }
+
+  // ===== Doc nhat ky "He thong" cua game: ha boss -> thong bao do roi + ket thuc khung Boss HK som =====
+  function sysAlert(title, text) {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.onGameAlert) {
+        window.AndroidBridge.onGameAlert(TAB, String(title || ''), String(text || ''));
+      }
+    } catch (eAl) {}
+  }
+
+  function flushBossKill(k) {
+    try {
+      var S = A.sysLog;
+      if (!S || !k || k.done) return;
+      k.done = true;
+      var t0 = k.t - 6000, t1 = k.t + 12000;
+      var counts = {}, order = [];
+      for (var i = 0; i < S.items.length; i++) {
+        var it = S.items[i];
+        if (it.t < t0 || it.t > t1) continue;
+        if (!counts[it.name]) { counts[it.name] = 0; order.push(it.name); }
+        counts[it.name]++;
+      }
+      if (!order.length) return;
+      var parts = [];
+      for (var j = 0; j < order.length; j++) {
+        parts.push(counts[order[j]] > 1 ? (order[j] + ' x' + counts[order[j]]) : order[j]);
+      }
+      sysAlert(k.title, 'Roi: ' + parts.join(', '));
+    } catch (eFl) {}
+  }
+
+  function onSysLogLine(rawText) {
+    var raw = String(rawText || '').replace(/\s+/g, ' ').trim();
+    if (!raw || raw.length > 160) return;
+    var na = noAccent(raw).replace(/^[^a-z0-9]+/, '');
+    if (!na || na.indexOf(':') >= 0) return;   // dong chat nguoi choi co dang "Ten: noi dung" -> bo qua
+    var now = Date.now();
+    var S = A.sysLog || (A.sysLog = { seen: {}, items: [] });
+    if (S.seen[na] && now - S.seen[na] < 250) return;   // cung 1 dong bi nhan doi tu 2 khung chat
+    S.seen[na] = now;
+    var keys = Object.keys(S.seen);
+    if (keys.length > 80) { S.seen = {}; }
+    while (S.items.length && now - S.items[0].t > 40000) S.items.shift();
+
+    if (na.indexOf('nhat duoc ') === 0) {
+      var rest = na.substring(10);
+      if (!rest || /^[0-9]/.test(rest)) return;   // tien / KNB / so luong: bo qua
+      var m = /nh[^\s]*t\s+đ[^\s]*c\s+(.+)$/i.exec(raw);
+      var name = (m && m[1]) ? m[1].trim() : raw;
+      S.items.push({ t: now, name: name.substring(0, 60) });
+      return;
+    }
+    if (na.indexOf('ha ') === 0) {
+      var isHk = na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || /\bhk\b/.test(na));
+      var k = { t: now, title: raw.substring(0, 80), done: false };
+      setTimeout(function () { flushBossKill(k); }, 12000);
+      if (isHk && getActiveBossHkSlot()) {
+        markBossHkSlotDone();
+        note('Boss Hoang Kim bi danh bai (nhat ky he thong) -> ket thuc khung uu tien, ve che do truoc');
+      }
+    }
+  }
+
+  function installSysLogWatcher() {
+    var now = Date.now();
+    if (A.sysWatchAt && now - A.sysWatchAt < 30000) return;
+    A.sysWatchAt = now;
+    var ids = ['chatLines', 'u20lines', 'logBox', 'u20log'];
+    for (var i = 0; i < ids.length; i++) {
+      var c = document.getElementById(ids[i]);
+      if (!c || c.__vlmSysW) continue;
+      try {
+        var mo = new MutationObserver(function (muts) {
+          for (var a = 0; a < muts.length; a++) {
+            var added = muts[a].addedNodes;
+            for (var b = 0; b < added.length; b++) {
+              var nd = added[b];
+              if (nd && nd.nodeType === 1) {
+                try { onSysLogLine(nd.textContent || ''); } catch (eLn) {}
+              }
+            }
+          }
+        });
+        mo.observe(c, { childList: true });
+        c.__vlmSysW = true;
+      } catch (eOb) {}
+    }
+  }
+
   function findGuildConfirmButton(excludeBtn) {
     var isRectVisible = function (el) { return isDomUsable(el); };
 
@@ -6491,6 +6676,7 @@ class GameAutoPilot(
     }
     var stCon = A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && !stXong();
 
+    try { installSysLogWatcher(); } catch (eSw) {}
     var onBoatNow = !!(stFresh && A.st.noi === 'thuyen');
     var pldSkipped = !!(A.cool.pld_skip && now < A.cool.pld_skip);
     var pldRawCon = !!(onBoatNow || (I.pldCon > 0));
@@ -6500,6 +6686,22 @@ class GameAutoPilot(
         A.cool.pld_skip = now + 10 * 60000;
         A.pldIdleSince = 0;
         note('Phong Lang Do chua mo chuyen thuyen -> tam bo qua 10p de chuyen tiep hoat dong');
+      }
+      // Tu bam "Len thuyen" khi con chuyen (Phong Lang Do) va Da Tau / Sat Thu da xong
+      if (!A.boatBusy && now - (A.boatTryAt | 0) > 20000 && ranh() && !isUserControlling(3500) && !getActiveBossHkSlot()) {
+        A.boatTryAt = now;
+        A.boatBusy = true;
+        try {
+          var boatRes = await startBoatTrip();
+          if (boatRes.ok) {
+            note('Len thuyen Phong Lang Do (con ' + (boatRes.left >= 0 ? boatRes.left : '?') + ' chuyen)');
+            A.pldIdleSince = 0;
+          } else if (boatRes.why === 'het_luot') {
+            A.cool.pld_skip = Date.now() + 30 * 60000;
+            note('Phong Lang Do: het chuyen hom nay -> bo qua 30p');
+          }
+        } catch (eBoat) {}
+        A.boatBusy = false;
       }
     } else {
       A.pldIdleSince = 0;
@@ -6511,6 +6713,16 @@ class GameAutoPilot(
     // Khi info() tam mat ket noi (fallback) va dang o Che do Nhiệm Vụ / Phó Bản hoặc Dã Tẩu chưa xong:
     // TUYỆT ĐỐI không phán bừa dailyDone=true để nhảy nhầm vào Leo Tháp rồi lại nhảy ra.
     var fallbackHoldDaily = !!(I._fallback && !forceOnlyTower && (mode === 'quest' || mode === 'dg' || A.cfg.dt || A.cfg.pb));
+    // Da xong het hoat dong va dang o Leo Thap: khoa o thap toi het ngay (00:00 GMT+7).
+    // Khong roi thap de quet lai hoat dong nua, chi roi khi toi gio Boss Hoang Kim (xu ly o muc 3 ben duoi).
+    var towerQuietCfg = !!(!forceOnlyTower && A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm);
+    var towerQuietDay = vnTradeDay();
+    if (towerQuietCfg && inTowerRightNow && !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon) {
+      A.towerQuietDay = towerQuietDay;
+    }
+    if (towerQuietCfg && inTowerRightNow && A.towerQuietDay === towerQuietDay && !I.dead && !I.sat && !I.dg) {
+      dtCon = false; stCon = false; pldCon = false; pbCon = false;
+    }
     var dailyDone = !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon;
     var afterTowerActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm) && dailyDone;
     var afterFarmActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && !afterTowerActive && (A.cfg.afterDailyFarm || A.cfg.farmMap)) && dailyDone;
@@ -6578,6 +6790,12 @@ class GameAutoPilot(
         }
         return;
       }
+    }
+
+    // Dang tren thuyen Phong Lang Do (khoang 4 phut/chuyen): de yen cho den khi xuong thuyen, khong doi che do
+    if (onBoatNow && !I.dead) {
+      ensureGameAutoOn(false);
+      return;
     }
 
     if (fallbackHoldDaily) return;
