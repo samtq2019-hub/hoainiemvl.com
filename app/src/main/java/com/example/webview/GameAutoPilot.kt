@@ -1128,6 +1128,7 @@ class GameAutoPilot(
     if (!isSatThuEvent && (na.indexOf('ha boss hoang kim') >= 0 || na.indexOf('boss hoang kim') >= 0) &&
         (na.indexOf('ha ') >= 0 || na.indexOf('xong') >= 0 || na.indexOf('tieu diet') >= 0 || na.indexOf('da ha') >= 0)) {
       addBossHkKillCountToday();
+      markBossHkSlotDone();
     }
 
     var now = Date.now();
@@ -1544,7 +1545,7 @@ class GameAutoPilot(
   // 4 mốc Boss Hoàng Kim theo giờ Việt Nam (GMT+7): 12:00, 15:30, 19:30, 22:00
   // Cửa sổ ưu tiên: trước 1 phút đến sau 20 phút (ví dụ 11:59 -> 12:20)
   var BOSS_HK_SLOTS_MIN = [12 * 60, 15 * 60 + 30, 19 * 60 + 30, 22 * 60];
-  function getActiveBossHkSlot() {
+  function getBossHkSlotRaw() {
     var v = new Date(Date.now() + 7 * 3600e3);
     var curMin = v.getUTCHours() * 60 + v.getUTCMinutes();
     for (var i = 0; i < BOSS_HK_SLOTS_MIN.length; i++) {
@@ -1555,6 +1556,25 @@ class GameAutoPilot(
       }
     }
     return null;
+  }
+  var bossHkDoneKey = function () {
+    var who = dayWho();
+    return 'vlm_auto_bosshk_done' + (who ? '_' + who : '');
+  };
+  // Đã hạ Boss trong khung giờ này -> kết thúc ưu tiên sớm, không chờ hết 20 phút
+  function markBossHkSlotDone() {
+    try {
+      var s = getBossHkSlotRaw();
+      if (s) localStorage.setItem(bossHkDoneKey(), s);
+    } catch (eMd) {}
+  }
+  function getActiveBossHkSlot() {
+    var s = getBossHkSlotRaw();
+    if (!s) return null;
+    try {
+      if (localStorage.getItem(bossHkDoneKey()) === s) return null;
+    } catch (eGd) {}
+    return s;
   }
 
   var bossHkPrevKey = function () {
