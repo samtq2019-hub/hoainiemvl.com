@@ -88,6 +88,12 @@ fun AutoConfigDialog(
     var lbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.lbMua.toString()) }
     var knbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.knbMua.toString()) }
     var knbGiuText by remember(tabIndex) { mutableStateOf(currentConfig.knbGiu.toString()) }
+    var mailHourText by remember(tabIndex) { mutableStateOf(currentConfig.mailHour.toString()) }
+    var mailKeepText by remember(tabIndex) { mutableStateOf(currentConfig.mailKeepKnb.toString()) }
+    var craftMaxText by remember(tabIndex) { mutableStateOf(currentConfig.craftMax.toString()) }
+    var craftLinesText by remember(tabIndex) { mutableStateOf(currentConfig.craftLines.toString()) }
+    var craftCapStrText by remember(tabIndex) { mutableStateOf(currentConfig.craftCapStr.toString()) }
+    var craftCapAgiText by remember(tabIndex) { mutableStateOf(currentConfig.craftCapAgi.toString()) }
     var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tabIndex, currentConfig.on) {
@@ -100,7 +106,13 @@ fun AutoConfigDialog(
         k2k = parseClamped(k2kText, AutoConfig.K2K_MAX),
         lbMua = parseClamped(lbMuaText, AutoConfig.LB_MUA_MAX),
         knbMua = parseClamped(knbMuaText, AutoConfig.KNB_MUA_MAX),
-        knbGiu = parseClamped(knbGiuText, AutoConfig.KNB_GIU_MAX)
+        knbGiu = parseClamped(knbGiuText, AutoConfig.KNB_GIU_MAX),
+        mailHour = parseClamped(mailHourText, 23),
+        mailKeepKnb = parseClamped(mailKeepText, AutoConfig.KNB_GIU_MAX),
+        craftMax = parseClamped(craftMaxText, 100).coerceAtLeast(1),
+        craftLines = parseClamped(craftLinesText, 6).coerceAtLeast(1),
+        craftCapStr = parseClamped(craftCapStrText, 100_000),
+        craftCapAgi = parseClamped(craftCapAgiText, 100_000)
     )
 
     Dialog(onDismissRequest = onDismiss) {
@@ -430,6 +442,207 @@ fun AutoConfigDialog(
                                 fontSize = 8.5.sp,
                                 modifier = Modifier.padding(top = 3.dp)
                             )
+                        }
+                    }
+
+                    // ===== Gửi thư về acc chính =====
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .testTag("auto_mail_section"),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xB80A110E),
+                        border = BorderStroke(1.dp, if (draft.mailOn) Color(0xFFE6C67A) else Color(0xFF334155))
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            AutoCheckRow("📨 Gửi thư về acc chính (KNB + đồ An Bang + gói mảnh)", draft.mailOn, "auto_check_mailOn") {
+                                draft = draft.copy(mailOn = it)
+                            }
+                            if (draft.mailOn) {
+                                AutoTextRow("Tên nhân vật acc chính (người nhận)", draft.mailTo, "VD: Age Sư Phụ", "auto_text_mailTo") {
+                                    draft = draft.copy(mailTo = it)
+                                }
+                                AutoNumberRow(
+                                    label = "Giờ gửi mỗi ngày (GMT+7)",
+                                    value = mailHourText,
+                                    suffix = "giờ — qua giờ mà chưa gửi thì lần mở app/đăng nhập gần nhất sẽ gửi",
+                                    max = 23,
+                                    testTag = "auto_num_mailHour"
+                                ) { mailHourText = it }
+                                AutoNumberRow(
+                                    label = "KNB chừa lại khi gửi",
+                                    value = mailKeepText,
+                                    suffix = "KNB — thử gửi hết trước, nếu game không cho thì chừa lại số này",
+                                    max = AutoConfig.KNB_GIU_MAX,
+                                    testTag = "auto_num_mailKeep"
+                                ) { mailKeepText = it }
+                                AutoCheckRow("Gửi KNB", draft.mailKnb, "auto_check_mailKnb") { draft = draft.copy(mailKnb = it) }
+                                AutoCheckRow("Gửi đồ có tên An Bang (trong túi)", draft.mailAnBang, "auto_check_mailAnBang") { draft = draft.copy(mailAnBang = it) }
+                                AutoCheckRow("Đóng gói + gửi gói mảnh Hoàng Kim (Lò rèn → Lò Hoàng Kim → Gói)", draft.mailGoi, "auto_check_mailGoi") { draft = draft.copy(mailGoi = it) }
+                                AutoCheckRow("Chạy thử: chỉ ghi nhật ký sẽ gửi gì, CHƯA gửi thật", draft.mailDry, "auto_check_mailDry") { draft = draft.copy(mailDry = it) }
+                                Text(
+                                    text = "Acc chính để tắt mục này. Lần đầu nên bật \"Chạy thử\", xem nhật ký rồi mới tắt chạy thử để gửi thật.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 8.5.sp,
+                                    modifier = Modifier.padding(top = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // ===== Tổ đội =====
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .testTag("auto_party_section"),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xB80A110E),
+                        border = BorderStroke(
+                            1.dp,
+                            if (draft.partyRole != AutoConfig.PARTY_OFF) Color(0xFF38BDF8) else Color(0xFF334155)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            Text(
+                                text = "👥 Tổ đội tự động",
+                                color = if (draft.partyRole != AutoConfig.PARTY_OFF) Color(0xFF7DD3FC) else Color(0xFF94A3B8),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                listOf(
+                                    AutoConfig.PARTY_OFF to "Tắt",
+                                    AutoConfig.PARTY_LEADER to "Chủ tổ đội (mời)",
+                                    AutoConfig.PARTY_MEMBER to "Thành viên (đồng ý)"
+                                ).forEach { (role, label) ->
+                                    val sel = draft.partyRole == role
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 38.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(if (sel) Color(0xFF0C4A6E) else Color(0xC7131E1A))
+                                            .border(1.dp, if (sel) Color(0xFF38BDF8) else Color(0xFF475569), RoundedCornerShape(6.dp))
+                                            .clickable { draft = draft.copy(partyRole = role) }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                                            .testTag("auto_party_role_$role"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                            fontSize = 9.5.sp,
+                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                            if (draft.partyRole == AutoConfig.PARTY_LEADER) {
+                                AutoTextRow(
+                                    "Danh sách tên cần mời (cách nhau bằng dấu phẩy)",
+                                    draft.partyInvite,
+                                    "VD: Lâm Huynh, Age Sư Phụ",
+                                    "auto_text_partyInvite"
+                                ) { draft = draft.copy(partyInvite = it) }
+                            }
+                            if (draft.partyRole == AutoConfig.PARTY_MEMBER) {
+                                AutoTextRow(
+                                    "Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)",
+                                    draft.partyLeader,
+                                    "VD: Age Ông Ngoại",
+                                    "auto_text_partyLeader"
+                                ) { draft = draft.copy(partyLeader = it) }
+                                Text(
+                                    text = "Tự động bỏ tích \"Tự từ chối lời mời tổ đội\" nếu đang bật.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 8.5.sp,
+                                    modifier = Modifier.padding(top = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // ===== Chế phôi + khảm dòng =====
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .testTag("auto_craft_section"),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xB80A110E),
+                        border = BorderStroke(1.dp, if (draft.craftOn) Color(0xFFC084FC) else Color(0xFF334155))
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            AutoCheckRow("🔨 Chế phôi Tím + khảm dòng (đồ trắng/xanh cấp 10)", draft.craftOn, "auto_check_craftOn") {
+                                draft = draft.copy(craftOn = it)
+                            }
+                            if (draft.craftOn) {
+                                AutoCheckRow("Chạy thử: chỉ ghi nhật ký sẽ chế/khảm gì, CHƯA tốn tài nguyên", draft.craftDry, "auto_check_craftDry") {
+                                    draft = draft.copy(craftDry = it)
+                                }
+                                AutoNumberRow(
+                                    label = "Số món chế tối đa mỗi ngày",
+                                    value = craftMaxText,
+                                    suffix = "món (Huyền Tinh c5 → 6 dòng 100%)",
+                                    max = 100,
+                                    testTag = "auto_num_craftMax"
+                                ) { craftMaxText = it }
+                                AutoNumberRow(
+                                    label = "Số dòng cần khảm mỗi phôi (1–6)",
+                                    value = craftLinesText,
+                                    suffix = "dòng (khảm c10, không có thì c9, chỉ khi tỉ lệ 100%)",
+                                    max = 6,
+                                    testTag = "auto_num_craftLines"
+                                ) { craftLinesText = it }
+                                AutoNumberRow(
+                                    label = "Trần yêu cầu Sức mạnh (0 = theo điểm tiềm năng hiện có)",
+                                    value = craftCapStrText,
+                                    suffix = "chỉ lấy đồ yêu cầu ≤ mức này",
+                                    max = 100_000,
+                                    testTag = "auto_num_craftCapStr"
+                                ) { craftCapStrText = it }
+                                AutoNumberRow(
+                                    label = "Trần yêu cầu Thân pháp (0 = theo điểm tiềm năng hiện có)",
+                                    value = craftCapAgiText,
+                                    suffix = "chỉ lấy đồ yêu cầu ≤ mức này",
+                                    max = 100_000,
+                                    testTag = "auto_num_craftCapAgi"
+                                ) { craftCapAgiText = it }
+                                Text(
+                                    text = "Mỗi loại đồ: chọn hệ được chế và các dòng khảm theo thứ tự ưu tiên (bấm lần lượt, số trên chip là thứ tự). Loại nào chưa chọn dòng thì không khảm.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 8.5.sp,
+                                    modifier = Modifier.padding(vertical = 3.dp)
+                                )
+                                val elemMap = AutoConfig.parseKv(draft.craftElems)
+                                val prefMap = AutoConfig.parseKv(draft.craftPrefs)
+                                AutoConfig.CRAFT_TYPES.forEach { (typeKey, typeLabel) ->
+                                    CraftTypeRow(
+                                        label = typeLabel,
+                                        elem = elemMap[typeKey] ?: "ANY",
+                                        prefs = (prefMap[typeKey] ?: "").split(',').filter { it.isNotBlank() },
+                                        testTag = "auto_craft_" + typeKey,
+                                        onElem = { e ->
+                                            draft = draft.copy(craftElems = AutoConfig.buildKv(elemMap + (typeKey to e)))
+                                        },
+                                        onPrefs = { list ->
+                                            draft = draft.copy(craftPrefs = AutoConfig.buildKv(prefMap + (typeKey to list.joinToString(","))))
+                                        }
+                                    )
+                                }
+                                Text(
+                                    text = "Lần đầu nên để \"Chạy thử\" bật, xem nhật ký thấy đúng món rồi mới tắt để chế thật.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 8.5.sp,
+                                    modifier = Modifier.padding(top = 3.dp)
+                                )
+                            }
                         }
                     }
 
@@ -1390,6 +1603,102 @@ private fun AutoNumberRow(
             text = "tối đa $max",
             color = Color(0xFF64748B),
             fontSize = 8.sp
+        )
+    }
+}
+
+@Composable
+private fun CraftChip(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) Color(0xFF581C87) else Color(0xC7131E1A))
+            .border(1.dp, if (selected) Color(0xFFC084FC) else Color(0xFF475569), RoundedCornerShape(6.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else Color(0xFFCBD5E1),
+            fontSize = 9.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CraftTypeRow(
+    label: String,
+    elem: String,
+    prefs: List<String>,
+    testTag: String,
+    onElem: (String) -> Unit,
+    onPrefs: (List<String>) -> Unit
+) {
+    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Text(text = label, color = Color(0xFFE9D5FF), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            AutoConfig.CRAFT_ELEMS.forEach { (key, name) ->
+                CraftChip("Hệ: " + name, elem == key, testTag + "_elem_" + key) { onElem(key) }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            AutoConfig.CRAFT_LINES.forEach { (key, name) ->
+                val idx = prefs.indexOf(key)
+                CraftChip(
+                    text = if (idx >= 0) (idx + 1).toString() + "· " + name else name,
+                    selected = idx >= 0,
+                    tag = testTag + "_line_" + key
+                ) {
+                    onPrefs(if (idx >= 0) prefs.filterNot { it == key } else prefs + key)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoTextRow(
+    label: String,
+    value: String,
+    hint: String,
+    testTag: String,
+    onChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.padding(vertical = 3.dp)) {
+        Text(text = label, color = Color(0xFFCBD5E1), fontSize = 10.sp)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            placeholder = { Text(hint, color = Color(0xFF64748B), fontSize = 10.sp) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFFE6C67A),
+                unfocusedBorderColor = Color(0xFF475569),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            ),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag(testTag)
         )
     }
 }
