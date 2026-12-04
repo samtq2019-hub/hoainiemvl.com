@@ -562,7 +562,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-107"
+        const val SCRIPT_VER = "vlmauto-108"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7905,16 +7905,43 @@ class GameAutoPilot(
       }
       // chon do dinh kem
       var cells = mailGridCells(root);
-      var picked = [], pickedCells = [];
+      var picked = [], pickedCells = [], iconMemo = {}, skippedSame = 0;
+      var cellKey = function (el) {
+        try {
+          var im = el.querySelector('img');
+          var src = im ? (im.getAttribute('src') || '') : '';
+          var sty = String(el.getAttribute('style') || '');
+          return (src || sty.slice(0, 80)) + '|' + String(el.className || '');
+        } catch (eK) { return ''; }
+      };
       for (var c = 0; c < cells.length && picked.length < 10; c++) {
+        var ck = cellKey(cells[c]);
+        if (ck && iconMemo[ck] && iconMemo[ck].no) { skippedSame++; continue; }
+        if (ck && iconMemo[ck] && iconMemo[ck].yes) {
+          uiClick(cells[c]);
+          await sleep(90);
+          picked.push(iconMemo[ck].yes); pickedCells.push(cells[c]);
+          continue;
+        }
         var before = mailSelectedName(root);
         uiClick(cells[c]);
-        await sleep(170);
+        await sleep(110);
         var after = mailSelectedName(root);
         var fresh = (before && after.indexOf(before) === 0) ? after.slice(before.length).trim() : after;
-        if (mailWant(fresh || after)) { picked.push((fresh || after).slice(0, 40)); pickedCells.push(cells[c]); continue; }
-        if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(120); }
+        var nmC = (fresh || after);
+        if (mailWant(nmC)) {
+          picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]);
+          if (ck) iconMemo[ck] = { yes: nmC.slice(0, 40) };
+          continue;
+        }
+        if (ck) iconMemo[ck] = { no: 1 };
+        if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
       }
+      if (skippedSame > 0) note('[Thu] Bo qua nhanh ' + skippedSame + ' o co cung bieu tuong voi do khong gui');
+      try {
+        var selTxt = mailSelectedName(root);
+        note('[Thu] Cac mon dang chon trong khung: "' + selTxt.slice(0, 160) + '" (da chon ' + picked.length + ' o)');
+      } catch (eSel) {}
       if (!picked.length && knbAmt <= 0) {
         if (firstLetter) note('[Thu] Khong co do An Bang / goi manh va khong co KNB de gui');
         break;
@@ -8709,6 +8736,7 @@ class GameAutoPilot(
       syncDailyDoneFlags(Ipre);
       var inBusyZone = !!(Ipre.dg || Ipre.tower || Ipre.sat || Ipre.dead || isInTowerNow());
       if (!inBusyZone && !A.staleState && A.cfg.on && (A.cfgSeq | 0) === runSeq) {
+        if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(guiThuTick, 'guiThu'); }
         var modalTasks = A.cfg.thapNeDon ? [
           [khan, 'khan'],
           [muaVatPhamBangHoi, 'bangHoi'],
@@ -8727,7 +8755,6 @@ class GameAutoPilot(
           if (!await safeStep(modalTasks[mi][0], modalTasks[mi][1])) break;
         }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(toDoiTick, 'toDoi'); }
-        if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(guiThuTick, 'guiThu'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(craftTick, 'chePhoi'); }
         // Neu vua doi LBDT/Goi Phuc Duyen tu Bang Hoi -> mo Phuc Duyen / mua bo sung ngay
         if (!A.cfg.thapNeDon && A.cfg.pd && A.cfg.on && (A.cfgSeq | 0) === runSeq) {
