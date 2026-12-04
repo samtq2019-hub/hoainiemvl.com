@@ -562,7 +562,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-105"
+        const val SCRIPT_VER = "vlmauto-107"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7380,7 +7380,20 @@ class GameAutoPilot(
   }
   // Bam nut tren thanh menu duoi (Hanh trang, Lo ren, To doi, He thong, Nhan vat). Bang mo ra co the la modal HOAC bang ben duoi.
   var UI_NAV_DATA_N = { 'lo ren': 'lr', 'bang hoi': 'bang' };
+  var UI_NAV_DATA_T = { 'lo ren': 'forge', 'hanh trang': 'inv', 'nhan vat': 'char', 'vo cong': 'skill', 'nhiem vu': 'quest' };
   function uiFindNavIcon(name) {
+    // Giao dien dien thoai (body.mob): thanh duoi la nav#tabs > button[data-t] co chu
+    try {
+      var tb = document.querySelectorAll('#tabs button, nav#tabs button');
+      var dt = UI_NAV_DATA_T[name] || '';
+      for (var k = 0; k < tb.length; k++) {
+        var b0 = tb[k];
+        if (!isVis(b0)) continue;
+        if (dt && b0.getAttribute('data-t') === dt) return b0;
+        var tt = uiNorm(b0.textContent || '');
+        if (tt === name || tt.indexOf(name) === 0) return b0;
+      }
+    } catch (eT) {}
     var list = document.querySelectorAll('button.vn-n21, .vn-n21[data-n]');
     var dn = UI_NAV_DATA_N[name] || '';
     var byTip = null;
@@ -7392,6 +7405,37 @@ class GameAutoPilot(
       if (!byTip && tip && tip.indexOf(name) === 0) byTip = el;
     }
     return byTip;
+  }
+  function forgeDiag() {
+    var out = [];
+    try {
+      var ic = uiFindNavIcon('lo ren');
+      out.push('nutLoRen=' + (ic ? ('co(' + (ic.getAttribute('data-n') || '') + ')') : 'khong'));
+      var f = document.getElementById('t-forge');
+      out.push('t-forge=' + (f ? (isVis(f) ? 'hien' : 'an') : 'khong co'));
+      var tl = document.querySelector('button.lrtile[data-fg="ht"]');
+      out.push('oLoHK=' + (tl ? (isVis(tl) ? 'hien' : 'an') : 'khong co'));
+      var nv = document.querySelectorAll('.vn-n21'), ns = [];
+      for (var i = 0; i < nv.length && ns.length < 14; i++) {
+        if (isVis(nv[i])) ns.push((nv[i].getAttribute('data-n') || '?') + ':' + uiNorm(nv[i].getAttribute('data-tip') || '').slice(0, 14));
+      }
+      out.push('thanhDuoi=[' + ns.join(', ') + ']');
+    } catch (e) { out.push('loi ' + e); }
+    return out.join(' ; ');
+  }
+  async function forgeFindHkTile() {
+    var finder = function () {
+      var tl = document.querySelector('button.lrtile[data-fg="ht"]');
+      if (tl && isVis(tl)) return tl;
+      return uiFindBtn(document, ['lo hoang kim'], { maxLen: 40 }) || uiFindRow(document, 'lo hoang kim', 6);
+    };
+    var lo = await uiWait(finder, 3000, 150);
+    if (lo) return lo;
+    // thu lai: bam nut Lo ren bang .click() thuong, doi lau hon
+    var ic = uiFindNavIcon('lo ren');
+    if (ic) { try { ic.click(); } catch (e) {} }
+    lo = await uiWait(finder, 4000, 150);
+    return lo;
   }
   async function uiOpenNav(name) {
     var b = uiFindNavIcon(name) || uiFindBtn(document, [name], { skipInModal: true, maxLen: 18 });
@@ -7710,12 +7754,8 @@ class GameAutoPilot(
     var root = await uiOpenNav('lo ren');
     if (!root) { note('[Thu] Khong thay nut "Lo ren"'); return 0; }
     root = null;
-    var lo = await uiWait(function () {
-      var tl = document.querySelector('button.lrtile[data-fg="ht"]');
-      if (tl && isVis(tl)) return tl;
-      return uiFindBtn(document, ['lo hoang kim'], { maxLen: 40 }) || uiFindRow(document, 'lo hoang kim', 6);
-    }, 3500, 150);
-    if (!lo) { note('[Thu] Khong thay "Lo Hoang Kim" (nhan vat co the chua mo khoa muc nay). Cac dong dang thay: ' + uiRowsDump(document, 30)); return 0; }
+    var lo = await forgeFindHkTile();
+    if (!lo) { note('[Thu] Khong thay "Lo Hoang Kim". Chan doan: ' + forgeDiag()); return 0; }
     uiClick(lo);
     await sleep(700);
     root = await uiWait(function () {
@@ -8268,12 +8308,8 @@ class GameAutoPilot(
         return null;
       }
     }
-    var lo = await uiWait(function () {
-      var tl = document.querySelector('button.lrtile[data-fg="ht"]');
-      if (tl && isVis(tl)) return tl;
-      return uiFindBtn(document, ['lo hoang kim'], { maxLen: 40 }) || uiFindRow(document, 'lo hoang kim', 6);
-    }, 3500, 150);
-    if (!lo) { note('[Che] Khong thay "Lo Hoang Kim" (nhan vat co the chua mo khoa muc nay). Cac dong dang thay: ' + uiRowsDump(document, 30)); return null; }
+    var lo = await forgeFindHkTile();
+    if (!lo) { note('[Che] Khong thay "Lo Hoang Kim". Chan doan: ' + forgeDiag()); return null; }
     uiClick(lo);
     await sleep(700);
     var ep = await uiWait(function () {
