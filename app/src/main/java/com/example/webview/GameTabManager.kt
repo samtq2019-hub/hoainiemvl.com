@@ -284,6 +284,10 @@ class GameTabManager(
         private const val RECOVERY_BASE_DELAY_MS = 3_000L
         private const val RECOVERY_ATTEMPT_BACKOFF_MS = 3_500L
         private const val RECOVERY_TAB_STAGGER_MS = 1_800L
+        private const val BOSS_DROP_LOG_MAX = 30
+        private const val BOSS_DROP_SUMMARY_LINES = 8
+        private const val BOSS_DROP_SUMMARY_ID = 6999
+        private const val BOSS_DROP_SUMMARY_CHANNEL = "boss_drop_summary"
         private const val CONSTRAINED_RAM_BYTES = 4L * 1024L * 1024L * 1024L
         private const val MOBILE_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 VoLamIdle/1.0"
@@ -1888,6 +1892,95 @@ class GameTabManager(
         }
     }
 
+    /** Một lần hạ boss của 1 tab, dùng cho thông báo tổng hợp. */
+    private data class BossDropEntry(
+        val atMs: Long,
+        val tab: Int,
+        val boss: String,
+        val gold: String,
+        val other: String
+    )
+
+    private val bossDropLog = ArrayDeque<BossDropEntry>()
+    private val bossDropLock = Any()
+
+    /**
+     * Nhận kết quả rơi đồ của 1 lần hạ boss.
+     * - Có đồ VÀNG  -> bắn thông báo riêng (có âm thanh) cho riêng món vàng đó.
+     * - Đồ xanh/trắng/khác -> KHÔNG bắn thông báo riêng, chỉ ghi vào thông báo TỔNG HỢP của mọi tab.
+     */
+    private fun handleBossDrop(tab: Int, boss: String, gold: String, other: String) {
+        if (gold.isBlank() && other.isBlank()) return
+        val entry = BossDropEntry(System.currentTimeMillis(), tab, boss.take(60), gold.take(160), other.take(160))
+        synchronized(bossDropLock) {
+            bossDropLog.addFirst(entry)
+            while (bossDropLog.size > BOSS_DROP_LOG_MAX) bossDropLog.removeLast()
+        }
+        if (gold.isNotBlank()) {
+            postGameAlert("⭐ Tab ${tab + 1} rơi ĐỒ VÀNG", "${boss.take(60)}\nĐồ vàng: ${gold.take(300)}")
+        }
+        postBossDropSummary()
+    }
+
+    /** Thông báo tổng hợp duy nhất (cập nhật tại chỗ, không rung/không kêu) cho tất cả tab đang chạy. */
+    private fun postBossDropSummary() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.POST_NOTIFICATIONS
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) return
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(
+                    android.app.NotificationChannel(
+                        BOSS_DROP_SUMMARY_CHANNEL,
+                        "Tổng hợp rơi đồ (tất cả tab)",
+                        android.app.NotificationManager.IMPORTANCE_LOW
+                    )
+                )
+            }
+            val entries = synchronized(bossDropLock) { bossDropLog.toList() }
+            if (entries.isEmpty()) return
+
+            val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            val goldCount = entries.count { it.gold.isNotBlank() }
+            val perTab = entries.groupBy { it.tab }.toSortedMap()
+
+            val inbox = androidx.core.app.NotificationCompat.InboxStyle()
+            for (e in entries.take(BOSS_DROP_SUMMARY_LINES)) {
+                val parts = mutableListOf<String>()
+                if (e.gold.isNotBlank()) parts.add("⭐ ${e.gold}")
+                if (e.other.isNotBlank()) parts.add(e.other)
+                inbox.addLine("${fmt.format(java.util.Date(e.atMs))} • Tab ${e.tab + 1} • ${e.boss}: ${parts.joinToString(" | ")}")
+            }
+            inbox.setBigContentTitle("Tổng hợp rơi đồ • ${perTab.size} tab")
+            inbox.setSummaryText("${entries.size} lượt hạ boss • $goldCount lượt có đồ vàng")
+
+            val tabSummary = perTab.entries.joinToString("  ") { (t, list) ->
+                "T${t + 1}:${list.size}" + (list.count { it.gold.isNotBlank() }.let { g -> if (g > 0) "⭐$g" else "" })
+            }
+
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            val pi = android.app.PendingIntent.getActivity(
+                context, 1, launch,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val n = androidx.core.app.NotificationCompat.Builder(context, BOSS_DROP_SUMMARY_CHANNEL)
+                .setContentTitle("Tổng hợp rơi đồ: ${entries.size} lượt • ⭐$goldCount vàng")
+                .setContentText(tabSummary)
+                .setStyle(inbox)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentIntent(pi)
+                .setOnlyAlertOnce(true)
+                .setOngoing(false)
+                .setAutoCancel(false)
+                .build()
+            nm.notify(BOSS_DROP_SUMMARY_ID, n)
+        } catch (_: Exception) {
+        }
+    }
+
     private fun postGameAlert(title: String, text: String) {
         try {
             if (Build.VERSION.SDK_INT >= 33 &&
@@ -2039,6 +2132,12 @@ class GameTabManager(
         @JavascriptInterface
         fun onGameAlert(idx: Int, title: String, text: String) {
             mainHandler.post { postGameAlert(title, text) }
+        }
+
+        /** Boss rơi đồ: gold = danh sách đồ vàng ("" nếu không có), other = đồ xanh/trắng/khác. */
+        @JavascriptInterface
+        fun onBossDrop(idx: Int, title: String, gold: String, other: String) {
+            mainHandler.post { handleBossDrop(tabIndex, title, gold, other) }
         }
 
         @JavascriptInterface
