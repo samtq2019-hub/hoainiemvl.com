@@ -562,7 +562,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-102"
+        const val SCRIPT_VER = "vlmauto-103"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7736,6 +7736,77 @@ class GameAutoPilot(
     return packed;
   }
 
+  // Hop xac nhan cua game sau khi bam "Gui thu": "Gui 2694 KNB cho <ten>?" [Dong y] [Huy]
+  function mailFindConfirm(to) {
+    var nTo = uiNorm(to);
+    var list = document.querySelectorAll('div, section, form, dialog');
+    var best = null, bl = 1e9;
+    for (var i = 0; i < list.length && i < 5000; i++) {
+      var el = list[i];
+      if (!isVis(el)) continue;
+      var t = uiNorm(el.textContent || '');
+      if (!t || t.length > 300) continue;
+      var looksConfirm = /gui [\d ]*knb cho /.test(t) ||
+        (t.indexOf(nTo) >= 0 && t.indexOf('gui') >= 0 && /(xac nhan|dong y|huy|khong)/.test(t));
+      if (!looksConfirm) continue;
+      if (!el.querySelector('button, [role="button"], a, .btn')) continue;
+      if (t.length < bl) { best = el; bl = t.length; }
+    }
+    return best;
+  }
+  function mailConfirmButtons(box) {
+    var bs = box.querySelectorAll('button, [role="button"], a, .btn');
+    var pos = null, neg = null, all = [];
+    for (var i = 0; i < bs.length; i++) {
+      if (!isVis(bs[i]) || bs[i].disabled) continue;
+      var t = uiNorm(bs[i].textContent || '');
+      all.push(t);
+      if (!neg && /^(huy|tu choi|khong|dong|thoat|no|cancel)$/.test(t)) neg = bs[i];
+      else if (!pos && /^(dong y|xac nhan|gui|gui di|ok|co|dong y gui|yes)$/.test(t)) pos = bs[i];
+    }
+    if (!pos && bs.length === 2) {
+      for (var j = 0; j < bs.length; j++) { if (bs[j] !== neg && isVis(bs[j])) { pos = bs[j]; break; } }
+    }
+    return { pos: pos, neg: neg, labels: all.join('/') };
+  }
+  async function mailHandleConfirm(to) {
+    var handled = 0;
+    for (var k = 0; k < 4; k++) {
+      var box = await uiWait(function () { return mailFindConfirm(to); }, k === 0 ? 2500 : 1200, 120);
+      if (!box) break;
+      var b = mailConfirmButtons(box);
+      var txt = uiNorm(box.textContent || '').slice(0, 90);
+      if (!b.pos) { note('[Thu] Co hop xac nhan "' + txt + '" nhung khong nhan ra nut dong y (cac nut: ' + b.labels + ')'); break; }
+      note('[Thu] Hop xac nhan cua game: "' + txt + '" -> bam dong y');
+      uiClick(b.pos);
+      handled++;
+      await sleep(900);
+    }
+    return handled;
+  }
+  async function mailDismissConfirm(to) {
+    var box = mailFindConfirm(to);
+    if (!box) return;
+    var b = mailConfirmButtons(box);
+    if (b.neg) { uiClick(b.neg); await sleep(500); }
+  }
+  // Doc thong bao loi cua game sau khi gui (vd "the giao dich da het han", "khong du KNB"...)
+  function mailGameMsg() {
+    var out = [];
+    try {
+      var list = document.querySelectorAll('div, span, p');
+      for (var i = 0; i < list.length && out.length < 3 && i < 6000; i++) {
+        var el = list[i];
+        if (!isVis(el) || el.children.length > 2) continue;
+        var raw = String(el.textContent || '').trim();
+        if (raw.length < 6 || raw.length > 140) continue;
+        var t = uiNorm(raw);
+        if (/(the giao dich|khong the gui|khong du|that bai|het han|khong hop le|khong ton tai|loi )/.test(t) && out.indexOf(raw) < 0) out.push(raw);
+      }
+    } catch (e) {}
+    return out.join(' || ');
+  }
+
   async function mailRunOnce(to, dry) {
     // 1) Dong goi manh (tuy chon)
     if (A.cfg.mailGoi) {
@@ -7804,13 +7875,20 @@ class GameAutoPilot(
         if (inKnb) fillInp(inKnb, tries[t] > 0 ? String(tries[t]) : '');
         await sleep(150);
         uiClick(send);
-        await sleep(1800);
+        await sleep(700);
+        await mailHandleConfirm(to);
+        await sleep(1300);
         var r2 = uiModalRoot();
         if (!r2) { okSend = true; break; }
         var av2 = mailParseKnb(r2.textContent || '');
         var cells2 = mailGridCells(r2).length;
         var tx2 = uiNorm(r2.textContent || '');
         if ((tries[t] > 0 && av2 >= 0 && av2 < avail) || cells2 < cellsBefore || tx2.indexOf('da gui') >= 0 || tx2.indexOf('thanh cong') >= 0) okSend = true;
+        if (!okSend) {
+          var gm = mailGameMsg();
+          if (gm) note('[Thu] Game bao: ' + gm.slice(0, 220));
+          await mailDismissConfirm(to);
+        }
         if (!okSend && t + 1 < tries.length) note('[Thu] Gui ' + tries[t] + ' KNB khong duoc -> thu lai, chua lai ' + keep + ' KNB');
       }
       if (!okSend) { note('[Thu] Bam Gui thu nhung khong thay thu di (kiem tra thu cong)'); return false; }
