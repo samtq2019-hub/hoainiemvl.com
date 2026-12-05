@@ -228,7 +228,7 @@ function openGame(i) {
   view.setVisible(false);
   const w = view.webContents;
   w.setWindowOpenHandler(({ url }) => { try { shell.openExternal(url); } catch (e) {} return { action: 'deny' }; });
-  w.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => applyPerf(i), 2500); });
+  w.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
   w.on('before-input-event', () => noteInput());
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
@@ -252,6 +252,31 @@ function noteInput() {
 
 // ---------- an / mo / lam mo ----------
 const CSS_LOW = "canvas{visibility:hidden!important}*{animation:none!important;transition:none!important}";
+let RENDER = '';
+const TOOLS = {};
+ipcMain.handle('p:tool', (e, target, kind, arg) => {
+  const src = TOOLS[kind]; if (!src) return false;
+  const list = target === 'all' ? Array.from({ length: nAcc() }, (_, k) => k) : [target | 0];
+  let n = 0;
+  list.forEach((i) => {
+    if (!alive(i)) return;
+    let code = src;
+    if (kind === 'mode') code = code.split('__MODE__').join(JSON.stringify(String(arg)));
+    else if (kind === 'black') code = code.split('__BLACK__').join(arg ? 'true' : 'false');
+    else if (kind === 'sell') code = code.split('__TAB__').join(String(i));
+    runJs(i, code); n++;
+  });
+  addLog(-1, 'Cong cu "' + kind + (arg !== undefined ? ' ' + arg : '') + '" -> ' + n + ' acc dang mo');
+  return n;
+});
+function applyHideMap(i) {
+  if (!alive(i) || !RENDER) return;
+  const on = !!config.hide.hideMap;
+  const g = games[i];
+  if (!on && !(g && g.mapInjected)) return;   // chua tung bat -> khong can lam gi
+  if (g) g.mapInjected = true;
+  runJs(i, RENDER.split('__HIDEMAP__').join(on ? 'true' : 'false'));
+}
 function applyLowGpu(i) {
   if (!alive(i)) return;
   const on = hidden && config.hide.lowGpu && config.hide.lowMode === 'off';   // chi che hinh khi chon "tat han ve hinh"
@@ -375,6 +400,7 @@ ipcMain.handle('p:save', (e, c) => {
     for (let i = 0; i < nAcc(); i++) pushCfg(i);
     if (oldKey !== config.hide.key) registerHotkey();
     if (hidden) applyHiddenWindow(true);
+    for (let i = 0; i < nAcc(); i++) applyHideMap(i);
     applyPerfAll();
     pushState();
   }
@@ -498,6 +524,8 @@ app.whenReady().then(() => {
   try {
     BOOT = fs.readFileSync(path.join(__dirname, 'gen', 'bootstrap.js'), 'utf8');
     LOGIN = fs.readFileSync(path.join(__dirname, 'gen', 'login.js'), 'utf8');
+    try { RENDER = fs.readFileSync(path.join(__dirname, 'gen', 'render.js'), 'utf8'); } catch (e2) {}
+    ['mode', 'black', 'sell'].forEach((k) => { try { TOOLS[k] = fs.readFileSync(path.join(__dirname, 'gen', 'tool-' + k + '.js'), 'utf8'); } catch (e3) {} });
     VER = JSON.parse(fs.readFileSync(path.join(__dirname, 'gen', 'meta.json'), 'utf8')).ver;
   } catch (e) { console.error('Thieu file gen/*: chay "npm run extract" truoc', e); }
   config = loadConfig();
