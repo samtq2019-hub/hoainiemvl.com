@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-124"
+        const val SCRIPT_VER = "vlmauto-127"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1233,7 +1233,7 @@ class GameAutoPilot(
           bossHk: bossHkDone,
           pbDone: !!pbXong(),
           pbCon: (typeof I.pbCon === 'number' ? I.pbCon : null),
-          stDone: !!stXong(),
+          stDone: (!!stXong() || (I.lb | 0) <= 0),
           pld: (typeof I.pldCon === 'number' ? I.pldCon : (dayGet('pldx') > 0 ? 0 : (typeof A.pldLeft === 'number' ? A.pldLeft : null))),
           quaDone: !(q0.login || q0.lvms),
           khanDone: (dayGet('khanDone') > 0 || !!I.khan),
@@ -1242,6 +1242,7 @@ class GameAutoPilot(
           floor: (Number(I.thapFloor || I.floor || I.tang) || 0),
           map: String(I.mapName || I.map || ''),
           mode: String(I.mode || ''),
+          noi: ((A.st && (Date.now() - (A.stT || 0) < 30000) && A.st.noi) ? String(A.st.noi) : ''), boat: !!A.boatBusy,
           dead: !!I.dead, dg: !!I.dg,
           tower: !!(I.tower || (typeof isInTowerNow === 'function' && isInTowerNow())), onlyTower: !!A.cfg.thapNeDon, sat: !!I.sat, stage: ''
         };
@@ -2342,7 +2343,15 @@ class GameAutoPilot(
 
   var MODE_VI = { farm: 'Luyện Công', dg: 'Phó Bản', tower: 'Leo Tháp', quest: 'Nhiệm Vụ' };
   var pbXong = function () { return dayGet('pbx') > 0; };
-  var stXong = function () { return dayGet('stx') > 0; };
+  // Sat Thu KHONG co gioi han luot/ngay: chi xong khi Lenh Bai Sat Thu trong tui = 0 (hoac tat Sat Thu). Khong doan theo thoi gian.
+  var stXong = function () {
+    try {
+      if (!A.cfg || !A.cfg.st) return true;
+      var lb0 = (A.info && typeof A.info.lb === 'number') ? (A.info.lb | 0) : -1;
+      return lb0 === 0;
+    } catch (e) { return false; }
+  };
+
 
   async function api(act, arg, ms) {
     var runOne = async function () {
@@ -6915,19 +6924,6 @@ class GameAutoPilot(
       }
       return false;
     }
-    var stHetApi = !!(I.stDu || I.satDu ||
-      (typeof I.stCon === 'number' && I.stCon <= 0) ||
-      (typeof I.satCon === 'number' && I.satCon <= 0));
-    if (stHetApi && !stXong()) dayAdd('stx', 1);
-    // Tu sua: Sat Thu bi danh dau "xong" nham (do dem 45s o ben duoi) nhung game bao con luot / dang danh Sat Thu / LB giam -> bo co xong
-    try {
-      var stApiLeft = (typeof I.stCon === 'number') ? I.stCon : ((typeof I.satCon === 'number') ? I.satCon : -1);
-      var lbDropped = (typeof A.stLastLb === 'number' && (I.lb | 0) < A.stLastLb);
-      if (stXong() && !stHetApi && A.cfg.st && ((stApiLeft > 0) || I.sat || lbDropped) && (I.lb | 0) > 0 && dayGet('stxIdle') > 0) {
-        daySet('stx', 0); daySet('stxIdle', 0);
-        note('Sat Thu: game cho thay con luot (LB ' + (I.lb | 0) + (I.sat ? ', dang danh Sat Thu' : '') + ') -> bo danh dau "xong", lam tiep');
-      }
-    } catch (eStFix) {}
     if (I.sat || (typeof A.stLastLb === 'number' && (I.lb | 0) < A.stLastLb)) {
       A.stIdleSince = 0;
     }
@@ -6936,13 +6932,11 @@ class GameAutoPilot(
     var dtCon = hasDtInfo && A.cfg.dt && lv >= 20 && !dtDoneByApi && !dtStalled30m &&
       ((dtToday < dtMax) || ((I.ldt | 0) > 0 && ((typeof t.con !== 'number') || t.con > 0 || (A.dtZeroConStreak | 0) < 2)));
     var stOnBoat = !!((stFresh && A.st && A.st.noi === 'thuyen') || A.boatBusy || (typeof A.pldLeft === 'number' && A.pldLeft > 0 && dayGet('pldx') <= 0));
-    if (A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && !stXong() && !dtCon && mode === 'quest' && !I.sat && !I.dg && !I.dead && !stOnBoat && !(typeof I.stCon === 'number' && I.stCon > 0)) {
+    if (A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && mode === 'quest' && !dtCon && !I.sat && !I.dg && !I.dead && !stOnBoat) {
       if (!A.stIdleSince) A.stIdleSince = now;
-      else if (now - A.stIdleSince > 150000) {
-        dayAdd('stx', 1);
-        dayAdd('stxIdle', 1);
-        A.stIdleSince = 0;
-        note('Sat Thu khong goi them duoc sau 150s (stCon=' + (typeof I.stCon === 'number' ? I.stCon : '?') + ', LB=' + (I.lb | 0) + ') -> tam bo qua; neu game cho thay con luot se tu lam lai');
+      else if (now - A.stIdleSince > 600000) {
+        A.stIdleSince = now;
+        note('[ST] Sat Thu: con ' + (I.lb | 0) + ' Lenh Bai nhung 10 phut chua thay giam (stCon=' + (typeof I.stCon === 'number' ? I.stCon : '?') + ', autoSt=' + (I.autoSt ? 1 : 0) + ') - van tiep tuc cho den khi LB = 0');
       }
     } else {
       A.stIdleSince = 0;
@@ -6965,7 +6959,7 @@ class GameAutoPilot(
         note('[PLD] Phong Lang Do: API pldCon=' + (I.pldCon === undefined ? 'KHONG CO' : I.pldCon) + ' | khoa lien quan: ' + (pks.join(', ') || 'khong') + ' | lv=' + (lv | 0) + ' | cac khoa info: ' + Object.keys(I).slice(0, 70).join(','));
       } catch (ePd) {}
     }
-    if (mode === 'quest' && !dtCon && !stCon && pldRawCon && !pldSkipped && !onBoatNow && !I.sat && !I.dg && !I.dead) {
+    if (mode === 'quest' && !dtCon && pldRawCon && !pldSkipped && !onBoatNow && !I.sat && !I.dg && !I.dead) {
       if (!A.pldIdleSince) A.pldIdleSince = now;
       else if (now - A.pldIdleSince > 45000) {
         A.cool.pld_skip = now + 10 * 60000;
@@ -7144,13 +7138,15 @@ class GameAutoPilot(
     // Nguoc lai: (1) Da Tau, Sat Thu / PLD -> (2) Pho Ban -> (3) Luyen Cong hoac Leo Thap
     var want = forceOnlyTower
       ? 'tower'
-      : ((dtCon || stCon || pldCon)
+      : ((dtCon || pldCon)
           ? 'quest'
           : (pbCon
               ? 'dg'
+              : (stCon
+              ? 'quest'
               : (afterFarmActive
                   ? 'farm'
-                  : (afterTowerActive ? 'tower' : null))));
+                  : (afterTowerActive ? 'tower' : null)))));
     var prev = prevGet();
 
     if ((preBuy || shopPend) && !want && !forceOnlyTower) {
@@ -7322,10 +7318,6 @@ class GameAutoPilot(
           (typeof I.dgLeft === 'number' && I.dgLeft <= 0) ||
           (I.pb && typeof I.pb.con === 'number' && I.pb.con <= 0);
         if (pbHetNow) dayAdd('pbx', 1);
-      }
-      if (A.cfg.st && !stXong()) {
-        var stHetSync = !!(I.stDu || I.satDu || (typeof I.stCon === 'number' && I.stCon <= 0) || (typeof I.satCon === 'number' && I.satCon <= 0));
-        if (stHetSync) dayAdd('stx', 1);
       }
     } catch (eSync) {}
   }
