@@ -562,7 +562,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-112"
+        const val SCRIPT_VER = "vlmauto-114"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -2398,6 +2398,7 @@ class GameAutoPilot(
         if (dm) i.mode = dm;
       }
       A.info = i;
+      A.infoAt = Date.now();
       A.lastGoodInfo = i;
       return i;
     }
@@ -7812,7 +7813,7 @@ class GameAutoPilot(
         if (uiNorm(b.textContent || '') !== 'goi') continue;
         var card = b.parentElement, m = null, hop = 0;
         while (card && hop++ < 6) {
-          m = /(\d+)\s*\/\s*(\d+)\s*manh/.exec(uiNorm(card.textContent || ''));
+          m = /(\d+)\s*\/\s*(\d+)\s*manh/.exec(noAccent(card.textContent || ''));   // giu dau "/" (uiNorm xoa mat)
           if (m) break;
           card = card.parentElement;
         }
@@ -8778,11 +8779,15 @@ class GameAutoPilot(
           A.pendingTick = true;
           return false;
         }
-        var Ic = (await info()) || I0;
+        // Dung lai ket qua info() vua lay (<3s) de khong goi API quet game lien tuc cho tung buoc -> giam lag
+        var Ic = (A.info && A.info.ok && A.infoAt && (Date.now() - A.infoAt) < 3000) ? A.info : ((await info()) || I0);
         syncDailyDoneFlags(Ic);
+        var t0s = Date.now();
         try { await fn(Ic); } catch (eStep) {
           if (ready('err_' + tag, 30000)) note('[Loi ' + tag + '] ' + (eStep && eStep.message ? eStep.message : eStep));
         }
+        var dts = Date.now() - t0s;
+        if (dts > 1500 && ready('slow_' + tag, 120000)) note('[Cham] buoc "' + tag + '" mat ' + dts + 'ms');
         return true;
       };
 
