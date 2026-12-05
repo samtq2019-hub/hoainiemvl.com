@@ -4,7 +4,7 @@
   var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'game', ver: '' };
+  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'game', ver: '', tele: {} };
 
   // Bao cho main biet vung hien game (de dat game dung cho trong tab Game)
   var lastLay = '';
@@ -318,17 +318,64 @@
     if (atEnd) b.scrollTop = b.scrollHeight;
   }
 
-  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); lastLay = ''; reportLayout(); }
+  // ---- tab tong quan ----
+  function badge(kind, text) { return '<span class="b ' + kind + '">' + text + '</span>'; }
+  function yn(v, yes, no) { return v ? badge('ok', yes || '✔ Xong') : badge('no', no || '✘ Chưa'); }
+  function ago(ms) { var s = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (s < 60) return s + 's'; if (s < 3600) return Math.round(s / 60) + 'p'; return Math.round(s / 3600) + 'h'; }
+  function num(n) { return (n == null) ? '—' : Number(n).toLocaleString('vi-VN'); }
+  var ovT = 0;
+  function renderOverviewSoon() { if (S.tab !== 'ov' || ovT) return; ovT = setTimeout(function () { ovT = 0; renderOverview(); }, 400); }
+  function renderOverview() {
+    var p = $('#tab-ov'); if (!p || !S.config) return; var keep = (p.querySelector('.ovwrap') || {}).scrollLeft || 0;
+    var rows = [], openN = 0, autoN = 0;
+    S.config.accounts.forEach(function (a, i) {
+      if (!S.running[i]) return; openN++;
+      var tl = S.tele[i], d = tl && tl.d, x = (d && d.x) || null;
+      var on = !!(a.cfg && a.cfg.on); if (on) autoN++;
+      var stale = !tl || (Date.now() - tl.t > 5 * 60000);
+      var h = '<tr class="' + (stale ? 'stale' : '') + '" data-i="' + i + '">';
+      h += '<td class="l"><b>' + esc(a.name) + '</b></td>';
+      h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
+      if (!x) {
+        h += '<td colspan="13" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
+        rows.push(h); return;
+      }
+      h += '<td>' + (x.lvl || '—') + '</td>';
+      h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
+      h += '<td>' + num(x.ldt) + '</td>';
+      h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
+      h += '<td>' + yn(x.pbDone) + '</td>';
+      var pld = x.pld; h += '<td>' + (pld == null ? badge('off', '—') : (pld > 0 ? badge('no', 'Còn ' + pld) : badge('ok', '✔ Xong'))) + '</td>';
+      h += '<td>' + (x.stDone ? badge('ok', '✔ Xong') : badge('no', 'LB ' + (x.lb || 0))) + '</td>';
+      h += '<td>' + yn(x.quaDone) + '</td>';
+      h += '<td>' + yn(x.khanDone) + '</td>';
+      h += '<td>' + esc(d.daiHongBao || '—') + ' · ' + esc(d.hongBao || '—') + '</td>';
+      h += '<td>' + esc(d.knbSummary || '—') + '</td>';
+      h += '<td>' + (x.mailOn ? yn(x.mailDone, '✔ Đã gửi', '✘ Chưa') : badge('off', '—')) + '</td>';
+      h += '<td class="act" title="' + esc(d.actionStatus || '') + '">' + esc((d.actionStatus || '').replace(/^🤖\s*/, '').slice(0, 70)) + '</td>';
+      h += '<td>' + ago(tl.t) + '</td></tr>';
+      rows.push(h);
+    });
+    p.innerHTML = '<div class="ovsum"><div class="card">Đang mở<br><b>' + openN + '</b> / ' + S.config.accounts.length + '</div><div class="card">Auto đang bật<br><b>' + autoN + '</b></div></div>' +
+      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Auto</th><th>Cấp</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
+        '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
+      '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
+    var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
+    Array.prototype.forEach.call(p.querySelectorAll('tbody tr'), function (tr) { tr.style.cursor = 'pointer'; tr.onclick = function () { S.sel = parseInt(tr.dataset.i, 10); renderSide(); showTab('game'); }; });
+  }
+
+  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); renderOverview(); lastLay = ''; reportLayout(); }
   function showTab(t) {
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'tab-' + t); });
     if (t === 'log') renderLog();
+    if (t === 'ov') renderOverview();
     renderGameMsg(); lastLay = ''; reportLayout();
   }
   function refresh() {
     return window.api.getState().then(function (st) {
-      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || [];
+      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || []; S.tele = st.tele || {};
       renderAll();
     });
   }
@@ -339,7 +386,9 @@
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
     window.api.onLog(addLog);
-    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); reportLayout(); });
+    window.api.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); });
+    setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
+    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
     window.addEventListener('resize', function () { reportLayout(); });
     try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
     refresh();
