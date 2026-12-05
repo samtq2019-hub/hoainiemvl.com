@@ -190,6 +190,7 @@ fun MainScreen(
     val isMasterAutoRunning by viewModel.isMasterAutoRunning.collectAsState()
     val characterStatsList by viewModel.characterStatsList.collectAsState()
     val gameLogs by viewModel.gameLogs.collectAsState()
+    val notices by viewModel.notices.collectAsState()
     val selectedTabIndex by viewModel.selectedTabIndex.collectAsState()
     val networkData by viewModel.networkData.collectAsState()
     val isDownloading = hasDownloadTraffic(networkData.downloadSpeedFormatted)
@@ -320,6 +321,8 @@ fun MainScreen(
                                 onSyncSellExcess = { viewModel.syncSellExcessItems() },
                                 onExportBackup = { viewModel.exportAccountsBackup() },
                                 onImportBackup = { viewModel.importAccountsBackup() },
+                                notices = notices,
+                                onClearNotices = { viewModel.clearNotices() },
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .width(320.dp)
@@ -357,6 +360,8 @@ fun MainScreen(
                                 onSyncSellExcess = { viewModel.syncSellExcessItems() },
                                 onExportBackup = { viewModel.exportAccountsBackup() },
                                 onImportBackup = { viewModel.importAccountsBackup() },
+                                notices = notices,
+                                onClearNotices = { viewModel.clearNotices() },
                                 modifier = Modifier
                                     .width(265.dp)
                                     .windowInsetsPadding(
@@ -441,6 +446,8 @@ fun MainScreen(
                 isTestChannel = viewModel.isTestChannel,
                 gameLogs = gameLogs,
                 onClearGameLogs = { viewModel.clearGameLogs() },
+                notices = notices,
+                onClearNotices = { viewModel.clearNotices() },
                 updateStatusLabel = when (val u = updateState) {
                     is UpdateCheckState.Checking -> "⏳ Đang kiểm..."
                     is UpdateCheckState.Downloading -> "⬇️ ${u.progressPercent}%"
