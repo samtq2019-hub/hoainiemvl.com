@@ -23,6 +23,7 @@ let activeGame = -1;         // acc dang hien trong tab Game (-1 = khong hien)
 let lastInputAll = Date.now();
 let savedPanelBounds = null;
 let panelDimmed = false;
+const notices = [];         // trung tam thong bao trong app (chuong)
 const logBuf = [];           // vong nho nhat ky
 let hidden = false;
 let hotkeyOk = false;
@@ -85,6 +86,13 @@ function addLog(i, msg) {
   if (logBuf.length > 800) logBuf.splice(0, logBuf.length - 800);
   sendPanel('p:log', rec);
 }
+function addNotice(i, title, text) {
+  const rec = { i, ts: Date.now(), title: String(title || ''), text: String(text || '') };
+  notices.unshift(rec);
+  if (notices.length > 100) notices.length = 100;
+  sendPanel('p:notice', rec);
+}
+ipcMain.handle('p:noticeClear', () => { notices.length = 0; return true; });
 function vnNow() { return new Date(Date.now() + 7 * 3600e3); }
 
 // ---------- nap ma auto vao trang game ----------
@@ -382,9 +390,9 @@ function notify(title, body) {
   try { if (Notification.isSupported()) new Notification({ title, body }).show(); } catch (e) {}
 }
 ipcMain.on('g:log', (e, i, m) => addLog(i, m));
-ipcMain.on('g:alert', (e, i, t, x) => { addLog(i, '[Bao] ' + t + ' ' + x); notify(t, x); });
+ipcMain.on('g:alert', (e, i, t, x) => { addNotice(i, t, x); });
 ipcMain.on('g:boss', (e, i, t, gold, other) => {
-  if (gold) { addLog(i, '[Boss] ' + t + ' - do VANG: ' + gold); notify('Tab ' + (i + 1) + ' roi DO VANG', gold); }
+  if (gold) { addNotice(i, '⭐ Tab ' + (i + 1) + ' rơi ĐỒ VÀNG', t + ' — ' + gold); }
   else if (other) addLog(i, '[Boss] ' + t + ': ' + other);
 });
 const tele = {};            // i -> { t, d }
@@ -418,7 +426,7 @@ ipcMain.on('g:tele', (e, i, j) => {
 ipcMain.handle('p:state', () => {
   const running = {};
   for (let i = 0; i < nAcc(); i++) running[i] = !!alive(i);
-  return { config, running, hidden, hotkeyOk, ver: VER, logs: logBuf.slice(-300), tele };
+  return { config, running, hidden, hotkeyOk, ver: VER, logs: logBuf.slice(-300), tele, notices };
 });
 ipcMain.handle('p:save', (e, c) => {
   if (c && Array.isArray(c.accounts)) {

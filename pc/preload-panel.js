@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('api', {
   toggleHide: () => ipcRenderer.invoke('p:hide'),
   reloadGame: (i) => ipcRenderer.invoke('p:reload', i),
   onLog: (cb) => ipcRenderer.on('p:log', (_e, d) => cb(d)),
+  onNotice: (cb) => ipcRenderer.on('p:notice', (_e, d) => cb(d)),
+  clearNotices: () => ipcRenderer.invoke('p:noticeClear'),
   onTele: (cb) => ipcRenderer.on('p:tele', (_e, d) => cb(d)),
   updState: () => ipcRenderer.invoke('p:updState'),
   updCheck: () => ipcRenderer.invoke('p:updCheck'),
