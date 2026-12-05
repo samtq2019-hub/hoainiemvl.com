@@ -120,6 +120,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isMasterAutoRunning: StateFlow<Boolean> = tabManager.isSystemRunning
     val characterStatsList: StateFlow<List<CharacterStats>> = tabManager.characterStatsList
     val gameLogs: StateFlow<List<String>> = tabManager.gameLogs
+    val notices: StateFlow<List<String>> = tabManager.notices
 
     init {
         tabManager.onFpsChanged = { newFps -> _fps.value = newFps }
@@ -389,6 +390,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearGameLogs() {
         tabManager.clearGameLogs()
+    }
+
+    fun clearNotices() {
+        tabManager.clearNotices()
     }
 
     fun resetAutoDailyCounters(tabIndex: Int) {
