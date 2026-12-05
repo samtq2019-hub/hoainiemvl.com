@@ -34,7 +34,7 @@ function defConfig() {
   const accs = [newAcc(0), newAcc(1)];
   return {
     accounts: accs,
-    hide: { key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    hide: { fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
   };
 }
 function loadConfig() {
@@ -111,6 +111,53 @@ async function loginStep(i) {
 }
 
 // ---------- game nam trong cua so chinh (moi acc 1 tab) ----------
+
+// ---------- hieu nang tung acc + toi uu ----------
+function fpsCapJs(fps) {
+  // gioi han toc do ve hinh (requestAnimationFrame) cua game; 0 = khong gioi han
+  return "(function(){try{var F=" + (fps | 0) + ";window.__vlmFps=F;if(!window.__vlmRaf){window.__vlmRaf=window.requestAnimationFrame.bind(window);" +
+    "var last=0;window.requestAnimationFrame=function(cb){var F2=window.__vlmFps|0;if(!F2)return window.__vlmRaf(cb);" +
+    "var gap=1000/F2;var h=function(t){var n=performance.now();if(n-last>=gap-2){last=n;cb(t);}else{window.__vlmRaf(h);}};return window.__vlmRaf(h);};}}catch(e){}})();";
+}
+function applyPerf(i) {
+  if (!alive(i)) return;
+  const h = config.hide || {};
+  const active = (i === activeGame) && !hidden;
+  const fps = hidden ? 5 : (active ? (Number(h.fpsActive) || 0) : (Number(h.fpsBg) || 0));
+  runJs(i, fpsCapJs(fps));
+  try { wc(i).setAudioMuted((hidden && !!h.muteWhenHidden) || (!active && !!h.muteBg)); } catch (e) {}
+  try {
+    const pid = wc(i).getOSProcessId();
+    if (pid) os.setPriority(pid, h.lowPriority === false ? os.constants.priority.PRIORITY_NORMAL : os.constants.priority.PRIORITY_BELOW_NORMAL);
+  } catch (e) {}
+}
+function applyPerfAll() { for (let i = 0; i < nAcc(); i++) applyPerf(i); }
+function samplePerf() {
+  if (!panel || panel.isDestroyed()) return;
+  let metrics = [];
+  try { metrics = app.getAppMetrics(); } catch (e) { return; }
+  const byPid = {};
+  metrics.forEach((m) => { byPid[m.pid] = m; });
+  const rows = [];
+  const used = new Set();
+  for (let i = 0; i < nAcc(); i++) {
+    if (!alive(i)) continue;
+    let pid = 0; try { pid = wc(i).getOSProcessId(); } catch (e) {}
+    const m = byPid[pid];
+    if (m) used.add(pid);
+    rows.push({ i, cpu: m ? m.cpu.percentCPUUsage : 0, ramMB: m ? Math.round(m.memory.workingSetSize / 1024) : 0 });
+  }
+  let other = { cpu: 0, ramMB: 0 }, ui = { cpu: 0, ramMB: 0 };
+  const panelPid = (() => { try { return panel.webContents.getOSProcessId(); } catch (e) { return 0; } })();
+  metrics.forEach((m) => {
+    if (used.has(m.pid)) return;
+    const t = (m.pid === panelPid || m.type === 'Browser') ? ui : other;
+    t.cpu += m.cpu.percentCPUUsage; t.ramMB += Math.round(m.memory.workingSetSize / 1024);
+  });
+  sendPanel('p:perf', { rows, ui, other, cores: os.cpus().length, sysFreeMB: Math.round(os.freemem() / 1048576), sysTotalMB: Math.round(os.totalmem() / 1048576) });
+}
+setInterval(samplePerf, 2000);
+
 function applyLayout() {
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) continue;
@@ -120,6 +167,7 @@ function applyLayout() {
       if (show) { v.setBounds(gameBounds); v.setVisible(true); } else { v.setVisible(false); }
     } catch (e) {}
   }
+  applyPerfAll();
 }
 function openGame(i) {
   if (i < 0 || i >= nAcc()) return;
@@ -137,7 +185,7 @@ function openGame(i) {
   view.setVisible(false);
   const w = view.webContents;
   w.setWindowOpenHandler(({ url }) => { try { shell.openExternal(url); } catch (e) {} return { action: 'deny' }; });
-  w.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); });
+  w.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => applyPerf(i), 2500); });
   w.on('before-input-event', () => noteInput());
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
@@ -199,6 +247,7 @@ function setHidden(on) {
     try { wc(i).setAudioMuted(hidden && !!config.hide.muteWhenHidden); } catch (e) {}
     applyLowGpu(i);
   }
+  applyPerfAll();
   applyHiddenWindow(hidden);
   pushState();
 }
@@ -283,6 +332,7 @@ ipcMain.handle('p:save', (e, c) => {
     for (let i = 0; i < nAcc(); i++) pushCfg(i);
     if (oldKey !== config.hide.key) registerHotkey();
     if (hidden) applyHiddenWindow(true);
+    applyPerfAll();
     pushState();
   }
   return true;
@@ -311,6 +361,40 @@ function createPanel() {
   panel.webContents.on('before-input-event', () => noteInput());
   panel.on('closed', () => { panel = null; app.quit(); });
 }
+
+// ---------- do hieu nang (CPU / RAM tung acc) ----------
+const os = require('os');
+let perf = { t: 0, acc: {}, panel: null, gpu: null, other: null, total: { cpu: 0, mem: 0 }, cores: os.cpus().length || 1 };
+function collectPerf() {
+  try {
+    const cores = os.cpus().length || 1;
+    const list = app.getAppMetrics();
+    const byPid = {};
+    list.forEach((x) => { byPid[x.pid] = x; });
+    const memMB = (x) => Math.round(((x.memory && x.memory.workingSetSize) || 0) / 1024);
+    const cpuP = (x) => Math.round(((x.cpu && x.cpu.percentCPUUsage) || 0) / cores * 10) / 10;
+    const used = new Set();
+    const acc = {};
+    for (let i = 0; i < nAcc(); i++) {
+      if (!alive(i)) continue;
+      const pid = wc(i).getOSProcessId();
+      const x = byPid[pid];
+      if (x) { acc[i] = { cpu: cpuP(x), mem: memMB(x) }; used.add(pid); }
+    }
+    let panelP = null, gpuP = { cpu: 0, mem: 0 }, other = { cpu: 0, mem: 0 }, tc = 0, tm = 0;
+    try { const x = byPid[panel.webContents.getOSProcessId()]; if (x) { panelP = { cpu: cpuP(x), mem: memMB(x) }; used.add(x.pid); } } catch (e) {}
+    list.forEach((x) => {
+      tc += cpuP(x); tm += memMB(x);
+      if (used.has(x.pid)) return;
+      if (x.type === 'GPU') { gpuP.cpu += cpuP(x); gpuP.mem += memMB(x); }
+      else { other.cpu += cpuP(x); other.mem += memMB(x); }
+    });
+    gpuP.cpu = Math.round(gpuP.cpu * 10) / 10; other.cpu = Math.round(other.cpu * 10) / 10;
+    perf = { t: Date.now(), acc, panel: panelP, gpu: gpuP, other, total: { cpu: Math.round(tc * 10) / 10, mem: tm }, cores };
+    sendPanel('p:perf', perf);
+  } catch (e) {}
+}
+ipcMain.handle('p:perf', () => perf);
 
 // ---------- tu cap nhat (tai ban moi tu GitHub Releases, bam nut de khoi dong lai) ----------
 const REPO = 'samtq2019-hub/hoainiemvl.com';
@@ -374,6 +458,7 @@ app.whenReady().then(() => {
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
   createPanel();
   registerHotkey();
+  setInterval(collectPerf, 3000);
   setTimeout(() => checkUpdate(false), 15000);
   setInterval(() => checkUpdate(false), 30 * 60 * 1000);
 });

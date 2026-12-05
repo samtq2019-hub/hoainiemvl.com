@@ -4,7 +4,7 @@
   var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'game', ver: '' };
+  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'game', ver: '', tele: {} };
 
   // Bao cho main biet vung hien game (de dat game dung cho trong tab Game)
   var lastLay = '';
@@ -193,9 +193,9 @@
 
     c = card('Sau khi hết hoạt động');
     c.appendChild(mkCheck('Ưu tiên sau khi hết hoạt động (Dã Tẩu, Phó Bản)', 'afterDailyEnabled'));
-    c.appendChild(grid([mkCheck('Luyện Công', 'afterDailyFarm'), mkCheck('Leo Tháp', 'thap'), mkCheck('Leo Tháp né đòn (Xa em ra)', 'thapNeDon')]));
+    c.appendChild(grid([mkCheck('Luyện Công', 'afterDailyFarm'), mkCheck('Leo Tháp', 'thap'), mkCheck('⚠ CHỈ Leo Tháp (bỏ qua Dã Tẩu, Phó Bản… – chỉ tick nếu muốn acc chỉ cày tháp)', 'thapNeDon')]));
     c.appendChild(mkSelect('Map luyện công', 'farmMap', [['', '(không chọn)'], ['Mạc Bắc Thảo Nguyên', 'Mạc Bắc Thảo Nguyên'], ['Vi sơn đảo', 'Vi sơn đảo']]));
-    c.appendChild(mkSelect('Chế độ sau khi leo tháp', 'thapAfterMode', [['NORMAL', 'Bình thường'], ['ORBIT', 'Xa em ra']]));
+    c.appendChild(mkSelect('Chế độ leo tháp (chọn Xa em ra = né đòn, dùng cho cả Leo Tháp sau hoạt động)', 'thapAfterMode', [['NORMAL', 'Bình thường'], ['ORBIT', 'Xa em ra']]));
     c.appendChild(mkSelect('Kiểu né đòn', 'thapNeDonStyle', [['AUTO', 'Tự nhận'], ['MELEE', 'Cận chiến'], ['RANGED', 'Tầm xa']]));
     c.appendChild(mkText('Võ công chính khi leo tháp (để trống = tự chọn)', 'thapMainSkill', ''));
     p.appendChild(c);
@@ -318,17 +318,129 @@
     if (atEnd) b.scrollTop = b.scrollHeight;
   }
 
-  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); lastLay = ''; reportLayout(); }
+  // ---- tab tong quan ----
+  function badge(kind, text) { return '<span class="b ' + kind + '">' + text + '</span>'; }
+  function yn(v, yes, no) { return v ? badge('ok', yes || '✔ Xong') : badge('no', no || '✘ Chưa'); }
+  function ago(ms) { var s = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (s < 60) return s + 's'; if (s < 3600) return Math.round(s / 60) + 'p'; return Math.round(s / 3600) + 'h'; }
+  function num(n) { return (n == null) ? '—' : Number(n).toLocaleString('vi-VN'); }
+  var ovT = 0, pfT = 0;
+  function renderPerfSoon() { if (pfT) return; pfT = setTimeout(function () { pfT = 0; if (S.tab === 'perf') renderPerfTable(); }, 100); }
+  function whereNow(x) {
+    if (!x) return '';
+    if (x.dead) return badge('bad', '💀 Đã chết');
+    var st = String(x.stage || '').trim(), fl = x.floor ? ('tầng ' + x.floor) : '';
+    if (x.tower) return badge('ok', '🗼 Leo tháp ' + esc(st || fl)) + (x.onlyTower ? ' <span class="hint">(chế độ CHỈ leo tháp)</span>' : '');
+    if (x.dg || x.mode === 'dg') return badge('ok', '🏰 Trong Phó bản');
+    if (x.mode === 'quest') return badge('ok', '📜 Làm nhiệm vụ' + (x.dtMax ? ' Dã Tẩu ' + x.dtToday + '/' + x.dtMax : ''));
+    if (x.mode === 'farm') return badge('ok', '⚔ Luyện công' + (x.map ? ' · ' + esc(x.map) : ''));
+    if (x.sat) return badge('ok', '🗡 Sát thủ');
+    return badge('off', esc(x.mode || x.map || 'Đang chờ'));
+  }
+  function renderOverviewSoon() { if (S.tab !== 'ov' || ovT) return; ovT = setTimeout(function () { ovT = 0; renderOverview(); }, 400); }
+  function renderOverview() {
+    var p = $('#tab-ov'); if (!p || !S.config) return; var keep = (p.querySelector('.ovwrap') || {}).scrollLeft || 0;
+    var rows = [], openN = 0, autoN = 0;
+    S.config.accounts.forEach(function (a, i) {
+      if (!S.running[i]) return; openN++;
+      var tl = S.tele[i], d = tl && tl.d, x = (d && d.x) || null;
+      var on = !!(a.cfg && a.cfg.on); if (on) autoN++;
+      var stale = !tl || (Date.now() - tl.t > 5 * 60000);
+      var h = '<tr class="' + (stale ? 'stale' : '') + '" data-i="' + i + '">';
+      h += '<td class="l"><b>' + esc(a.name) + '</b></td>';
+      h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
+      if (!x) {
+        h += '<td colspan="14" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
+        rows.push(h); return;
+      }
+      h += '<td>' + (x.lvl || '—') + '</td>';
+      h += '<td class="l">' + whereNow(x) + '</td>';
+      h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
+      h += '<td>' + num(x.ldt) + '</td>';
+      h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
+      h += '<td>' + yn(x.pbDone) + '</td>';
+      var pld = x.pld; h += '<td>' + (pld == null ? badge('off', '—') : (pld > 0 ? badge('no', 'Còn ' + pld) : badge('ok', '✔ Xong'))) + '</td>';
+      h += '<td>' + (x.stDone ? badge('ok', '✔ Xong') : badge('no', 'LB ' + (x.lb || 0))) + '</td>';
+      h += '<td>' + yn(x.quaDone) + '</td>';
+      h += '<td>' + yn(x.khanDone) + '</td>';
+      h += '<td>' + esc(d.daiHongBao || '—') + ' · ' + esc(d.hongBao || '—') + '</td>';
+      h += '<td>' + esc(d.knbSummary || '—') + '</td>';
+      h += '<td>' + (x.mailOn ? yn(x.mailDone, '✔ Đã gửi', '✘ Chưa') : badge('off', '—')) + '</td>';
+      h += '<td class="act" title="' + esc(d.actionStatus || '') + '">' + esc((d.actionStatus || '').replace(/^🤖\s*/, '').slice(0, 70)) + '</td>';
+      h += '<td>' + ago(tl.t) + '</td></tr>';
+      rows.push(h);
+    });
+    p.innerHTML = '<div class="ovsum"><div class="card">Đang mở<br><b>' + openN + '</b> / ' + S.config.accounts.length + '</div><div class="card">Auto đang bật<br><b>' + autoN + '</b></div></div>' +
+      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Auto</th><th>Cấp</th><th class="l">Đang ở / làm gì</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
+        '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
+      '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
+    var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
+    Array.prototype.forEach.call(p.querySelectorAll('tbody tr'), function (tr) { tr.style.cursor = 'pointer'; tr.onclick = function () { S.sel = parseInt(tr.dataset.i, 10); renderSide(); showTab('game'); }; });
+  }
+
+  // ---- tab hieu nang ----
+  var PF = null;
+  function bar(pct, cls) { pct = Math.max(0, Math.min(100, pct)); return '<div class="bar ' + (cls || '') + '"><i style="width:' + pct + '%"></i></div>'; }
+  function renderPerfTable() {
+    var box = $('#pfTable'); if (!box) return;
+    var d = PF, cores = d ? d.cores : 1;
+    var html = '';
+    if (!d) html += '<div class="card hint">Đang đo… (mở game ở tab Game rồi quay lại đây)</div>';
+    else {
+      var totCpu = d.ui.cpu + d.other.cpu, totRam = d.ui.ramMB + d.other.ramMB;
+      var rows = '';
+      d.rows.forEach(function (r) {
+        var a = S.config.accounts[r.i]; var pc = r.cpu / cores; totCpu += r.cpu; totRam += r.ramMB;
+        rows += '<tr><td><b>' + esc(a ? a.name : '#' + (r.i + 1)) + '</b>' + (r.i === S.sel && S.tab === 'game' ? ' <span class="hint">(đang xem)</span>' : '') + '</td>' +
+          '<td>' + r.cpu.toFixed(1) + '% <span class="hint">(' + pc.toFixed(1) + '% cả máy)</span>' + bar(pc * 4, pc > 15 ? 'vhi' : (pc > 6 ? 'hi' : '')) + '</td>' +
+          '<td>' + r.ramMB + ' MB' + bar(r.ramMB / 10, r.ramMB > 800 ? 'vhi' : (r.ramMB > 500 ? 'hi' : '')) + '</td>' +
+          '<td><button class="btn" data-rl="' + r.i + '">⟳ Tải lại (giải phóng RAM)</button></td></tr>';
+      });
+      rows += '<tr><td>Bảng điều khiển</td><td>' + d.ui.cpu.toFixed(1) + '%</td><td>' + d.ui.ramMB + ' MB</td><td></td></tr>';
+      rows += '<tr><td>GPU / hệ thống chung</td><td>' + d.other.cpu.toFixed(1) + '%</td><td>' + d.other.ramMB + ' MB</td><td></td></tr>';
+      rows += '<tr><td><b>TỔNG ứng dụng</b></td><td><b>' + totCpu.toFixed(1) + '%</b> <span class="hint">(' + (totCpu / cores).toFixed(1) + '% cả máy · ' + cores + ' lõi)</span></td><td><b>' + totRam + ' MB</b> <span class="hint">/ máy còn trống ' + d.sysFreeMB + ' MB trên ' + d.sysTotalMB + ' MB</span></td><td></td></tr>';
+      html += '<div class="card"><h3>Mỗi acc đang chiếm bao nhiêu</h3><table class="pf"><thead><tr><th>Tài khoản</th><th>CPU (100% = 1 lõi)</th><th>RAM</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="hint" style="margin-top:8px">Số liệu cập nhật mỗi 2 giây. Mẹo: acc nào RAM &gt; 800 MB thì bấm "Tải lại" để giải phóng.</div></div>';
+    }
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rl]'), function (b) { b.onclick = function () { window.api.reloadGame(parseInt(b.dataset.rl, 10)); toast('Đã tải lại'); }; });
+  }
+  function renderPerf() {
+    var p = $('#tab-perf'); if (!p || !S.config) return;
+    var keep = p.scrollTop, h = S.config.hide;
+    p.innerHTML = '<div id="pfTable"></div>';
+    renderPerfTable();
+    var card2 = card('Tối ưu nhẹ máy');
+    function numSel(label, key, opts) {
+      var f = el('div', 'fld'); f.appendChild(el('label', '', esc(label)));
+      var s = el('select'); opts.forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = String(o[0]); s.appendChild(op); });
+      s.value = String(h[key] == null ? opts[0][0] : h[key]); s.onchange = function () { h[key] = parseInt(s.value, 10); save('Đã lưu'); }; f.appendChild(s); return f;
+    }
+    function ck2(label, key, def) {
+      var w = el('label', 'chk'); var x = el('input'); x.type = 'checkbox'; x.checked = h[key] == null ? def : !!h[key];
+      x.onchange = function () { h[key] = x.checked; save('Đã lưu'); }; w.appendChild(x); w.appendChild(el('span', '', esc(label))); return w;
+    }
+    card2.appendChild(numSel('Giới hạn khung hình khi đang xem game (FPS) – thấp hơn = nhẹ CPU hơn', 'fpsActive', [[30, '30 FPS (khuyên dùng)'], [20, '20 FPS'], [15, '15 FPS (rất nhẹ)'], [60, '60 FPS'], [0, 'Không giới hạn']]));
+    card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (game nền đã tự dừng vẽ)'], [5, '5 FPS'], [2, '2 FPS']]));
+    card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
+    card2.appendChild(ck2('Ưu tiên CPU thấp cho game (máy vẫn mượt khi mở nhiều acc)', 'lowPriority', true));
+    card2.appendChild(el('div', 'hint', 'Auto vẫn chạy bình thường ở mọi mức. Các acc không nằm ở tab Game chỉ chạy logic, không vẽ hình. Khi bấm Ẩn game, ứng dụng còn giảm tiếp (xem tab "Ẩn &amp; nhẹ máy").'));
+    p.appendChild(card2);
+    p.scrollTop = keep;
+  }
+
+  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); renderOverview(); renderPerf(); lastLay = ''; reportLayout(); }
   function showTab(t) {
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'tab-' + t); });
     if (t === 'log') renderLog();
+    if (t === 'ov') renderOverview();
+    if (t === 'perf') renderPerf();
     renderGameMsg(); lastLay = ''; reportLayout();
   }
   function refresh() {
     return window.api.getState().then(function (st) {
-      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || [];
+      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || []; S.tele = st.tele || {};
       renderAll();
     });
   }
@@ -339,7 +451,22 @@
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
     window.api.onLog(addLog);
-    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); reportLayout(); });
+    window.api.onPerf(function (d) { PF = d; if (S.tab === 'perf') renderPerfSoon(); });
+    function renderUpd(u) {
+      var b = $('#updBox'); if (!b) return;
+      if (!u || u.state === 'none' || u.state === 'error') { b.hidden = true; return; }
+      b.hidden = false;
+      if (u.state === 'downloading') { b.innerHTML = '⬇ Đang tải bản mới (build ' + esc(u.ver) + ')…'; return; }
+      b.innerHTML = '✅ Đã có bản mới (build ' + esc(u.ver) + ')<br>';
+      var bt = el('button', 'btn pri', '⟳ Cập nhật & khởi động lại');
+      bt.onclick = function () { if (confirm('Ứng dụng sẽ đóng rồi tự mở lại bản mới. Các game đang mở sẽ đăng nhập lại. Tiếp tục?')) window.api.updApply(); };
+      b.appendChild(bt);
+    }
+    window.api.onUpd(renderUpd);
+    window.api.updState().then(renderUpd);
+    window.api.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); });
+    setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
+    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
     window.addEventListener('resize', function () { reportLayout(); });
     try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
     refresh();
