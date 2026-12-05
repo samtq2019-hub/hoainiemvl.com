@@ -154,6 +154,23 @@
     c1.appendChild(r2);
     p.appendChild(c1);
 
+    var cT = card('Công cụ nhanh (như thanh công cụ bản mobi)');
+    var tg = el('div', 'row'); tg.style.marginTop = '4px';
+    function tb(label, kind, arg, tip) { var b = el('button', 'btn', label); b.title = tip || ''; b.onclick = function () { API.tool(S.sel, kind, arg).then(function (n) { toast(n ? 'Đã gửi cho acc đang xem' : 'Acc này chưa mở game'); }); }; return b; }
+    function tba(label, kind, arg, tip) { var b = el('button', 'btn', label); b.title = tip || ''; b.onclick = function () { API.tool('all', kind, arg).then(function (n) { toast('Đã gửi cho ' + (n || 0) + ' acc đang mở'); }); }; return b; }
+    cT.appendChild(el('div', 'hint', 'Đổi chế độ auto của game (acc đang chọn):'));
+    tg.appendChild(tb('📜 Nhiệm Vụ', 'mode', 'Nhiệm Vụ')); tg.appendChild(tb('⚔️ Phó Bản', 'mode', 'Phó Bản')); tg.appendChild(tb('🔥 Luyện Công', 'mode', 'Luyện Công'));
+    cT.appendChild(tg);
+    var tg2 = el('div', 'row'); tg2.style.marginTop = '8px';
+    tg2.appendChild(tb('🌑 Bật màn hình đen', 'black', true)); tg2.appendChild(tb('☀️ Tắt màn hình đen', 'black', false));
+    tg2.appendChild(tb('🧹 Bán đồ thừa', 'sell', undefined, 'Bán đồ theo cài đặt bán của game trong túi acc đang chọn'));
+    cT.appendChild(tg2);
+    var tg3 = el('div', 'row'); tg3.style.marginTop = '8px';
+    tg3.appendChild(tba('Tất cả acc: 🌑 màn hình đen', 'black', true)); tg3.appendChild(tba('Tất cả acc: ☀️ tắt đen', 'black', false)); tg3.appendChild(tba('Tất cả acc: 🧹 bán đồ thừa', 'sell'));
+    cT.appendChild(tg3);
+    cT.appendChild(el('div', 'hint', 'Cần mở game và đã vào nhân vật. Kết quả hiện trong tab Nhật ký.'));
+    p.appendChild(cT);
+
     var c2 = card('Thông tin đăng nhập (tự đăng nhập lại khi bị ngắt)');
     var f1 = el('div', 'fld'); f1.appendChild(el('label', '', 'Tên gọi'));
     var i1 = el('input'); i1.type = 'text'; i1.value = a.name; i1.onchange = function () { a.name = i1.value.trim() || a.name; save(); renderSide(); }; f1.appendChild(i1);
@@ -346,6 +363,9 @@
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
     var st = String(x.stage || '').trim(), fl = x.floor ? ('tầng ' + x.floor) : '';
+    if (x.boat || x.noi === 'thuyen') return badge('ok', '⛵ Đang đi thuyền (Phong Lăng Độ)');
+    if (x.sat || x.noi === 'satthu') return badge('ok', '🗡 Đang đánh Sát Thủ' + ((x.lb || 0) > 0 ? ' · còn LB ' + x.lb : ''));
+    if (x.noi === 'phoban') return badge('ok', '🏰 Trong Phó bản');
     if (x.tower) return badge('ok', '🗼 Leo tháp ' + esc(st || fl)) + (x.onlyTower ? ' <span class="hint">(chế độ CHỈ leo tháp)</span>' : '');
     if (x.dg || x.mode === 'dg') return badge('ok', '🏰 Trong Phó bản');
     if (x.mode === 'quest') return badge('ok', '📜 Làm nhiệm vụ' + (x.dtMax ? ' Dã Tẩu ' + x.dtToday + '/' + x.dtMax : ''));
@@ -441,6 +461,7 @@
     card2.appendChild(numSel('Giới hạn khung hình khi đang xem game (FPS) – thấp hơn = nhẹ CPU hơn', 'fpsActive', [[30, '30 FPS (khuyên dùng)'], [20, '20 FPS'], [15, '15 FPS (rất nhẹ)'], [60, '60 FPS'], [0, 'Không giới hạn']]));
     card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (game nền đã tự dừng vẽ)'], [5, '5 FPS'], [2, '2 FPS']]));
     card2.appendChild(numSel('Ảnh thu nhỏ "sống" trong Tổng quan (thấy game có chạy không) – chỉ chụp khi đang mở tab Tổng quan', 'thumbSec', [[5, 'Mỗi 5 giây (khuyên dùng)'], [2, 'Mỗi 2 giây (mượt hơn)'], [10, 'Mỗi 10 giây (rất nhẹ)'], [0, 'Tắt']]));
+    card2.appendChild(ck2('Xoá hiển thị bản đồ (như bản mobi): không vẽ nền bản đồ → giảm tải CPU/GPU, nhân vật & quái vẫn hiện', 'hideMap', false));
     card2.appendChild(ck2('Tiết kiệm RAM (cache nhỏ, gộp tiến trình, dọn rác 3 phút/lần) – cần khởi động lại app để áp dụng', 'lowRam', true));
     card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB'], [900, '900 MB']]));
     card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
