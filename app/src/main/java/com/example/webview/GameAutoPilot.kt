@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-117"
+        const val SCRIPT_VER = "vlmauto-118"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1242,8 +1242,10 @@ class GameAutoPilot(
           floor: (Number(I.thapFloor || I.floor || I.tang) || 0),
           map: String(I.mapName || I.map || ''),
           mode: String(I.mode || ''),
-          dead: !!I.dead, dg: !!I.dg
+          dead: !!I.dead, dg: !!I.dg,
+          tower: !!(I.tower || (typeof isInTowerNow === 'function' && isInTowerNow())), onlyTower: !!A.cfg.thapNeDon, sat: !!I.sat, stage: ''
         };
+        try { var stg0 = document.getElementById('stageLbl'); if (stg0) payload.x.stage = String(stg0.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40); } catch (eSt) {}
       } catch (eX) {}
       window.AndroidBridge.onLiveTelemetry(TAB, JSON.stringify(payload));
     } catch (eTel) {}
