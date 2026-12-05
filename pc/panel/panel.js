@@ -4,7 +4,30 @@
   var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'ctl', ver: '' };
+  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'game', ver: '' };
+
+  // Bao cho main biet vung hien game (de dat game dung cho trong tab Game)
+  var lastLay = '';
+  function reportLayout() {
+    if (!S.config) return;
+    var host = $('#gameHost'); var act = -1; var r = { x: 0, y: 0, width: 0, height: 0 };
+    if (S.tab === 'game' && S.running[S.sel]) {
+      var b = host.getBoundingClientRect();
+      r = { x: b.left, y: b.top, width: b.width, height: b.height }; act = S.sel;
+    }
+    r.active = act;
+    var key = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), act].join(',');
+    if (key === lastLay) return; lastLay = key;
+    window.api.setLayout(r);
+  }
+  function renderGameMsg() {
+    var m = $('#gameMsg'); var run = !!S.running[S.sel]; m.style.display = run ? 'none' : 'flex'; m.innerHTML = '';
+    if (run) return;
+    m.appendChild(el('div', '', '<b>' + esc(cur().name) + '</b> chưa mở game'));
+    var b = el('button', 'btn pri', '▶ Mở game'); b.onclick = function () { window.api.openGame(S.sel).then(function () { setTimeout(function () { reportLayout(); }, 100); }); };
+    m.appendChild(b);
+    m.appendChild(el('div', 'hint', 'Game sẽ hiện ngay trong khung này. Chọn acc khác ở cột trái để chuyển tab.'));
+  }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { dt: true, st: true, ldtMua: true, pd: true, pb: true, qua: true, khan: true, ttl: true, tt2: true,
@@ -100,7 +123,7 @@
     var a = cur(), run = !!S.running[S.sel], on = !!(a.cfg && a.cfg.on);
     var c1 = card('Tài khoản: ' + a.name);
     var r = el('div', 'big');
-    var bOpen = el('button', 'btn pri', run ? 'Hiện cửa sổ game' : '▶ Mở game'); bOpen.onclick = function () { window.api.openGame(S.sel); };
+    var bOpen = el('button', 'btn pri', run ? '🎮 Xem game' : '▶ Mở game'); bOpen.onclick = function () { window.api.openGame(S.sel).then(function () { showTab('game'); }); };
     var bRel = el('button', 'btn', '⟳ Tải lại'); bRel.onclick = function () { window.api.reloadGame(S.sel); };
     var bClose = el('button', 'btn bad', 'Đóng game'); bClose.onclick = function () { window.api.closeGame(S.sel); };
     r.appendChild(bOpen); r.appendChild(bRel); r.appendChild(bClose);
@@ -262,7 +285,6 @@
       var w = el('label', 'chk'); var x = el('input'); x.type = 'checkbox'; x.checked = !!h[key];
       x.onchange = function () { h[key] = x.checked; save(); }; w.appendChild(x); w.appendChild(el('span', '', esc(label))); return w;
     }
-    c.appendChild(ck('Ẩn luôn cả bảng điều khiển này khi ẩn game', 'hidePanel'));
     c.appendChild(ck('Tắt tiếng game khi ẩn', 'muteWhenHidden'));
     c.appendChild(ck('Vẫn hiện thông báo (boss rơi đồ vàng...) khi đang ẩn', 'notifyWhenHidden'));
     p.appendChild(c);
@@ -296,12 +318,13 @@
     if (atEnd) b.scrollTop = b.scrollHeight;
   }
 
-  function renderAll() { renderSide(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); }
+  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); lastLay = ''; reportLayout(); }
   function showTab(t) {
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'tab-' + t); });
     if (t === 'log') renderLog();
+    renderGameMsg(); lastLay = ''; reportLayout();
   }
   function refresh() {
     return window.api.getState().then(function (st) {
@@ -316,7 +339,9 @@
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
     window.api.onLog(addLog);
-    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); });
+    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); reportLayout(); });
+    window.addEventListener('resize', function () { reportLayout(); });
+    try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
     refresh();
   });
 })();
