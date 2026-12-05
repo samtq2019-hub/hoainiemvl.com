@@ -34,7 +34,7 @@ function defConfig() {
   const accs = [newAcc(0), newAcc(1)];
   return {
     accounts: accs,
-    hide: { fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    hide: { lowMode: 'fps', hiddenFps: 12, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
   };
 }
 function loadConfig() {
@@ -112,6 +112,33 @@ async function loginStep(i) {
 
 // ---------- game nam trong cua so chinh (moi acc 1 tab) ----------
 
+// ---------- anh thu nho "song" trong tab Tong quan (de biet game dang chay) ----------
+let panelTab = 'game';
+ipcMain.handle('p:tab', (e, t) => { panelTab = String(t || 'game'); if (panelTab === 'ov') setTimeout(captureThumbs, 300); return true; });
+let thumbBusy = false;
+async function captureThumbs() {
+  if (thumbBusy || panelTab !== 'ov' || hidden || !panel || panel.isDestroyed() || panel.isMinimized()) return;
+  thumbBusy = true;
+  try {
+    for (let i = 0; i < nAcc(); i++) {
+      if (!alive(i)) continue;
+      try {
+        const img = await wc(i).capturePage();
+        if (!img || img.isEmpty()) { sendPanel('p:thumb', { i, d: '' }); continue; }
+        const sz = img.getSize();
+        const small = img.resize({ width: 220, height: Math.max(40, Math.round(220 * sz.height / Math.max(1, sz.width))), quality: 'good' });
+        sendPanel('p:thumb', { i, d: 'data:image/jpeg;base64,' + small.toJPEG(55).toString('base64') });
+      } catch (e) {}
+    }
+  } finally { thumbBusy = false; }
+}
+let thumbLast = 0;
+setInterval(() => {
+  const s = Number(config && config.hide && config.hide.thumbSec);
+  if (!(s > 0) || Date.now() - thumbLast < s * 1000 - 200) return;
+  thumbLast = Date.now(); captureThumbs();
+}, 1000);
+
 // ---------- hieu nang tung acc + toi uu ----------
 function fpsCapJs(fps) {
   // gioi han toc do ve hinh (requestAnimationFrame) cua game; 0 = khong gioi han
@@ -123,7 +150,8 @@ function applyPerf(i) {
   if (!alive(i)) return;
   const h = config.hide || {};
   const active = (i === activeGame) && !hidden;
-  const fps = hidden ? 5 : (active ? (Number(h.fpsActive) || 0) : (Number(h.fpsBg) || 0));
+  const hf = (h.lowMode === 'off') ? 5 : (Number(h.hiddenFps) || 12);   // khi an: van chuyen dong, chi giam so khung hinh
+  const fps = (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : (Number(h.fpsBg) || 0));
   runJs(i, fpsCapJs(fps));
   try { wc(i).setAudioMuted((hidden && !!h.muteWhenHidden) || (!active && !!h.muteBg)); } catch (e) {}
   try {
@@ -211,7 +239,7 @@ function noteInput() {
 const CSS_LOW = "canvas{visibility:hidden!important}*{animation:none!important;transition:none!important}";
 function applyLowGpu(i) {
   if (!alive(i)) return;
-  const on = hidden && config.hide.lowGpu;
+  const on = hidden && config.hide.lowGpu && config.hide.lowMode === 'off';   // chi che hinh khi chon "tat han ve hinh"
   runJs(i, "(function(){try{var id='__vlm_lowgpu',e=document.getElementById(id);" +
     (on ? "if(!e){e=document.createElement('style');e.id=id;e.textContent=" + JSON.stringify(CSS_LOW) + ";(document.head||document.documentElement).appendChild(e);}"
         : "if(e)e.remove();") + "}catch(x){}})();");
