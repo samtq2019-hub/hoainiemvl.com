@@ -246,7 +246,11 @@
     c.appendChild(mkText('Tên nhân vật acc chính (người nhận)', 'mailTo', 'VD: Age Sư Phụ'));
     c.appendChild(grid([mkNum('Giờ gửi mỗi ngày (GMT+7)', 'mailHour', '0–23', 23), mkNum('KNB chừa lại khi gửi', 'mailKeepKnb', 'thử gửi hết trước', 10000000)]));
     c.appendChild(grid([mkCheck('Gửi KNB', 'mailKnb'), mkCheck('Gửi đồ có tên An Bang (trong túi)', 'mailAnBang'),
-      mkCheck('Đóng gói + gửi gói mảnh Hoàng Kim', 'mailGoi'), mkCheck('Chạy thử: chỉ ghi nhật ký, CHƯA gửi thật', 'mailDry')]));
+      mkCheck('Đóng gói + gửi gói mảnh Hoàng Kim', 'mailGoi')]));
+    var bm = el('button', 'btn pri', '📨 Gửi thư NGAY (bỏ qua giờ hẹn & "đã gửi hôm nay")');
+    bm.style.marginTop = '8px';
+    bm.onclick = function () { curCfg().mailNowAt = Date.now(); save(); toast('Đã đặt: gửi thư ngay khi acc rảnh (xem tab Nhật ký)'); };
+    c.appendChild(bm);
     p.appendChild(c);
 
     c = card('Tổ đội');
