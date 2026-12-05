@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-118"
+        const val SCRIPT_VER = "vlmauto-124"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1234,7 +1234,7 @@ class GameAutoPilot(
           pbDone: !!pbXong(),
           pbCon: (typeof I.pbCon === 'number' ? I.pbCon : null),
           stDone: !!stXong(),
-          pld: (typeof I.pldCon === 'number' ? I.pldCon : null),
+          pld: (typeof I.pldCon === 'number' ? I.pldCon : (dayGet('pldx') > 0 ? 0 : (typeof A.pldLeft === 'number' ? A.pldLeft : null))),
           quaDone: !(q0.login || q0.lvms),
           khanDone: (dayGet('khanDone') > 0 || !!I.khan),
           theGd: dayGet('theGd') >= 1,
@@ -4481,8 +4481,25 @@ class GameAutoPilot(
     if (!md || md.classList.contains('hidden')) return 0;
 
     var mot = await moBangKnb();
-    if (!mot || mot.disabled) return 0;
+    var capK = Math.min(A.cfg.knbMua | 0, KNB_NGAY);
+    if (!mot) {
+      if (ready('knb_diag1', 600000)) note('[KNB] Khong thay nut Mua Kim Nguyen Bao trong Ky Tran Cac');
+      return 0;
+    }
+    if (mot.disabled) {
+      // Nut Mua bi khoa = game khong cho mua them hom nay (da mua du) -> danh dau xong, khong cho ket nua
+      var ngayD = ngayKnb(mot);
+      if (ngayD !== null) dongBoKnb(ngayD);
+      dayAdd('knbDone', 1);
+      note('[KNB] Nut Mua bi khoa' + (ngayD !== null ? ' (hom nay da doi ' + ngayD + ')' : '') + ' -> coi nhu da mua xong hom nay');
+      return 0;
+    }
     if (!khopNgayKnb(mot)) return 0;
+    if (demKnb() >= capK && capK > 0) {
+      dayAdd('knbDone', 1);
+      note('[KNB] Game bao hom nay da doi ' + demKnb() + '/' + capK + ' -> xong, khong mua them');
+      return 0;
+    }
 
     var truocRaw = ngayKnb(mot);
     var truoc = truocRaw !== null ? truocRaw : demKnb();
@@ -4798,7 +4815,11 @@ class GameAutoPilot(
       unlockModal();
     }
 
-    if (knbGhiLoi || got <= 0) return;
+    if (!knbGhiLoi && got <= 0 && demKnb() >= Math.min(cap, KNB_NGAY)) { dayAdd('knbDone', 1); return; }
+    if (knbGhiLoi || got <= 0) {
+      if (ready('knb_diag2', 600000)) note('[KNB] Khong mua duoc them (da dem ' + demKnb() + '/' + Math.min(cap, KNB_NGAY) + ')');
+      return;
+    }
 
     var I2 = await info();
     var lech = (I2 && typeof I2.knb === 'number') ? (I2.knb | 0) - k0 : 0;
@@ -6898,6 +6919,15 @@ class GameAutoPilot(
       (typeof I.stCon === 'number' && I.stCon <= 0) ||
       (typeof I.satCon === 'number' && I.satCon <= 0));
     if (stHetApi && !stXong()) dayAdd('stx', 1);
+    // Tu sua: Sat Thu bi danh dau "xong" nham (do dem 45s o ben duoi) nhung game bao con luot / dang danh Sat Thu / LB giam -> bo co xong
+    try {
+      var stApiLeft = (typeof I.stCon === 'number') ? I.stCon : ((typeof I.satCon === 'number') ? I.satCon : -1);
+      var lbDropped = (typeof A.stLastLb === 'number' && (I.lb | 0) < A.stLastLb);
+      if (stXong() && !stHetApi && A.cfg.st && ((stApiLeft > 0) || I.sat || lbDropped) && (I.lb | 0) > 0 && dayGet('stxIdle') > 0) {
+        daySet('stx', 0); daySet('stxIdle', 0);
+        note('Sat Thu: game cho thay con luot (LB ' + (I.lb | 0) + (I.sat ? ', dang danh Sat Thu' : '') + ') -> bo danh dau "xong", lam tiep');
+      }
+    } catch (eStFix) {}
     if (I.sat || (typeof A.stLastLb === 'number' && (I.lb | 0) < A.stLastLb)) {
       A.stIdleSince = 0;
     }
@@ -6905,12 +6935,14 @@ class GameAutoPilot(
     var hasDtInfo = !!(I && I.ok && !I._fallback && I.dt);
     var dtCon = hasDtInfo && A.cfg.dt && lv >= 20 && !dtDoneByApi && !dtStalled30m &&
       ((dtToday < dtMax) || ((I.ldt | 0) > 0 && ((typeof t.con !== 'number') || t.con > 0 || (A.dtZeroConStreak | 0) < 2)));
-    if (A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && !stXong() && !dtCon && mode === 'quest' && !I.sat && !I.dg && !I.dead) {
+    var stOnBoat = !!((stFresh && A.st && A.st.noi === 'thuyen') || A.boatBusy || (typeof A.pldLeft === 'number' && A.pldLeft > 0 && dayGet('pldx') <= 0));
+    if (A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && !stXong() && !dtCon && mode === 'quest' && !I.sat && !I.dg && !I.dead && !stOnBoat && !(typeof I.stCon === 'number' && I.stCon > 0)) {
       if (!A.stIdleSince) A.stIdleSince = now;
-      else if (now - A.stIdleSince > 45000) {
+      else if (now - A.stIdleSince > 150000) {
         dayAdd('stx', 1);
+        dayAdd('stxIdle', 1);
         A.stIdleSince = 0;
-        note('Sat Thu khong goi them duoc (da het luot hom nay) -> bo qua toi 00:00, chuyen tiep hoat dong');
+        note('Sat Thu khong goi them duoc sau 150s (stCon=' + (typeof I.stCon === 'number' ? I.stCon : '?') + ', LB=' + (I.lb | 0) + ') -> tam bo qua; neu game cho thay con luot se tu lam lai');
       }
     } else {
       A.stIdleSince = 0;
@@ -6920,7 +6952,19 @@ class GameAutoPilot(
     try { installSysLogWatcher(); } catch (eSw) {}
     var onBoatNow = !!(stFresh && A.st.noi === 'thuyen');
     var pldSkipped = !!(A.cool.pld_skip && now < A.cool.pld_skip);
-    var pldRawCon = !!(onBoatNow || (I.pldCon > 0));
+    // Phong Lang Do (Di thuyen) mo bat cu luc nao, toi da 3 chuyen/ngay. Neu server KHONG bao pldCon trong info thi tu quyet dinh:
+    // cu thu len thuyen (doc "Chuyen con hom nay N/3" trong tab Nhiem vu) cho toi khi het luot -> danh dau xong ngay.
+    var pldDayDone = dayGet('pldx') > 0;
+    var pldRawCon = !!(onBoatNow || (typeof I.pldCon === 'number'
+      ? I.pldCon > 0
+      : (A.cfg.pld !== false && lv >= 90 && !pldDayDone && !I._fallback)));
+    if (ready('pld_diag', 1200000)) {
+      try {
+        var pks = [];
+        for (var pkk in I) { if (/pld|thuy|boat|phong|lang|chuyen|ship/i.test(pkk)) pks.push(pkk + '=' + String(JSON.stringify(I[pkk])).slice(0, 40)); }
+        note('[PLD] Phong Lang Do: API pldCon=' + (I.pldCon === undefined ? 'KHONG CO' : I.pldCon) + ' | khoa lien quan: ' + (pks.join(', ') || 'khong') + ' | lv=' + (lv | 0) + ' | cac khoa info: ' + Object.keys(I).slice(0, 70).join(','));
+      } catch (ePd) {}
+    }
     if (mode === 'quest' && !dtCon && !stCon && pldRawCon && !pldSkipped && !onBoatNow && !I.sat && !I.dg && !I.dead) {
       if (!A.pldIdleSince) A.pldIdleSince = now;
       else if (now - A.pldIdleSince > 45000) {
@@ -6937,7 +6981,13 @@ class GameAutoPilot(
           if (boatRes.ok) {
             note('Len thuyen Phong Lang Do (con ' + (boatRes.left >= 0 ? boatRes.left : '?') + ' chuyen)');
             A.pldIdleSince = 0;
+            if (boatRes.left >= 0) {
+              A.pldLeft = boatRes.left - 1;
+              if (boatRes.left - 1 <= 0) { dayAdd('pldx', 1); note('Phong Lang Do: da dung het 3 chuyen hom nay'); }
+            }
           } else if (boatRes.why === 'het_luot') {
+            dayAdd('pldx', 1);
+            A.pldLeft = 0;
             A.cool.pld_skip = Date.now() + 30 * 60000;
             note('Phong Lang Do: het chuyen hom nay -> bo qua 30p');
           }
@@ -6979,11 +7029,12 @@ class GameAutoPilot(
     var effectiveMode = inTowerRightNow ? 'tower' : (inPbNow ? 'dg' : mode);
     if (activeBossSlot) {
       if (!savedBossPrev) {
+        var wantTowerAfter = !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm);
         var prevToSave = forceOnlyTower
           ? 'tower'
           : ((effectiveMode && effectiveMode !== 'farm')
               ? effectiveMode
-              : (afterTowerActive ? 'tower' : ''));
+              : ((afterTowerActive || wantTowerAfter) ? 'tower' : ''));
         if (prevToSave) {
           bossHkPrevSet(prevToSave, activeBossSlot);
           savedBossPrev = bossHkPrevGet();
@@ -7007,6 +7058,9 @@ class GameAutoPilot(
         restoreTarget = pbCon ? 'dg' : (afterTowerActive ? 'tower' : (afterFarmActive ? 'farm' : ''));
       }
       if (!restoreTarget || restoreTarget === 'farm') {
+        bossHkPrevSet(null);
+      } else if (restoreTarget === 'tower' && !forceOnlyTower && !afterTowerActive && (dtCon || stCon || pldCon || pbCon)) {
+        // Con hoat dong chua lam (vd Phong Lang Do, Pho Ban) -> bo moc "ve thap", de luong thuong lam not roi moi vao thap
         bossHkPrevSet(null);
       } else if (restoreTarget === 'tower') {
         if (inTowerRightNow || domMode === 'tower') {
@@ -7212,7 +7266,12 @@ class GameAutoPilot(
   function shopTasksPending(I) {
     try {
       var day = vnDay();
-      if (!A.shopHold || A.shopHold.day !== day) A.shopHold = { day: day, since: 0, gaveUp: false };
+      if (!A.shopHold || A.shopHold.day !== day) {
+        // Luu qua lan tai lai tab: truoc day tab bi tu tai lai thi dong ho 30p bi dat lai -> ket o Luyen Cong mai
+        var sSince = 0, sGave = false;
+        try { sSince = parseInt(localStorage.getItem('vlm_auto_shopSince') || '0', 10) || 0; sGave = localStorage.getItem('vlm_auto_shopGave') === '1'; } catch (eLs) {}
+        A.shopHold = { day: day, since: sSince, gaveUp: sGave };
+      }
       var H = A.shopHold;
       if (H.gaveUp) return false;
       var rep = buildDailyChecklistReport(I);
@@ -7227,12 +7286,13 @@ class GameAutoPilot(
         }
         pend.push(nm);
       }
-      if (!pend.length) { H.since = 0; return false; }
+      if (!pend.length) { H.since = 0; try { localStorage.removeItem('vlm_auto_shopSince'); } catch (eR) {} return false; }
       var now = Date.now();
-      if (!H.since) H.since = now;
-      if (now - H.since > 30 * 60000) {
+      if (!H.since) { H.since = now; try { localStorage.setItem('vlm_auto_shopSince', String(now)); } catch (eS1) {} }
+      if (now - H.since > 20 * 60000) {
         H.gaveUp = true;
-        note('Viec mua/doi chua xong sau 30p (' + pend.join(', ') + ') -> bo qua, cho phep vao Leo Thap');
+        try { localStorage.setItem('vlm_auto_shopGave', '1'); } catch (eS2) {}
+        note('Viec mua/doi chua xong sau 20p (' + pend.join(', ') + ') -> bo qua, cho phep vao Leo Thap');
         return false;
       }
       if (ready('shop_hold_note', 60000)) note('Cho xong viec mua/doi (' + pend.join(', ') + ') roi moi vao Leo Thap');
@@ -7998,7 +8058,7 @@ class GameAutoPilot(
       };
       for (var c = 0; c < cells.length && picked.length < 10; c++) {
         var ck = cellKey(cells[c]);
-        if (ck && iconMemo[ck] && iconMemo[ck].no) { skippedSame++; continue; }
+        // KHONG bo qua o theo "cung bieu tuong": cac o trong tui dung chung 1 kieu ve nen khoa nhan dien trung nhau -> bo sot do. Doc ten tung o.
         var before = mailSelectedName(root);
         uiClick(cells[c]);
         await sleep(110);
@@ -8007,10 +8067,8 @@ class GameAutoPilot(
         var nmC = (fresh || after);
         if (mailWant(nmC)) {
           picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]);
-          if (ck) iconMemo[ck] = { yes: nmC.slice(0, 40) };
           continue;
         }
-        if (ck) iconMemo[ck] = { no: 1 };
         if (noSample.length < 6 && nmC && noSample.indexOf(nmC.slice(0, 30)) < 0) noSample.push(nmC.slice(0, 30));
         if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
       }
@@ -10366,6 +10424,14 @@ class GameAutoPilot(
     setCfg: setCfg,
     touch: markUserInteraction,
     resetDay: resetDay,
+    clearDay: function (k) {
+      try {
+        if (!/^(stx|stxIdle|pbx|knbDone|khanDone|pldx)$/.test(String(k))) return false;
+        daySet(k, 0); A.stIdleSince = 0; A.immediate = true; A.immUntil = Date.now() + 90000; A.started = Date.now() - 60000;
+        note('Da xoa co "' + k + '" theo yeu cau -> quet lai ngay'); setTimeout(function () { tick().catch(function () {}); }, 200);
+        return true;
+      } catch (e) { return false; }
+    },
     onEnteredGame: onEnteredGame,
     onMidnight000000: onMidnight000000,
     onNewVnDay: onNewVnDay,
