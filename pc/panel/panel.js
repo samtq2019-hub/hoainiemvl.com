@@ -377,7 +377,7 @@
       h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
       h += '<td>' + yn(x.pbDone) + '</td>';
       var pld = x.pld; h += '<td>' + (pld == null ? badge('off', '—') : (pld > 0 ? badge('no', 'Còn ' + pld) : badge('ok', '✔ Xong'))) + '</td>';
-      h += '<td>' + (x.stDone ? badge('ok', '✔ Xong') : badge('no', 'LB ' + (x.lb || 0))) + '</td>';
+      h += '<td>' + (x.stDone ? ((x.lb || 0) > 0 ? '<span class="b no fixbtn" data-fix="' + i + '|stx" title="Game vẫn còn Lệnh Bài Sát Thủ trong túi. Bấm để bỏ đánh dấu xong và làm tiếp" style="cursor:pointer">Xong? còn LB ' + x.lb + ' ⟲</span>' : badge('ok', '✔ Xong')) : badge('no', 'LB ' + (x.lb || 0))) + '</td>';
       h += '<td>' + yn(x.quaDone) + '</td>';
       h += '<td>' + yn(x.khanDone) + '</td>';
       h += '<td>' + esc(d.daiHongBao || '—') + ' · ' + esc(d.hongBao || '—') + '</td>';
@@ -392,6 +392,7 @@
         '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
       '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
     var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
+    Array.prototype.forEach.call(p.querySelectorAll('[data-fix]'), function (b) { b.onclick = function (ev) { ev.stopPropagation(); var pr = b.dataset.fix.split('|'); API.fixFlag(parseInt(pr[0], 10), pr[1]); toast('Đã gửi lệnh làm lại'); }; });
     Array.prototype.forEach.call(p.querySelectorAll('tbody tr'), function (tr) { tr.style.cursor = 'pointer'; tr.onclick = function () { S.sel = parseInt(tr.dataset.i, 10); renderSide(); showTab('game'); }; });
   }
 
