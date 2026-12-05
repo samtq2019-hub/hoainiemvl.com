@@ -5,8 +5,10 @@ contextBridge.exposeInMainWorld('api', {
   saveConfig: (c) => ipcRenderer.invoke('p:save', c),
   openGame: (i) => ipcRenderer.invoke('p:open', i),
   closeGame: (i) => ipcRenderer.invoke('p:close', i),
+  setLayout: (d) => ipcRenderer.invoke('p:layout', d),
   toggleHide: () => ipcRenderer.invoke('p:hide'),
   reloadGame: (i) => ipcRenderer.invoke('p:reload', i),
   onLog: (cb) => ipcRenderer.on('p:log', (_e, d) => cb(d)),
+  onTele: (cb) => ipcRenderer.on('p:tele', (_e, d) => cb(d)),
   onState: (cb) => ipcRenderer.on('p:statechg', (_e, d) => cb(d))
 });

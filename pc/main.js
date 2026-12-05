@@ -146,6 +146,7 @@ function openGame(i) {
   addLog(i, 'Da mo game (' + acc.name + ')');
 }
 function closeGame(i) {
+  delete tele[i];
   if (alive(i)) {
     try { panel.contentView.removeChildView(games[i].view); } catch (e) {}
     try { games[i].view.webContents.close(); } catch (e) {}
@@ -252,13 +253,23 @@ ipcMain.on('g:boss', (e, i, t, gold, other) => {
   if (gold) { addLog(i, '[Boss] ' + t + ' - do VANG: ' + gold); notify('Tab ' + (i + 1) + ' roi DO VANG', gold); }
   else if (other) addLog(i, '[Boss] ' + t + ': ' + other);
 });
-ipcMain.on('g:tele', () => {});
+const tele = {};            // i -> { t, d }
+const teleLastPush = {};
+ipcMain.on('g:tele', (e, i, j) => {
+  let d = null;
+  try { d = JSON.parse(j); } catch (x) { return; }
+  tele[i] = { t: Date.now(), d };
+  const now = Date.now();
+  if (now - (teleLastPush[i] || 0) < 1200) return;   // gui cho bang dieu khien toi da ~1 lan/giay/acc
+  teleLastPush[i] = now;
+  sendPanel('p:tele', { i, t: tele[i].t, d });
+});
 
 // ---------- IPC tu bang dieu khien ----------
 ipcMain.handle('p:state', () => {
   const running = {};
   for (let i = 0; i < nAcc(); i++) running[i] = !!alive(i);
-  return { config, running, hidden, hotkeyOk, ver: VER, logs: logBuf.slice(-300) };
+  return { config, running, hidden, hotkeyOk, ver: VER, logs: logBuf.slice(-300), tele };
 });
 ipcMain.handle('p:save', (e, c) => {
   if (c && Array.isArray(c.accounts)) {
