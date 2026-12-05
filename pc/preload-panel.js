@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld('api', {
   reloadGame: (i) => ipcRenderer.invoke('p:reload', i),
   onLog: (cb) => ipcRenderer.on('p:log', (_e, d) => cb(d)),
   onTele: (cb) => ipcRenderer.on('p:tele', (_e, d) => cb(d)),
+  updState: () => ipcRenderer.invoke('p:updState'),
+  updCheck: () => ipcRenderer.invoke('p:updCheck'),
+  updApply: () => ipcRenderer.invoke('p:updApply'),
+  onUpd: (cb) => ipcRenderer.on('p:upd', (_e, d) => cb(d)),
   onState: (cb) => ipcRenderer.on('p:statechg', (_e, d) => cb(d))
 });

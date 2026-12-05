@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -311,6 +311,59 @@ function createPanel() {
   panel.webContents.on('before-input-event', () => noteInput());
   panel.on('closed', () => { panel = null; app.quit(); });
 }
+
+// ---------- tu cap nhat (tai ban moi tu GitHub Releases, bam nut de khoi dong lai) ----------
+const REPO = 'samtq2019-hub/hoainiemvl.com';
+const updState = { state: 'none', ver: '', file: '' };   // none | checking | downloading | ready | error
+function localBuild() { const m = /(\d+)\s*$/.exec(app.getVersion() || ''); return m ? parseInt(m[1], 10) : 0; }
+function pushUpd() { sendPanel('p:upd', updState); }
+async function checkUpdate(manual) {
+  if (!app.isPackaged || !process.env.PORTABLE_EXECUTABLE_FILE) { if (manual) addLog(-1, 'Chi cap nhat duoc khi chay file exe da dong goi'); return; }
+  if (updState.state === 'downloading' || updState.state === 'ready') return;
+  try {
+    const r = await net.fetch('https://api.github.com/repos/' + REPO + '/releases/tags/pc-latest', { headers: { 'User-Agent': 'HoaiNiemPC', Accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const remote = parseInt(String(j.body || '').trim().replace(/[^\d]/g, ''), 10) || 0;
+    const asset = (j.assets || []).find((a) => /\.exe$/i.test(a.name));
+    if (!asset || !remote) throw new Error('Release khong co file exe');
+    if (remote <= localBuild()) { if (manual) addLog(-1, 'Dang la ban moi nhat (build ' + localBuild() + ')'); return; }
+    updState.state = 'downloading'; updState.ver = String(remote); pushUpd();
+    addLog(-1, 'Co ban moi build ' + remote + ' -> dang tai...');
+    const dl = await net.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'HoaiNiemPC' } });
+    if (!dl.ok) throw new Error('Tai that bai HTTP ' + dl.status);
+    const out = path.join(app.getPath('temp'), 'HoaiNiemPC-new-' + remote + '.exe');
+    const buf = Buffer.from(await dl.arrayBuffer());
+    if (buf.length < 20 * 1024 * 1024) throw new Error('File tai ve qua nho (' + buf.length + ')');
+    fs.writeFileSync(out, buf);
+    updState.state = 'ready'; updState.file = out; pushUpd();
+    addLog(-1, 'Da tai xong ban moi build ' + remote + '. Bam "Cap nhat & khoi dong lai" o thanh ben trai.');
+  } catch (e) {
+    updState.state = 'error'; pushUpd();
+    addLog(-1, 'Kiem tra cap nhat loi: ' + (e && e.message ? e.message : e));
+    setTimeout(() => { if (updState.state === 'error') { updState.state = 'none'; pushUpd(); } }, 60000);
+  }
+}
+function applyUpdate() {
+  if (updState.state !== 'ready' || !fs.existsSync(updState.file)) return false;
+  const cur = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (!cur) return false;
+  const bat = path.join(app.getPath('temp'), 'hoainiem-update.bat');
+  const script = [
+    '@echo off', 'set N=0', 'ping 127.0.0.1 -n 3 >nul', ':retry',
+    'move /y "' + updState.file + '" "' + cur + '" >nul 2>&1',
+    'if errorlevel 1 (', '  set /a N+=1', '  if %N% GTR 30 goto fail', '  ping 127.0.0.1 -n 2 >nul', '  goto retry', ')',
+    'start "" "' + cur + '"', 'del "%~f0"', 'exit', ':fail', 'del "%~f0"', ''
+  ].join('\r\n');
+  fs.writeFileSync(bat, script);
+  require('child_process').spawn('cmd.exe', ['/c', bat], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  app.quit();
+  return true;
+}
+ipcMain.handle('p:updState', () => updState);
+ipcMain.handle('p:updCheck', () => { checkUpdate(true); return true; });
+ipcMain.handle('p:updApply', () => applyUpdate());
+
 app.whenReady().then(() => {
   try {
     BOOT = fs.readFileSync(path.join(__dirname, 'gen', 'bootstrap.js'), 'utf8');
@@ -321,6 +374,8 @@ app.whenReady().then(() => {
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
   createPanel();
   registerHotkey();
+  setTimeout(() => checkUpdate(false), 15000);
+  setInterval(() => checkUpdate(false), 30 * 60 * 1000);
 });
 app.on('second-instance', () => { if (panel) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); if (psbId >= 0) powerSaveBlocker.stop(psbId); } catch (e) {} });
