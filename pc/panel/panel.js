@@ -193,9 +193,9 @@
 
     c = card('Sau khi hết hoạt động');
     c.appendChild(mkCheck('Ưu tiên sau khi hết hoạt động (Dã Tẩu, Phó Bản)', 'afterDailyEnabled'));
-    c.appendChild(grid([mkCheck('Luyện Công', 'afterDailyFarm'), mkCheck('Leo Tháp', 'thap'), mkCheck('Leo Tháp né đòn (Xa em ra)', 'thapNeDon')]));
+    c.appendChild(grid([mkCheck('Luyện Công', 'afterDailyFarm'), mkCheck('Leo Tháp', 'thap'), mkCheck('⚠ CHỈ Leo Tháp (bỏ qua Dã Tẩu, Phó Bản… – chỉ tick nếu muốn acc chỉ cày tháp)', 'thapNeDon')]));
     c.appendChild(mkSelect('Map luyện công', 'farmMap', [['', '(không chọn)'], ['Mạc Bắc Thảo Nguyên', 'Mạc Bắc Thảo Nguyên'], ['Vi sơn đảo', 'Vi sơn đảo']]));
-    c.appendChild(mkSelect('Chế độ sau khi leo tháp', 'thapAfterMode', [['NORMAL', 'Bình thường'], ['ORBIT', 'Xa em ra']]));
+    c.appendChild(mkSelect('Chế độ leo tháp (chọn Xa em ra = né đòn, dùng cho cả Leo Tháp sau hoạt động)', 'thapAfterMode', [['NORMAL', 'Bình thường'], ['ORBIT', 'Xa em ra']]));
     c.appendChild(mkSelect('Kiểu né đòn', 'thapNeDonStyle', [['AUTO', 'Tự nhận'], ['MELEE', 'Cận chiến'], ['RANGED', 'Tầm xa']]));
     c.appendChild(mkText('Võ công chính khi leo tháp (để trống = tự chọn)', 'thapMainSkill', ''));
     p.appendChild(c);
@@ -324,6 +324,17 @@
   function ago(ms) { var s = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (s < 60) return s + 's'; if (s < 3600) return Math.round(s / 60) + 'p'; return Math.round(s / 3600) + 'h'; }
   function num(n) { return (n == null) ? '—' : Number(n).toLocaleString('vi-VN'); }
   var ovT = 0;
+  function whereNow(x) {
+    if (!x) return '';
+    if (x.dead) return badge('bad', '💀 Đã chết');
+    var st = String(x.stage || '').trim(), fl = x.floor ? ('tầng ' + x.floor) : '';
+    if (x.tower) return badge('ok', '🗼 Leo tháp ' + esc(st || fl)) + (x.onlyTower ? ' <span class="hint">(chế độ CHỈ leo tháp)</span>' : '');
+    if (x.dg || x.mode === 'dg') return badge('ok', '🏰 Trong Phó bản');
+    if (x.mode === 'quest') return badge('ok', '📜 Làm nhiệm vụ' + (x.dtMax ? ' Dã Tẩu ' + x.dtToday + '/' + x.dtMax : ''));
+    if (x.mode === 'farm') return badge('ok', '⚔ Luyện công' + (x.map ? ' · ' + esc(x.map) : ''));
+    if (x.sat) return badge('ok', '🗡 Sát thủ');
+    return badge('off', esc(x.mode || x.map || 'Đang chờ'));
+  }
   function renderOverviewSoon() { if (S.tab !== 'ov' || ovT) return; ovT = setTimeout(function () { ovT = 0; renderOverview(); }, 400); }
   function renderOverview() {
     var p = $('#tab-ov'); if (!p || !S.config) return; var keep = (p.querySelector('.ovwrap') || {}).scrollLeft || 0;
@@ -337,10 +348,11 @@
       h += '<td class="l"><b>' + esc(a.name) + '</b></td>';
       h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
       if (!x) {
-        h += '<td colspan="13" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
+        h += '<td colspan="14" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
         rows.push(h); return;
       }
       h += '<td>' + (x.lvl || '—') + '</td>';
+      h += '<td class="l">' + whereNow(x) + '</td>';
       h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
       h += '<td>' + num(x.ldt) + '</td>';
       h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
@@ -357,7 +369,7 @@
       rows.push(h);
     });
     p.innerHTML = '<div class="ovsum"><div class="card">Đang mở<br><b>' + openN + '</b> / ' + S.config.accounts.length + '</div><div class="card">Auto đang bật<br><b>' + autoN + '</b></div></div>' +
-      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Auto</th><th>Cấp</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
+      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Auto</th><th>Cấp</th><th class="l">Đang ở / làm gì</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
         '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
       '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
     var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
@@ -386,6 +398,18 @@
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
     window.api.onLog(addLog);
+    function renderUpd(u) {
+      var b = $('#updBox'); if (!b) return;
+      if (!u || u.state === 'none' || u.state === 'error') { b.hidden = true; return; }
+      b.hidden = false;
+      if (u.state === 'downloading') { b.innerHTML = '⬇ Đang tải bản mới (build ' + esc(u.ver) + ')…'; return; }
+      b.innerHTML = '✅ Đã có bản mới (build ' + esc(u.ver) + ')<br>';
+      var bt = el('button', 'btn pri', '⟳ Cập nhật & khởi động lại');
+      bt.onclick = function () { if (confirm('Ứng dụng sẽ đóng rồi tự mở lại bản mới. Các game đang mở sẽ đăng nhập lại. Tiếp tục?')) window.api.updApply(); };
+      b.appendChild(bt);
+    }
+    window.api.onUpd(renderUpd);
+    window.api.updState().then(renderUpd);
     window.api.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
     window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
