@@ -1,0 +1,347 @@
+'use strict';
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  var S = { config: null, running: {}, hidden: false, hotkeyOk: false, sel: 0, logs: [], tab: 'game', ver: '' };
+
+  // Bao cho main biet vung hien game (de dat game dung cho trong tab Game)
+  var lastLay = '';
+  function reportLayout() {
+    if (!S.config) return;
+    var host = $('#gameHost'); var act = -1; var r = { x: 0, y: 0, width: 0, height: 0 };
+    if (S.tab === 'game' && S.running[S.sel]) {
+      var b = host.getBoundingClientRect();
+      r = { x: b.left, y: b.top, width: b.width, height: b.height }; act = S.sel;
+    }
+    r.active = act;
+    var key = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), act].join(',');
+    if (key === lastLay) return; lastLay = key;
+    window.api.setLayout(r);
+  }
+  function renderGameMsg() {
+    var m = $('#gameMsg'); var run = !!S.running[S.sel]; m.style.display = run ? 'none' : 'flex'; m.innerHTML = '';
+    if (run) return;
+    m.appendChild(el('div', '', '<b>' + esc(cur().name) + '</b> chưa mở game'));
+    var b = el('button', 'btn pri', '▶ Mở game'); b.onclick = function () { window.api.openGame(S.sel).then(function () { setTimeout(function () { reportLayout(); }, 100); }); };
+    m.appendChild(b);
+    m.appendChild(el('div', 'hint', 'Game sẽ hiện ngay trong khung này. Chọn acc khác ở cột trái để chuyển tab.'));
+  }
+
+  // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
+  var DEFV = { dt: true, st: true, ldtMua: true, pd: true, pb: true, qua: true, khan: true, ttl: true, tt2: true,
+    mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, mailDry: true,
+    partyRole: 'OFF', thapAfterMode: 'NORMAL', thapNeDonStyle: 'AUTO', craftDry: true, craftMax: 10, craftLines: 6 };
+  function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
+
+  var CRAFT_TYPES = [['vukhi', 'Vũ khí'], ['mu', 'Mũ'], ['ao', 'Áo'], ['giay', 'Giày'], ['baotay', 'Bao tay'], ['dailung', 'Đai lưng']];
+  var CRAFT_ELEMS = [['ANY', 'Mọi hệ'], ['Kim', 'Kim'], ['Moc', 'Mộc'], ['Thuy', 'Thủy'], ['Hoa', 'Hỏa'], ['Tho', 'Thổ']];
+  var CRAFT_LINES = [['noiLuc', 'Nội lực'], ['sinhLuc', 'Sinh lực'], ['theLuc', 'Thể lực'], ['phucHoi', 'Phục hồi sinh lực'], ['chuyenHoa', 'Chuyển hóa ST→nội lực'],
+    ['khang', 'Kháng'], ['choang', 'TG choáng'], ['lamCham', 'Làm chậm'], ['doc', 'TG trúng độc'], ['thanPhap', 'Thân pháp'], ['tgPhucHoi', 'TG phục hồi'],
+    ['tocDo', 'Tốc độ di chuyển'], ['tocDanh', 'Tốc độ đánh ngoại công'], ['satVatDiem', 'ST vật lý ngoại công (điểm)'], ['satVatPct', 'ST vật lý ngoại công (%)'], ['hutSinh', 'Hút sinh lực']];
+  var EV_ITEMS = ['Đại Hồng Bao', 'Hồng Bao', 'Tiên Thảo Lộ Đặc Biệt', 'Tiên Thảo Lộ', 'Quế Hoa Tửu'];
+
+  function parseKv(raw) { var o = {}; String(raw || '').split(';').forEach(function (p) { var i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = p.slice(i + 1).trim(); }); return o; }
+  function buildKv(o) { return Object.keys(o).filter(function (k) { return o[k]; }).map(function (k) { return k + '=' + o[k]; }).join(';'); }
+
+  // ---- luu (tre 400ms) ----
+  var saveT = 0;
+  function save(msg) {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () { window.api.saveConfig(S.config).then(function () { if (msg) toast(msg); }); }, 400);
+  }
+  function toast(t) { var x = $('#toast'); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { x.hidden = true; }, 1600); }
+  function cur() { return S.config.accounts[S.sel]; }
+  function curCfg() { var a = cur(); if (!a.cfg) a.cfg = {}; return a.cfg; }
+
+  // ---- widgets ----
+  function mkCheck(label, key, hint) {
+    var cfg = curCfg();
+    var w = el('label', 'chk');
+    var i = el('input'); i.type = 'checkbox'; i.checked = !!gv(cfg, key, 'bool');
+    i.onchange = function () { curCfg()[key] = i.checked; save(); if (key === 'on') renderAll(); };
+    w.appendChild(i);
+    w.appendChild(el('span', '', esc(label) + (hint ? ' <span class="hint">' + esc(hint) + '</span>' : '')));
+    return w;
+  }
+  function mkNum(label, key, hint, max) {
+    var cfg = curCfg();
+    var f = el('div', 'fld'); f.appendChild(el('label', '', esc(label) + (hint ? ' – ' + esc(hint) : '')));
+    var i = el('input'); i.type = 'number'; i.min = 0; if (max) i.max = max; i.value = gv(cfg, key, 'num');
+    i.onchange = function () { var v = parseInt(i.value, 10); if (!isFinite(v) || v < 0) v = 0; if (max && v > max) v = max; i.value = v; curCfg()[key] = v; save(); };
+    f.appendChild(i); return f;
+  }
+  function mkText(label, key, ph) {
+    var cfg = curCfg();
+    var f = el('div', 'fld'); f.appendChild(el('label', '', esc(label)));
+    var i = el('input'); i.type = 'text'; i.value = gv(cfg, key, 'text'); i.placeholder = ph || '';
+    i.onchange = function () { curCfg()[key] = i.value.trim(); save(); };
+    f.appendChild(i); return f;
+  }
+  function mkSelect(label, key, opts) {
+    var cfg = curCfg();
+    var f = el('div', 'fld'); f.appendChild(el('label', '', esc(label)));
+    var s = el('select');
+    opts.forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = o[0]; s.appendChild(op); });
+    s.value = gv(cfg, key, 'text');
+    s.onchange = function () { curCfg()[key] = s.value; save(); renderSettings(); };
+    f.appendChild(s); return f;
+  }
+  function card(title) { var c = el('div', 'card'); c.appendChild(el('h3', '', esc(title))); return c; }
+
+  // ---- sidebar ----
+  function renderSide() {
+    var box = $('#accList'); box.innerHTML = '';
+    S.config.accounts.forEach(function (a, i) {
+      var run = !!S.running[i];
+      var c = el('div', 'acc' + (i === S.sel ? ' sel' : ''));
+      var auto = a.cfg && a.cfg.on;
+      c.innerHTML = '<div class="nm"><span class="dot' + (run ? ' run' : '') + '"></span>' + esc(a.name) + '</div>' +
+        '<div class="st">' + (run ? 'Đang mở' : 'Chưa mở') + ' · Auto ' + (auto ? 'BẬT' : 'tắt') + '</div>';
+      c.onclick = function () { S.sel = i; renderAll(); };
+      box.appendChild(c);
+    });
+    var add = el('button', 'btn', '＋ Thêm tài khoản');
+    add.onclick = function () {
+      if (S.config.accounts.length >= 40) { toast('Tối đa 40 tài khoản'); return; }
+      var n = S.config.accounts.length;
+      S.config.accounts.push({ name: 'Acc ' + (n + 1), url: 'https://hoainiemvl.com', user: '', pass: '', autoLogin: true, cfg: {} });
+      S.sel = n;
+      window.api.saveConfig(S.config).then(function () { renderAll(); });
+    };
+    box.appendChild(add);
+    $('#btnHide').textContent = (S.hidden ? '👁 Hiện game ' : '🙈 Ẩn game ');
+    var sp = el('span', 'hint', '(' + esc(S.config.hide.key) + ')'); $('#btnHide').appendChild(sp);
+    $('#hkWarn').hidden = !!S.hotkeyOk;
+    $('#ver').textContent = S.ver ? ('auto ' + S.ver) : '';
+  }
+
+  // ---- tab dieu khien ----
+  function renderCtl() {
+    var p = $('#tab-ctl'); p.innerHTML = '';
+    var a = cur(), run = !!S.running[S.sel], on = !!(a.cfg && a.cfg.on);
+    var c1 = card('Tài khoản: ' + a.name);
+    var r = el('div', 'big');
+    var bOpen = el('button', 'btn pri', run ? '🎮 Xem game' : '▶ Mở game'); bOpen.onclick = function () { window.api.openGame(S.sel).then(function () { showTab('game'); }); };
+    var bRel = el('button', 'btn', '⟳ Tải lại'); bRel.onclick = function () { window.api.reloadGame(S.sel); };
+    var bClose = el('button', 'btn bad', 'Đóng game'); bClose.onclick = function () { window.api.closeGame(S.sel); };
+    r.appendChild(bOpen); r.appendChild(bRel); r.appendChild(bClose);
+    if (S.sel === S.config.accounts.length - 1 && S.config.accounts.length > 1) {
+      var bDel = el('button', 'btn bad', '🗑 Xóa tài khoản này');
+      bDel.onclick = function () {
+        if (S.running[S.sel]) { toast('Hãy đóng game của acc này trước'); return; }
+        S.config.accounts.pop(); S.sel = Math.max(0, S.config.accounts.length - 1);
+        window.api.saveConfig(S.config).then(function () { renderAll(); });
+      };
+      r.appendChild(bDel);
+    }
+    c1.appendChild(r);
+    var r2 = el('div', 'row'); r2.style.marginTop = '12px';
+    var bAuto = el('button', 'btn ' + (on ? 'bad' : 'pri'), on ? '■ TẮT Auto' : '⚡ BẬT Auto');
+    bAuto.onclick = function () { curCfg().on = !on; window.api.saveConfig(S.config).then(function () { renderAll(); }); };
+    r2.appendChild(bAuto);
+    r2.appendChild(el('span', 'hint', on ? 'Auto đang chạy cho tài khoản này.' : 'Mở game, đăng nhập rồi bấm BẬT Auto.'));
+    c1.appendChild(r2);
+    p.appendChild(c1);
+
+    var c2 = card('Thông tin đăng nhập (tự đăng nhập lại khi bị ngắt)');
+    var f1 = el('div', 'fld'); f1.appendChild(el('label', '', 'Tên gọi'));
+    var i1 = el('input'); i1.type = 'text'; i1.value = a.name; i1.onchange = function () { a.name = i1.value.trim() || a.name; save(); renderSide(); }; f1.appendChild(i1);
+    var f2 = el('div', 'fld'); f2.appendChild(el('label', '', 'Địa chỉ game'));
+    var i2 = el('input'); i2.type = 'text'; i2.value = a.url; i2.onchange = function () { a.url = i2.value.trim() || 'https://hoainiemvl.com'; save(); }; f2.appendChild(i2);
+    var f3 = el('div', 'fld'); f3.appendChild(el('label', '', 'Tài khoản'));
+    var i3 = el('input'); i3.type = 'text'; i3.value = a.user || ''; i3.onchange = function () { a.user = i3.value.trim(); save(); }; f3.appendChild(i3);
+    var f4 = el('div', 'fld'); f4.appendChild(el('label', '', 'Mật khẩu'));
+    var i4 = el('input'); i4.type = 'password'; i4.value = a.pass || ''; i4.onchange = function () { a.pass = i4.value; save(); }; f4.appendChild(i4);
+    c2.appendChild(f1); c2.appendChild(f2); c2.appendChild(f3); c2.appendChild(f4);
+    var w = el('label', 'chk'); var ci = el('input'); ci.type = 'checkbox'; ci.checked = a.autoLogin !== false;
+    ci.onchange = function () { a.autoLogin = ci.checked; save(); }; w.appendChild(ci); w.appendChild(el('span', '', 'Tự đăng nhập khi gặp màn hình đăng nhập'));
+    c2.appendChild(w);
+    c2.appendChild(el('div', 'hint', 'Mật khẩu lưu trong máy bạn (file cấu hình), không gửi đi đâu.'));
+    p.appendChild(c2);
+  }
+
+  // ---- tab cai dat ----
+  function grid(items) { var g = el('div', 'grid'); items.forEach(function (x) { g.appendChild(x); }); return g; }
+  function renderSettings() {
+    var p = $('#tab-set'); var keepScroll = p.scrollTop; p.innerHTML = '';
+    var cfg = curCfg();
+    p.appendChild(el('div', 'hint', 'Cài đặt cho: <b>' + esc(cur().name) + '</b> (tự lưu, áp dụng ngay)'));
+    p.lastChild.style.marginBottom = '10px';
+
+    var c = card('Hoạt động hằng ngày');
+    c.appendChild(grid([mkCheck('Dã Tẩu', 'dt'), mkCheck('Sát Thủ', 'st'), mkCheck('Mua Lệnh Bài Dã Tẩu (Kỳ Trân Các)', 'ldtMua'),
+      mkCheck('Đổi Phúc Duyên', 'pd'), mkCheck('Phó Bản', 'pb'), mkCheck('Nhận quà Điểm danh + Mốc cấp', 'qua'),
+      mkCheck('Khấn tượng mỗi ngày (+20% kinh nghiệm 8 giờ)', 'khan'),
+      mkCheck('Mua 10 Lệnh Bài Dã Tẩu ở shop Bang', 'bangLbdt'), mkCheck('Đổi Gói 10 Phúc Duyên ở shop Bang', 'bangPd')]));
+    p.appendChild(c);
+
+    c = card('Vật phẩm hỗ trợ');
+    c.appendChild(grid([mkCheck('Tiên Thảo Lộ hết thì dùng trong túi', 'ttl'), mkCheck('… túi hết thì mua (20 KNB khóa)', 'ttlMua'),
+      mkCheck('Tiên Thảo Lộ Đặc Biệt hết thì dùng trong túi', 'tt2'), mkCheck('… túi hết thì mua (300 KNB khóa)', 'tt2Mua'),
+      mkCheck('Quế Hoa Tửu hết thì dùng trong túi', 'qht'), mkCheck('… túi hết thì mua (20 KNB khóa)', 'qhtMua'),
+      mkCheck('Mua Thẻ Giao Dịch lúc 00:00:00 (200 KNB khóa)', 'theGiaoDich')]));
+    p.appendChild(c);
+
+    c = card('Mua / đổi mỗi ngày');
+    c.appendChild(grid([mkNum('Đổi KNB → KNB khóa tối đa', 'k2k', 'KNB/ngày (0 = không đổi)', 100000),
+      mkNum('Mua Lệnh Bài Sát Thủ', 'lbMua', 'cái/ngày (0 = không mua)', 100),
+      mkNum('Mua Kim Nguyên Bảo ở Kỳ Trân Các', 'knbMua', 'KNB/ngày (tối đa 1000)', 1000),
+      mkNum('Giữ lại ít nhất', 'knbGiu', 'lượng', 10000000)]));
+    p.appendChild(c);
+
+    c = card('Sau khi hết hoạt động');
+    c.appendChild(mkCheck('Ưu tiên sau khi hết hoạt động (Dã Tẩu, Phó Bản)', 'afterDailyEnabled'));
+    c.appendChild(grid([mkCheck('Luyện Công', 'afterDailyFarm'), mkCheck('Leo Tháp', 'thap'), mkCheck('Leo Tháp né đòn (Xa em ra)', 'thapNeDon')]));
+    c.appendChild(mkSelect('Map luyện công', 'farmMap', [['', '(không chọn)'], ['Mạc Bắc Thảo Nguyên', 'Mạc Bắc Thảo Nguyên'], ['Vi sơn đảo', 'Vi sơn đảo']]));
+    c.appendChild(mkSelect('Chế độ sau khi leo tháp', 'thapAfterMode', [['NORMAL', 'Bình thường'], ['ORBIT', 'Xa em ra']]));
+    c.appendChild(mkSelect('Kiểu né đòn', 'thapNeDonStyle', [['AUTO', 'Tự nhận'], ['MELEE', 'Cận chiến'], ['RANGED', 'Tầm xa']]));
+    c.appendChild(mkText('Võ công chính khi leo tháp (để trống = tự chọn)', 'thapMainSkill', ''));
+    p.appendChild(c);
+
+    c = card('Đổi nguyên liệu thừa ở Sự kiện / Tri Ân');
+    var g = el('div', 'grid');
+    EV_ITEMS.forEach(function (it) {
+      var w = el('label', 'chk'); var i = el('input'); i.type = 'checkbox';
+      var arr = Array.isArray(cfg.doiNguyenLieu) ? cfg.doiNguyenLieu : [];
+      i.checked = arr.indexOf(it) >= 0;
+      i.onchange = function () {
+        var a = Array.isArray(curCfg().doiNguyenLieu) ? curCfg().doiNguyenLieu.slice() : [];
+        var k = a.indexOf(it); if (i.checked && k < 0) a.push(it); if (!i.checked && k >= 0) a.splice(k, 1);
+        curCfg().doiNguyenLieu = a; save();
+      };
+      w.appendChild(i); w.appendChild(el('span', '', 'Đổi ' + esc(it))); g.appendChild(w);
+    });
+    c.appendChild(g); p.appendChild(c);
+
+    c = card('📨 Gửi thư về acc chính');
+    c.appendChild(mkCheck('Bật gửi thư (KNB + đồ An Bang + gói mảnh Hoàng Kim)', 'mailOn'));
+    c.appendChild(mkText('Tên nhân vật acc chính (người nhận)', 'mailTo', 'VD: Age Sư Phụ'));
+    c.appendChild(grid([mkNum('Giờ gửi mỗi ngày (GMT+7)', 'mailHour', '0–23', 23), mkNum('KNB chừa lại khi gửi', 'mailKeepKnb', 'thử gửi hết trước', 10000000)]));
+    c.appendChild(grid([mkCheck('Gửi KNB', 'mailKnb'), mkCheck('Gửi đồ có tên An Bang (trong túi)', 'mailAnBang'),
+      mkCheck('Đóng gói + gửi gói mảnh Hoàng Kim', 'mailGoi'), mkCheck('Chạy thử: chỉ ghi nhật ký, CHƯA gửi thật', 'mailDry')]));
+    p.appendChild(c);
+
+    c = card('Tổ đội');
+    c.appendChild(mkSelect('Vai trò', 'partyRole', [['OFF', 'Tắt'], ['LEADER', 'Chủ tổ đội (mời người khác)'], ['MEMBER', 'Thành viên (tự đồng ý lời mời)']]));
+    var role = gv(cfg, 'partyRole', 'text');
+    if (role === 'LEADER') c.appendChild(mkText('Danh sách tên cần mời (cách nhau dấu phẩy)', 'partyInvite', 'VD: Lâm Huynh, Age Sư Phụ'));
+    if (role === 'MEMBER') c.appendChild(mkText('Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)', 'partyLeader', 'VD: Age Ông Ngoại'));
+    p.appendChild(c);
+
+    c = card('🔨 Chế phôi Tím + khảm dòng');
+    c.appendChild(mkCheck('Bật chế phôi (đồ trắng/xanh cấp 10, Huyền Tinh c5 → 6 dòng 100%)', 'craftOn'));
+    c.appendChild(mkCheck('Chạy thử: chỉ ghi nhật ký, CHƯA tốn tài nguyên', 'craftDry'));
+    c.appendChild(grid([mkNum('Số món chế tối đa mỗi ngày', 'craftMax', 'món', 100), mkNum('Số dòng cần khảm mỗi phôi', 'craftLines', '1–6', 6),
+      mkNum('Trần yêu cầu Sức mạnh', 'craftCapStr', '0 = theo điểm tiềm năng', 100000), mkNum('Trần yêu cầu Thân pháp', 'craftCapAgi', '0 = theo điểm tiềm năng', 100000)]));
+    c.appendChild(el('div', 'hint', 'Mỗi loại đồ: chọn hệ được chế và các dòng khảm theo thứ tự ưu tiên (bấm lần lượt, bấm lại để bỏ).'));
+    CRAFT_TYPES.forEach(function (t) {
+      var key = t[0];
+      var box = el('div', 'craft-type'); box.appendChild(el('b', '', esc(t[1])));
+      var elems = parseKv(cfg.craftElems), prefs = parseKv(cfg.craftPrefs);
+      var ec = el('div', 'chips'); ec.appendChild(el('span', 'hint', 'Hệ: '));
+      CRAFT_ELEMS.forEach(function (e) {
+        var cp = el('span', 'chip' + ((elems[key] || '') === e[0] ? ' on' : ''), esc(e[1]));
+        cp.onclick = function () { var m = parseKv(curCfg().craftElems); m[key] = (m[key] === e[0]) ? '' : e[0]; curCfg().craftElems = buildKv(m); save(); renderSettings(); };
+        ec.appendChild(cp);
+      });
+      box.appendChild(ec);
+      var list = (prefs[key] || '').split(',').filter(function (x) { return x; });
+      var lc = el('div', 'chips'); lc.appendChild(el('span', 'hint', 'Dòng khảm: '));
+      CRAFT_LINES.forEach(function (ln) {
+        var idx = list.indexOf(ln[0]);
+        var cp = el('span', 'chip' + (idx >= 0 ? ' on' : ''), (idx >= 0 ? (idx + 1) + '. ' : '') + esc(ln[1]));
+        cp.onclick = function () {
+          var m = parseKv(curCfg().craftPrefs); var a = (m[key] || '').split(',').filter(function (x) { return x; });
+          var k = a.indexOf(ln[0]); if (k >= 0) a.splice(k, 1); else a.push(ln[0]);
+          m[key] = a.join(','); curCfg().craftPrefs = buildKv(m); save(); renderSettings();
+        };
+        lc.appendChild(cp);
+      });
+      box.appendChild(lc); c.appendChild(box);
+    });
+    p.appendChild(c);
+    p.scrollTop = keepScroll;
+  }
+
+  // ---- tab an & nhe may ----
+  function renderHide() {
+    var p = $('#tab-hid'); p.innerHTML = ''; var h = S.config.hide;
+    var c = card('Ẩn game nhanh');
+    var f = el('div', 'fld'); f.appendChild(el('label', '', 'Phím tắt ẩn / hiện (VD: Ctrl+Q, Ctrl+Shift+H, Alt+X)'));
+    var i = el('input'); i.type = 'text'; i.value = h.key; i.onchange = function () { h.key = i.value.trim() || 'Ctrl+Q'; save('Đã đổi phím tắt'); setTimeout(function () { refresh(); }, 700); };
+    f.appendChild(i); c.appendChild(f);
+    var f2 = el('div', 'fld'); f2.appendChild(el('label', '', 'Cách ẩn'));
+    var s = el('select'); [['hide', 'Ẩn hoàn toàn (trong suốt, ra khỏi thanh tác vụ, không bấm trúng)'], ['dim', 'Làm mờ (vẫn thấy mờ mờ)']].forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = o[0]; s.appendChild(op); });
+    s.value = h.mode; s.onchange = function () { h.mode = s.value; save(); }; f2.appendChild(s); c.appendChild(f2);
+    var f3 = el('div', 'fld'); f3.appendChild(el('label', '', 'Độ mờ khi "làm mờ" (5–90 %)'));
+    var n = el('input'); n.type = 'number'; n.min = 5; n.max = 90; n.value = Math.round((h.dim || 0.12) * 100);
+    n.onchange = function () { var v = parseInt(n.value, 10); if (!isFinite(v)) v = 12; v = Math.max(5, Math.min(90, v)); n.value = v; h.dim = v / 100; save(); }; f3.appendChild(n); c.appendChild(f3);
+    var f4 = el('div', 'fld'); f4.appendChild(el('label', '', 'Tự làm mờ khi không thao tác sau (giây, 0 = tắt)'));
+    var n2 = el('input'); n2.type = 'number'; n2.min = 0; n2.max = 3600; n2.value = h.autoDimSec || 0;
+    n2.onchange = function () { var v = parseInt(n2.value, 10); if (!isFinite(v) || v < 0) v = 0; h.autoDimSec = v; n2.value = v; save(); }; f4.appendChild(n2); c.appendChild(f4);
+    function ck(label, key) {
+      var w = el('label', 'chk'); var x = el('input'); x.type = 'checkbox'; x.checked = !!h[key];
+      x.onchange = function () { h[key] = x.checked; save(); }; w.appendChild(x); w.appendChild(el('span', '', esc(label))); return w;
+    }
+    c.appendChild(ck('Tắt tiếng game khi ẩn', 'muteWhenHidden'));
+    c.appendChild(ck('Vẫn hiện thông báo (boss rơi đồ vàng...) khi đang ẩn', 'notifyWhenHidden'));
+    p.appendChild(c);
+
+    c = card('Nhẹ máy');
+    c.appendChild(ck('Khi ẩn: tắt vẽ hình & hoạt ảnh trong game (giảm CPU/GPU, auto vẫn chạy)', 'lowGpu'));
+    c.appendChild(el('div', 'hint', 'Ứng dụng giữ máy không bị "treo ứng dụng" khi tắt màn hình. Nếu muốn máy chạy suốt đêm: Cài đặt Windows → Hệ thống → Nguồn → đặt "Ngủ (Sleep)" = Không bao giờ (vẫn được tắt màn hình).'));
+    p.appendChild(c);
+  }
+
+  // ---- nhat ky ----
+  function logLine(r) {
+    var d = el('div'); var who = r.i >= 0 ? (S.config.accounts[r.i] ? S.config.accounts[r.i].name : ('#' + (r.i + 1))) : 'HT';
+    d.innerHTML = '<span class="t">[' + esc(r.t) + '] ' + esc(who) + '</span> ' + esc(r.msg); d.dataset.i = r.i; return d;
+  }
+  function renderLogFilter() {
+    var s = $('#logFilter'); var v = s.value; s.innerHTML = '<option value="all">Tất cả tài khoản</option>';
+    S.config.accounts.forEach(function (a, i) { var o = el('option', '', esc(a.name)); o.value = String(i); s.appendChild(o); });
+    s.value = v || 'all';
+  }
+  function renderLog() {
+    var b = $('#logBox'); b.innerHTML = ''; var f = $('#logFilter').value;
+    S.logs.slice(-300).forEach(function (r) { if (f === 'all' || String(r.i) === f) b.appendChild(logLine(r)); });
+    b.scrollTop = b.scrollHeight;
+  }
+  function addLog(r) {
+    S.logs.push(r); if (S.logs.length > 800) S.logs.shift();
+    var f = $('#logFilter').value; if (f !== 'all' && String(r.i) !== f) return;
+    var b = $('#logBox'); var atEnd = b.scrollTop + b.clientHeight >= b.scrollHeight - 30;
+    b.appendChild(logLine(r)); while (b.childNodes.length > 400) b.removeChild(b.firstChild);
+    if (atEnd) b.scrollTop = b.scrollHeight;
+  }
+
+  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); lastLay = ''; reportLayout(); }
+  function showTab(t) {
+    S.tab = t;
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+    Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'tab-' + t); });
+    if (t === 'log') renderLog();
+    renderGameMsg(); lastLay = ''; reportLayout();
+  }
+  function refresh() {
+    return window.api.getState().then(function (st) {
+      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || [];
+      renderAll();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { showTab(b.dataset.tab); }; });
+    $('#btnHide').onclick = function () { window.api.toggleHide(); };
+    $('#logFilter').onchange = renderLog;
+    $('#logClear').onclick = function () { S.logs = []; renderLog(); };
+    window.api.onLog(addLog);
+    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); reportLayout(); });
+    window.addEventListener('resize', function () { reportLayout(); });
+    try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
+    refresh();
+  });
+})();
