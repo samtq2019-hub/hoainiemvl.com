@@ -145,6 +145,26 @@ class GameTabManager(
         }
     }
 
+    // Trung tam thong bao trong app (cai chuong): nhung su kien noi bat, khong lan vao nhat ky, khong day len thanh thong bao dien thoai
+    private val _notices = MutableStateFlow<List<String>>(emptyList())
+    val notices: StateFlow<List<String>> = _notices.asStateFlow()
+
+    fun addNotice(title: String, text: String) {
+        val ts = java.text.SimpleDateFormat("HH:mm:ss dd/MM", java.util.Locale.getDefault()).format(java.util.Date())
+        val body = text.replace("\n", " ").trim()
+        val entry = "[$ts] ${title.trim()}" + (if (body.isNotEmpty()) " — $body" else "")
+        mainHandler.post {
+            val next = ArrayList<String>((_notices.value.size + 1).coerceAtMost(101))
+            next.add(entry)
+            next.addAll(_notices.value.take(99))
+            _notices.value = next
+        }
+    }
+
+    fun clearNotices() {
+        mainHandler.post { _notices.value = emptyList() }
+    }
+
     fun clearGameLogs() {
         mainHandler.post {
             _gameLogs.value = emptyList()
@@ -1924,6 +1944,7 @@ class GameTabManager(
 
     /** Thông báo tổng hợp duy nhất (cập nhật tại chỗ, không rung/không kêu) cho tất cả tab đang chạy. */
     private fun postBossDropSummary() {
+        if (true) return   // Khong day len thanh thong bao dien thoai nua: da co muc Thong bao (chuong) trong app
         try {
             if (Build.VERSION.SDK_INT >= 33 &&
                 androidx.core.content.ContextCompat.checkSelfPermission(
@@ -1982,6 +2003,8 @@ class GameTabManager(
     }
 
     private fun postGameAlert(title: String, text: String) {
+        addNotice(title, text)   // chi luu vao muc Thong bao (chuong) trong app
+        if (true) return
         try {
             if (Build.VERSION.SDK_INT >= 33 &&
                 androidx.core.content.ContextCompat.checkSelfPermission(

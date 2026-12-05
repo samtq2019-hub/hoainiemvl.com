@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-131"
+        const val SCRIPT_VER = "vlmauto-133"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -5942,6 +5942,17 @@ class GameAutoPilot(
     } catch (eAl) {}
   }
 
+  // Thong bao NOI BAT rieng (khong lan vao nhat ky): moi 'key' chi bao 1 lan trong gapMs
+  function alertOnce(key, title, text, gapMs) {
+    try {
+      A.alertAt = A.alertAt || {};
+      var nowA = Date.now();
+      if (A.alertAt[key] && nowA - A.alertAt[key] < (gapMs || 1800000)) return;
+      A.alertAt[key] = nowA;
+      sysAlert('[Tab ' + ((TAB | 0) + 1) + '] ' + title, text);
+    } catch (eAo) {}
+  }
+
   // Gui ket qua roi do cua 1 lan ha boss sang Kotlin: do VANG (goldText) -> thong bao rieng,
   // do xanh/trang/khac (otherText) chi vao thong bao TONG HOP cua tat ca tab.
   function sysBossDrop(title, goldText, otherText) {
@@ -6067,11 +6078,17 @@ class GameAutoPilot(
       if (!rest || /^[0-9]/.test(rest)) return;   // tien / KNB / so luong: bo qua
       var m = /nh[^\s]*t\s+đ[^\s]*c\s+(.+)$/i.exec(raw);
       var name = (m && m[1]) ? m[1].trim() : raw;
-      S.items.push({ t: now, name: name.substring(0, 60), q: itemTierFromNode(srcNode, name) });
+      var qNow = itemTierFromNode(srcNode, name);
+      S.items.push({ t: now, name: name.substring(0, 60), q: qNow });
+      // Nhat do Hoang Kim (mon phai...) NGOAI luc ha boss -> bao rieng ngay (do boss da co thong bao tong hop rieng)
+      if ((qNow === 'gold' || noAccent(name).indexOf('hoang kim') >= 0) && !(A.lastBossKillT && now - A.lastBossKillT < 25000)) {
+        alertOnce('pick:' + noAccent(name), 'Nhặt được đồ Hoàng Kim', name.substring(0, 60), 4000);
+      }
       return;
     }
     if (na.indexOf('ha ') === 0) {
       var isHk = na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || /\bhk\b/.test(na));
+      A.lastBossKillT = now;
       var k = { t: now, title: raw.substring(0, 80), done: false };
       setTimeout(function () { flushBossKill(k); }, 12000);
       if (isHk && getActiveBossHkSlot()) {
@@ -7003,7 +7020,7 @@ class GameAutoPilot(
     var pbCon = A.cfg.pb && !pbXong() && !pbOver3h;
     inTowerRightNow = isInTowerNow();
     var preBuy = !forceOnlyTower && lbdtPrebuyPending(I);
-    if (preBuy) { dtCon = false; stCon = false; pldCon = false; pbCon = false; }
+    // Mua Lenh Bai Da Tau KHONG con chan nhiem vu: van lam Da Tau/Pho Ban/Sat Thu (Da Tau co 40 luot mien phi/ngay), viec mua chay song song va chi thong bao.
 
     // Khi info() tam mat ket noi (fallback) va dang o Che do Nhiệm Vụ / Phó Bản hoặc Dã Tẩu chưa xong:
     // TUYỆT ĐỐI không phán bừa dailyDone=true để nhảy nhầm vào Leo Tháp rồi lại nhảy ra.
@@ -7255,12 +7272,13 @@ class GameAutoPilot(
       if (!pend.length) { H.since = 0; return false; }
       var now = Date.now();
       if (!H.since) H.since = now;
+      if (now - H.since > 8 * 60000) alertOnce('lbdt_short', 'Chưa mua đủ Lệnh Bài Dã Tẩu', pend.join(', ') + ' – có thể thiếu tiền (nhiệm vụ vẫn chạy bình thường)', 3600000);
       if (now - H.since > 20 * 60000) {
         H.gaveUp = true;
-        note('Mua Lenh Bai Da Tau chua xong sau 20p (' + pend.join(', ') + ') -> bo qua, cho phep lam nhiem vu');
+        note('Mua Lenh Bai Da Tau chua xong sau 20p (' + pend.join(', ') + ') -> bo qua (co the thieu tien), khong cho nua');
         return false;
       }
-      if (ready('prebuy_note', 60000)) note('Cho mua Lenh Bai Da Tau (' + pend.join(', ') + ') xong roi moi lam nhiem vu');
+      if (ready('prebuy_note', 60000)) note('Chua mua du Lenh Bai Da Tau (' + pend.join(', ') + ') - dang cho mua hoac chua du tien; VAN lam nhiem vu binh thuong');
       return true;
     } catch (ePb) { return false; }
   }
