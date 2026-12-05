@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-135"
+        const val SCRIPT_VER = "vlmauto-139"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1706,6 +1706,13 @@ class GameAutoPilot(
     if (!s) return null;
     try {
       if (localStorage.getItem(bossHkDoneKey()) === s) return null;
+      // Da ha boss HK: cho them 2 phut (nhat do, may lag) roi moi ket thuc khung uu tien
+      var kr = localStorage.getItem('vlm_auto_bosshk_kill' + (dayWho() ? '_' + dayWho() : '')) || '';
+      var ki = kr.lastIndexOf('|');
+      if (ki > 0 && kr.substring(0, ki) === s) {
+        var kt = parseInt(kr.substring(ki + 1), 10) || 0;
+        if (kt && Date.now() - kt >= 120000) { localStorage.setItem(bossHkDoneKey(), s); return null; }
+      }
     } catch (eGd) {}
     return s;
   }
@@ -6102,18 +6109,29 @@ class GameAutoPilot(
       if (satCtx) {
         A.satKillAt = now;
         A.stIdleSince = 0;
-        note('[ST] Da ha boss Sat Thu -> cap nhat luot con lai ngay');
-        setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT) {} }, 1200);
+        note('[ST] Da ha boss Sat Thu -> cho 12s roi danh tiep luot ke');
+        setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT) {} }, 13000);
       }
       if (!isHk && !satCtx) { /* boss thuong */ }
       A.lastBossKillT = now;
       var k = { t: now, title: raw.substring(0, 80), done: false };
       setTimeout(function () { flushBossKill(k); }, 12000);
-      if (isHk && getActiveBossHkSlot()) {
-        markBossHkSlotDone();
-        note('Boss Hoang Kim bi danh bai (nhat ky he thong) -> ket thuc khung uu tien, ve che do truoc, cap nhat luot con lai');
+      // Dang danh Sat Thu (khong phai dang o Luyen Cong cho boss HK theo gio) ma ra boss HK ngau nhien -> khong coi la boss HK theo khung gio, danh xong van tiep tuc Sat Thu
+      var stCtxHk = !!(isHk && A.cfg.st && !(A.info && A.info.mode === 'farm') &&
+        ((A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 25000) || (A.info && A.info.sat) ||
+         (A.satDropAt && now - A.satDropAt < 360000 && !(A.satKillAt && A.satKillAt > A.satDropAt))));
+      if (stCtxHk) {
+        A.stIdleSince = 0;
+        note('[ST] Boss Hoang Kim xuat hien trong tran Sat Thu -> khong tinh la boss HK theo gio, van danh Sat Thu tiep');
+      }
+      if (isHk && !stCtxHk && getActiveBossHkSlot()) {
+        try {
+          var kk = 'vlm_auto_bosshk_kill' + (dayWho() ? '_' + dayWho() : '');
+          if (!localStorage.getItem(kk) || localStorage.getItem(kk).indexOf(getBossHkSlotRaw() + '|') !== 0) localStorage.setItem(kk, getBossHkSlotRaw() + '|' + now);
+        } catch (eKk) {}
+        note('Boss Hoang Kim bi danh bai -> cho 2 phut (nhat do/may lag) roi ve hoat dong truoc, cap nhat luot con lai');
         A.cool.mode_bosshk_restore = 0;
-        setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT2) {} }, 1200);
+        setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT2) {} }, 122000);
       }
     }
   }
@@ -6435,6 +6453,7 @@ class GameAutoPilot(
             var rowBtns = cur.querySelectorAll ? cur.querySelectorAll('button, [role="button"], a') : [];
             var doiBtns = [];
             var disabledDone = false;
+            var alreadyDoneByCon = false;
             for (var rb = 0; rb < rowBtns.length; rb++) {
               var rBtn = rowBtns[rb];
               if (!isVis(rBtn)) continue;
@@ -6447,10 +6466,15 @@ class GameAutoPilot(
             }
             if (doiBtns.length > 1) break;
             if (doiBtns.length === 1 || disabledDone) {
-              var mLim = /hom\s*nay\s*(\d+)\s*\/\s*(\d+)/i.exec(noAccent(rawTxt));
+              var nTxt = noAccent(rawTxt);
+              var mLim = /hom\s*nay\s*(\d+)\s*\/\s*(\d+)/i.exec(nTxt)
+                || /(?:da\s*doi|da\s*mua|gioi\s*han|luot|ngay)[^0-9]{0,14}(\d+)\s*\/\s*(\d+)/i.exec(nTxt);
+              if (!mLim) { var mAny = /(\d+)\s*\/\s*(\d+)/.exec(nTxt); if (mAny && Number(mAny[2]) === defaultMax) mLim = mAny; }
+              var mCon = !mLim ? /con\s*(?:lai\s*)?(\d+)\s*(?:luot|lan)/i.exec(nTxt) : null;
+              if (mCon && Number(mCon[1]) === 0) alreadyDoneByCon = true;
               var used = mLim ? Number(mLim[1]) : -1;
               var maxLim = mLim ? Number(mLim[2]) : defaultMax;
-              var alreadyDone = disabledDone ||
+              var alreadyDone = disabledDone || alreadyDoneByCon ||
                 curTxt.indexOf('da doi') >= 0 || curTxt.indexOf('da mua') >= 0 || curTxt.indexOf('het hang') >= 0 ||
                 (mLim && maxLim > 0 && used >= maxLim) ||
                 (doiBtns.length === 1 && doiBtns[0].disabled);
@@ -6508,6 +6532,7 @@ class GameAutoPilot(
           note('[Bang] Khong tim thay ' + item.name + ' trong Cua hang -> Vat pham');
           continue;
         }
+        note('[Bang] Doc shop: ' + item.name + ' da doi ' + cardInfo.used + '/' + cardInfo.max + (cardInfo.alreadyDone ? ' (du)' : ''));
         if (cardInfo.alreadyDone || !cardInfo.btn) {
           dayAdd(item.dayKey, 1);
           note('[Bang] Da doi du ' + item.name + ' hom nay');
@@ -6976,7 +7001,7 @@ class GameAutoPilot(
     A.stLastLb = (I.lb | 0);
     // Dang danh Sat Thu (game khong luon bao I.sat, nhat la luc Lenh Bai vua ve 0) -> KHONG duoc chuyen sang Thap/Luyen Cong giua tran
     if (A.cfg.st && !I.sat && !I.dg && !I.dead && !A.boatBusy &&
-        ((stFresh && A.st && A.st.noi === 'satthu') || (A.satDropAt && now - A.satDropAt < 360000 && !(A.satKillAt && A.satKillAt > A.satDropAt)))) {   // giu tran Sat Thu toi 6 phut sau lan tieu Lenh Bai cuoi (boss Sat Thu danh lau)
+        ((stFresh && A.st && A.st.noi === 'satthu') || (A.satDropAt && now - A.satDropAt < 360000 && !(A.satKillAt && A.satKillAt > A.satDropAt && now - A.satKillAt >= 12000)))) {   // giu tran Sat Thu toi 6 phut sau lan tieu Lenh Bai cuoi (boss Sat Thu danh lau)
       I.sat = true;
       if (!A.satHoldNote || now - A.satHoldNote > 300000) { A.satHoldNote = now; note('[ST] Dang danh Sat Thu -> giu nguyen, chua chuyen che do cho den khi xong tran'); }
     }
@@ -7080,7 +7105,7 @@ class GameAutoPilot(
           ? 'tower'
           : ((effectiveMode && effectiveMode !== 'farm')
               ? effectiveMode
-              : ((afterTowerActive || wantTowerAfter) ? 'tower' : ''));
+              : ((I.sat || stCon) ? 'quest' : ((afterTowerActive || wantTowerAfter) ? 'tower' : '')));
         if (prevToSave) {
           bossHkPrevSet(prevToSave, activeBossSlot);
           savedBossPrev = bossHkPrevGet();
