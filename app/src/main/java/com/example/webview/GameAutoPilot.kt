@@ -112,6 +112,7 @@ data class AutoConfig(
     val mailAnBang: Boolean = true,
     val mailGoi: Boolean = true,
     val mailDry: Boolean = true,
+    val mailNowAt: Long = 0L,
     // --- To doi: OFF / LEADER (moi) / MEMBER (tu dong y) ---
     val partyRole: String = PARTY_OFF,
     val partyLeader: String = "",
@@ -166,6 +167,7 @@ data class AutoConfig(
         o.put("mailAnBang", mailAnBang)
         o.put("mailGoi", mailGoi)
         o.put("mailDry", mailDry)
+        o.put("mailNowAt", mailNowAt)
         o.put("partyRole", normalizePartyRole(partyRole))
         o.put("partyLeader", partyLeader.trim())
         o.put("partyInvite", partyInvite.trim())
@@ -532,6 +534,7 @@ data class AutoConfig(
                 mailAnBang = o.optBoolean("mailAnBang", DEF.mailAnBang),
                 mailGoi = o.optBoolean("mailGoi", DEF.mailGoi),
                 mailDry = o.optBoolean("mailDry", DEF.mailDry),
+                mailNowAt = o.optLong("mailNowAt", 0L),
                 partyRole = normalizePartyRole(o.optString("partyRole", DEF.partyRole)),
                 partyLeader = o.optString("partyLeader", DEF.partyLeader).trim(),
                 partyInvite = o.optString("partyInvite", DEF.partyInvite).trim(),
@@ -562,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-114"
+        const val SCRIPT_VER = "vlmauto-115"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1079,7 +1082,7 @@ class GameAutoPilot(
     return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   };
 
-  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, mailDry: true, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
+  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
     ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 60 };
 
@@ -3829,6 +3832,10 @@ class GameAutoPilot(
       qht: !qhtExpiring && hudCur.qht
     };
     var d2 = await queHoaTuu(Icur, hudCurForUse);
+    if (!(d1 && d2)) {
+      // Khong dung duoc (het vat pham / khong mua) -> dung cham qua 18s moi chu ky: nghi 8 phut roi thu lai
+      A.cool.buff_scan_15m = Date.now() + 8 * 60000;
+    }
     if (d1 && d2) {
       var Ifinal = (await info()) || Icur;
       var hudFinal = scanHudBuffs(Ifinal);
@@ -8065,18 +8072,30 @@ class GameAutoPilot(
     if (!to || (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20)) return;
     var dry = !!A.cfg.mailDry;
     var cyc = String(mailCycleId());
+    // Nut "Gui thu ngay" (cai dat): mailNowAt moi hon lan da xu ly -> gui ngay, bo qua co "da gui trong chu ky"
+    var nowAt = Number(A.cfg.mailNowAt) || 0, force = false, seenNow = 0;
+    try { seenNow = parseInt(localStorage.getItem('vlm_auto_mailNowSeen') || '0', 10) || 0; } catch (eN) {}
+    if (nowAt > 0 && nowAt > seenNow) force = true;
     if (dry) {
-      if (A.mailDryDone) return;
-    } else {
+      if (A.mailDryDone && !force) return;
+    } else if (!force) {
       var done = '';
       try { done = localStorage.getItem('vlm_auto_prevMailCycle') || ''; } catch (e0) {}
-      if (done === cyc) return;
+      if (done === cyc) {
+        if (ready('mail_done_note', 900000)) note('[Thu] Chu ky nay da gui roi tren trinh duyet nay (neu la nhan vat khac: bam "Gui thu ngay" trong cai dat Auto)');
+        return;
+      }
       if (!A.mailTry || A.mailTry.cyc !== cyc) A.mailTry = { cyc: cyc, n: 0 };
       if (A.mailTry.n >= 3) return;
     }
     if (!ranh() || isModalLocked()) return;
-    if (!ready(dry ? 'mail_dry' : 'mail_try', dry ? 60000 : 5 * 60000)) return;
-    if (!dry) A.mailTry.n++;
+    if (!force && !ready(dry ? 'mail_dry' : 'mail_try', dry ? 60000 : 5 * 60000)) return;
+    if (force) {
+      try { localStorage.setItem('vlm_auto_mailNowSeen', String(nowAt)); } catch (eS0) {}
+      note('[Thu] Gui thu NGAY theo yeu cau' + (dry ? ' (chay thu)' : ''));
+      A.mailTry = { cyc: cyc, n: 0 };
+    }
+    if (!dry) { if (!A.mailTry || A.mailTry.cyc !== cyc) A.mailTry = { cyc: cyc, n: 0 }; A.mailTry.n++; }
     var md0 = document.getElementById('modal');
     lockModal(120000);
     stealthObj().enter();
