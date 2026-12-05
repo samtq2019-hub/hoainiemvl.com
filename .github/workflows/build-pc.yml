@@ -9,6 +9,9 @@ on:
       - 'app/src/main/java/com/example/webview/GameScriptInjector.kt'
       - '.github/workflows/build-pc.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -18,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Gan so build vao phien ban
+        working-directory: pc
+        run: npm version 1.0.${{ github.run_number }} --no-git-tag-version --allow-same-version
 
       - name: Cai thu vien
         working-directory: pc
@@ -35,3 +42,11 @@ jobs:
           name: HoaiNiemPC-exe
           path: pc/dist/HoaiNiemPC.exe
           if-no-files-found: error
+
+      - name: Dang ban moi len Releases (de app PC tu cap nhat)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pc-latest --cleanup-tag -y --repo "${{ github.repository }}" || true
+          gh release create pc-latest pc/dist/HoaiNiemPC.exe --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Ban PC moi nhat" --notes "${{ github.run_number }}"
