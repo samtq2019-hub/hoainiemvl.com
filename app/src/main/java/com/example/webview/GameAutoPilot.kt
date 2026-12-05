@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-116"
+        const val SCRIPT_VER = "vlmauto-117"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7543,7 +7543,7 @@ class GameAutoPilot(
   function mailParseKnb(rootText) { return mailParseKnbInfo(rootText).n; }
   function mailWant(nn) {
     if (A.cfg.mailAnBang && nn.indexOf('an bang') >= 0) return 'an bang';
-    if (A.cfg.mailGoi && (nn.indexOf('goi manh') >= 0 || (/^goi /.test(nn) && nn.indexOf('manh') >= 0) || /goi \d+ manh/.test(nn))) return 'goi manh';
+    if (A.cfg.mailGoi && (/^goi /.test(nn) || nn.indexOf('goi manh') >= 0 || /goi \d+ manh/.test(nn))) return 'goi manh';
     return '';
   }
   function mailSelectedName(root) {
@@ -7888,7 +7888,7 @@ class GameAutoPilot(
       var t = uiNorm(el.textContent || '');
       if (!t || t.length > 300) continue;
       var looksConfirm = /gui [\d ]*knb cho /.test(t) ||
-        (t.indexOf(nTo) >= 0 && t.indexOf('gui') >= 0 && /(xac nhan|dong y|huy|khong)/.test(t));
+        (t.indexOf('cho ' + nTo) >= 0 && t.indexOf('gui') >= 0 && /(xac nhan|dong y|huy|khong)/.test(t));
       if (!looksConfirm) continue;
       if (!el.querySelector('button, [role="button"], a, .btn')) continue;
       if (t.length < bl) { best = el; bl = t.length; }
@@ -7983,24 +7983,20 @@ class GameAutoPilot(
       }
       // chon do dinh kem
       var cells = mailGridCells(root);
-      var picked = [], pickedCells = [], iconMemo = {}, skippedSame = 0;
+      var picked = [], pickedCells = [], iconMemo = {}, skippedSame = 0, noSample = [];
       var cellKey = function (el) {
         try {
-          var im = el.querySelector('img');
-          var src = im ? (im.getAttribute('src') || '') : '';
-          var sty = String(el.getAttribute('style') || '');
-          return (src || sty.slice(0, 80)) + '|' + String(el.className || '');
+          // Khoa nhan dien bieu tuong: toan bo HTML o (bo chu so luong) + style day du. Truoc day chi lay 80 ky tu
+          // dau cua style nen nhieu do khac nhau cung 1 sprite bi coi la "cung bieu tuong" -> bo sot do An Bang.
+          var h = String(el.innerHTML || '').replace(/\d+/g, '#').slice(0, 400);
+          var sty = String(el.getAttribute('style') || '').replace(/\d+(?=\s*(?:\)|;|$))/g, '#');
+          var sty2 = String(el.getAttribute('style') || '');
+          return h + '|' + sty2 + '|' + String(el.className || '').replace(/\b(sel|selected|on|active|chon)\b/g, '').trim();
         } catch (eK) { return ''; }
       };
       for (var c = 0; c < cells.length && picked.length < 10; c++) {
         var ck = cellKey(cells[c]);
         if (ck && iconMemo[ck] && iconMemo[ck].no) { skippedSame++; continue; }
-        if (ck && iconMemo[ck] && iconMemo[ck].yes) {
-          uiClick(cells[c]);
-          await sleep(90);
-          picked.push(iconMemo[ck].yes); pickedCells.push(cells[c]);
-          continue;
-        }
         var before = mailSelectedName(root);
         uiClick(cells[c]);
         await sleep(110);
@@ -8013,8 +8009,10 @@ class GameAutoPilot(
           continue;
         }
         if (ck) iconMemo[ck] = { no: 1 };
+        if (noSample.length < 6 && nmC && noSample.indexOf(nmC.slice(0, 30)) < 0) noSample.push(nmC.slice(0, 30));
         if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
       }
+      if (noSample.length) note('[Thu] Do khong gui (vi du): ' + noSample.join(' | '));
       if (skippedSame > 0) note('[Thu] Bo qua nhanh ' + skippedSame + ' o co cung bieu tuong voi do khong gui');
       try {
         var selTxt = mailSelectedName(root);
