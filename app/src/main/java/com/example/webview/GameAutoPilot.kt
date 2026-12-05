@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-115"
+        const val SCRIPT_VER = "vlmauto-116"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1216,6 +1216,35 @@ class GameAutoPilot(
         knbSummary: knbStr,
         actionStatus: extraStatus ? String(extraStatus) : ''
       };
+      // --- Du lieu mo rong cho bang tong quan (ban PC); ban dien thoai bo qua cac truong nay ---
+      try {
+        var q0 = I.qua || {};
+        var mailDoneX = false;
+        try { mailDoneX = (localStorage.getItem('vlm_auto_prevMailCycle') || '') === String(mailCycleId()); } catch (eMx) {}
+        payload.x = {
+          on: !!A.cfg.on,
+          lvl: (I.lvl | 0),
+          dtToday: dtToday, dtMax: dtMax, dtDu: !!dt.du,
+          ldt: (I.ldt | 0),
+          lb: (I.lb | 0),
+          knb: (typeof I.knb === 'number' ? I.knb : null),
+          knbk: (typeof I.knbk === 'number' ? I.knbk : null),
+          luong: (typeof I.luong === 'number' ? I.luong : null),
+          bossHk: bossHkDone,
+          pbDone: !!pbXong(),
+          pbCon: (typeof I.pbCon === 'number' ? I.pbCon : null),
+          stDone: !!stXong(),
+          pld: (typeof I.pldCon === 'number' ? I.pldCon : null),
+          quaDone: !(q0.login || q0.lvms),
+          khanDone: (dayGet('khanDone') > 0 || !!I.khan),
+          theGd: dayGet('theGd') >= 1,
+          mailOn: !!A.cfg.mailOn, mailDone: mailDoneX,
+          floor: (Number(I.thapFloor || I.floor || I.tang) || 0),
+          map: String(I.mapName || I.map || ''),
+          mode: String(I.mode || ''),
+          dead: !!I.dead, dg: !!I.dg
+        };
+      } catch (eX) {}
       window.AndroidBridge.onLiveTelemetry(TAB, JSON.stringify(payload));
     } catch (eTel) {}
   }
