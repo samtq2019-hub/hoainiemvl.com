@@ -28,13 +28,28 @@ let hidden = false;
 let hotkeyOk = false;
 let psbId = -1;
 
+
+// ---------- tiet kiem RAM (phai dat truoc khi app san sang; doi xong can khoi dong lai app) ----------
+(function earlyRamSwitches() {
+  let lowRam = true;
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'config.json'), 'utf8'));
+    if (j && j.hide && j.hide.lowRam === false) lowRam = false;
+  } catch (e) {}
+  if (!lowRam) return;
+  app.commandLine.appendSwitch('enable-low-end-device-mode');            // cache nho hon, it luong hon
+  app.commandLine.appendSwitch('disable-features', 'IsolateOrigins,site-per-process');   // gop tien trinh khung nhung -> it RAM
+  app.commandLine.appendSwitch('js-flags', '--expose-gc');               // cho phep don rac JS dinh ky
+  app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024));
+})();
+
 // ---------- cau hinh ----------
 const cfgPath = () => path.join(app.getPath('userData'), 'config.json');
 function defConfig() {
   const accs = [newAcc(0), newAcc(1)];
   return {
     accounts: accs,
-    hide: { lowMode: 'fps', hiddenFps: 12, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    hide: { lowRam: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 12, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
   };
 }
 function loadConfig() {
@@ -391,6 +406,35 @@ function createPanel() {
 }
 
 const os = require('os');
+
+// ---------- don RAM dinh ky + tu tai lai khi qua nang ----------
+const ramReloadAt = {};
+function gcAll() {
+  for (let i = 0; i < nAcc(); i++) {
+    if (!alive(i)) continue;
+    runJs(i, "(function(){try{if(window.gc)window.gc();}catch(e){}})();");
+    try { wc(i).session.clearCodeCaches({}).catch(() => {}); } catch (e) {}
+  }
+}
+function ramGuard() {
+  const h = (config && config.hide) || {};
+  gcAll();
+  const lim = Number(h.ramLimitMB) || 0;
+  if (!lim) return;
+  let metrics = []; try { metrics = app.getAppMetrics(); } catch (e) { return; }
+  for (let i = 0; i < nAcc(); i++) {
+    if (!alive(i)) continue;
+    let pid = 0; try { pid = wc(i).getOSProcessId(); } catch (e) {}
+    const m = metrics.find((x) => x.pid === pid);
+    const mb = m ? Math.round(m.memory.workingSetSize / 1024) : 0;
+    if (mb > lim && Date.now() - (ramReloadAt[i] || 0) > 3 * 3600e3 && i !== activeGame) {
+      ramReloadAt[i] = Date.now();
+      addLog(i, 'RAM ' + mb + ' MB > ' + lim + ' MB -> tu tai lai de giai phong (acc se tu dang nhap lai)');
+      try { wc(i).reloadIgnoringCache(); } catch (e) {}
+    }
+  }
+}
+setInterval(ramGuard, 3 * 60 * 1000);
 
 // ---------- tu cap nhat (tai ban moi tu GitHub Releases, bam nut de khoi dong lai) ----------
 const REPO = 'samtq2019-hub/hoainiemvl.com';
