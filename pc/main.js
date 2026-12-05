@@ -11,7 +11,7 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
 const MAX_ACC = 40;   // tran cung; so acc thuc te tu them/xoa trong bang dieu khien
-const nAcc = () => config.accounts.length;
+const nAcc = () => (config && config.accounts ? config.accounts.length : 0);
 const newAcc = (i) => ({ name: 'Acc ' + (i + 1), url: GAME_URL, user: '', pass: '', autoLogin: true, cfg: {} });
 const GAME_URL = 'https://hoainiemvl.com';
 let BOOT = '', LOGIN = '', VER = '';
@@ -390,39 +390,7 @@ function createPanel() {
   panel.on('closed', () => { panel = null; app.quit(); });
 }
 
-// ---------- do hieu nang (CPU / RAM tung acc) ----------
 const os = require('os');
-let perf = { t: 0, acc: {}, panel: null, gpu: null, other: null, total: { cpu: 0, mem: 0 }, cores: os.cpus().length || 1 };
-function collectPerf() {
-  try {
-    const cores = os.cpus().length || 1;
-    const list = app.getAppMetrics();
-    const byPid = {};
-    list.forEach((x) => { byPid[x.pid] = x; });
-    const memMB = (x) => Math.round(((x.memory && x.memory.workingSetSize) || 0) / 1024);
-    const cpuP = (x) => Math.round(((x.cpu && x.cpu.percentCPUUsage) || 0) / cores * 10) / 10;
-    const used = new Set();
-    const acc = {};
-    for (let i = 0; i < nAcc(); i++) {
-      if (!alive(i)) continue;
-      const pid = wc(i).getOSProcessId();
-      const x = byPid[pid];
-      if (x) { acc[i] = { cpu: cpuP(x), mem: memMB(x) }; used.add(pid); }
-    }
-    let panelP = null, gpuP = { cpu: 0, mem: 0 }, other = { cpu: 0, mem: 0 }, tc = 0, tm = 0;
-    try { const x = byPid[panel.webContents.getOSProcessId()]; if (x) { panelP = { cpu: cpuP(x), mem: memMB(x) }; used.add(x.pid); } } catch (e) {}
-    list.forEach((x) => {
-      tc += cpuP(x); tm += memMB(x);
-      if (used.has(x.pid)) return;
-      if (x.type === 'GPU') { gpuP.cpu += cpuP(x); gpuP.mem += memMB(x); }
-      else { other.cpu += cpuP(x); other.mem += memMB(x); }
-    });
-    gpuP.cpu = Math.round(gpuP.cpu * 10) / 10; other.cpu = Math.round(other.cpu * 10) / 10;
-    perf = { t: Date.now(), acc, panel: panelP, gpu: gpuP, other, total: { cpu: Math.round(tc * 10) / 10, mem: tm }, cores };
-    sendPanel('p:perf', perf);
-  } catch (e) {}
-}
-ipcMain.handle('p:perf', () => perf);
 
 // ---------- tu cap nhat (tai ban moi tu GitHub Releases, bam nut de khoi dong lai) ----------
 const REPO = 'samtq2019-hub/hoainiemvl.com';
@@ -486,7 +454,6 @@ app.whenReady().then(() => {
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
   createPanel();
   registerHotkey();
-  setInterval(collectPerf, 3000);
   setTimeout(() => checkUpdate(false), 15000);
   setInterval(() => checkUpdate(false), 30 * 60 * 1000);
 });
