@@ -22,6 +22,7 @@
       <button data-tab="ctl">Điều khiển</button>
       <button data-tab="perf">⚙ Hiệu năng</button>
       <button data-tab="set">Cài đặt Auto</button>
+      <button data-tab="not">🔔 Thông báo <span id="nBadge" class="nbadge" hidden></span></button>
       <button data-tab="log">Nhật ký</button>
       <button data-tab="hid">Ẩn &amp; nhẹ máy</button>
     </nav>
@@ -33,6 +34,10 @@
     <section id="tab-ctl" class="pane"></section>
     <section id="tab-perf" class="pane"></section>
     <section id="tab-set" class="pane"></section>
+    <section id="tab-not" class="pane">
+      <div class="row"><span class="hint">Các sự kiện nổi bật (đồ vàng, thiếu tiền mua lệnh bài…). Không lẫn vào nhật ký.</span><button id="notClear" class="btn sm">Xóa hết</button></div>
+      <div id="notBox" class="logbox"></div>
+    </section>
     <section id="tab-log" class="pane">
       <div class="row"><select id="logFilter"></select><button id="logClear" class="btn sm">Xóa</button></div>
       <div id="logBox" class="logbox"></div>
