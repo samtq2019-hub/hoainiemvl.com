@@ -17,8 +17,30 @@
   "build": {
     "appId": "com.hoainiem.pc",
     "productName": "HoaiNiemPC",
-    "files": ["main.js", "preload-game.js", "preload-panel.js", "panel/**/*", "gen/**/*", "package.json"],
-    "directories": { "output": "dist" },
-    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "artifactName": "HoaiNiemPC.exe" }
+    "files": [
+      "main.js",
+      "preload-game.js",
+      "preload-panel.js",
+      "panel/**/*",
+      "gen/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "HoaiNiemPC.exe",
+      "icon": "build/icon.ico"
+    },
+    "portable": {}
   }
 }

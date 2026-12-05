@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -16,8 +16,13 @@ const newAcc = (i) => ({ name: 'Acc ' + (i + 1), url: GAME_URL, user: '', pass: 
 const GAME_URL = 'https://hoainiemvl.com';
 let BOOT = '', LOGIN = '', VER = '';
 let config = null;
-let panel = null;
-const games = {};            // i -> { win, lastInput, savedBounds }
+let panel = null;            // cua so chinh (bang dieu khien + cac tab game ben trong)
+const games = {};            // i -> { view, lastInput }
+let gameBounds = { x: 0, y: 0, width: 0, height: 0 };
+let activeGame = -1;         // acc dang hien trong tab Game (-1 = khong hien)
+let lastInputAll = Date.now();
+let savedPanelBounds = null;
+let panelDimmed = false;
 const logBuf = [];           // vong nho nhat ky
 let hidden = false;
 let hotkeyOk = false;
@@ -48,7 +53,8 @@ function saveConfig() {
 }
 
 // ---------- tien ich ----------
-function alive(i) { return games[i] && games[i].win && !games[i].win.isDestroyed(); }
+function alive(i) { return !!(games[i] && games[i].view && !games[i].view.webContents.isDestroyed()); }
+function wc(i) { return games[i].view.webContents; }
 function sendPanel(ch, d) { try { if (panel && !panel.isDestroyed()) panel.webContents.send(ch, d); } catch (e) {} }
 function pushState() {
   const running = {};
@@ -75,11 +81,11 @@ function bootstrapFor(i) {
 }
 function runJs(i, code) {
   if (!alive(i)) return Promise.resolve(null);
-  return games[i].win.webContents.executeJavaScript(code, true).catch(() => null);
+  return wc(i).executeJavaScript(code, true).catch(() => null);
 }
 async function ensureInjected(i) {
   if (!alive(i)) return;
-  const url = games[i].win.webContents.getURL();
+  const url = wc(i).getURL();
   if (!url || url === 'about:blank') return;
   const ok = await runJs(i, "!!(window.__vlmAuto && window.__vlmAuto.ver === '" + VER + "')");
   if (!ok) { await runJs(i, bootstrapFor(i)); }
@@ -104,34 +110,53 @@ async function loginStep(i) {
   await runJs(i, code);
 }
 
-// ---------- cua so game ----------
+// ---------- game nam trong cua so chinh (moi acc 1 tab) ----------
+function applyLayout() {
+  for (let i = 0; i < nAcc(); i++) {
+    if (!alive(i)) continue;
+    const v = games[i].view;
+    const show = i === activeGame && gameBounds.width > 10 && gameBounds.height > 10;
+    try {
+      if (show) { v.setBounds(gameBounds); v.setVisible(true); } else { v.setVisible(false); }
+    } catch (e) {}
+  }
+}
 function openGame(i) {
   if (i < 0 || i >= nAcc()) return;
-  if (alive(i)) { const w = games[i].win; if (hidden) return; w.show(); w.focus(); return; }
+  if (alive(i)) { applyLayout(); return; }
   const acc = config.accounts[i];
-  const win = new BrowserWindow({
-    width: 1180, height: 720, title: acc.name + ' - Hoai Niem VL', backgroundColor: '#000000', autoHideMenuBar: true,
+  const view = new WebContentsView({
     webPreferences: {
       partition: 'persist:acc' + i, preload: path.join(__dirname, 'preload-game.js'),
       contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false
     }
   });
-  win.setMenuBarVisibility(false);
-  games[i] = { win, lastInput: Date.now(), dimmed: false, saved: null };
-  win.webContents.setWindowOpenHandler(({ url }) => { try { shell.openExternal(url); } catch (e) {} return { action: 'deny' }; });
-  win.webContents.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); });
-  win.webContents.on('before-input-event', () => {
-    if (!games[i]) return;
-    games[i].lastInput = Date.now();
-    if (games[i].dimmed && !hidden) { games[i].dimmed = false; try { win.setOpacity(1); } catch (e) {} }
-  });
-  win.on('closed', () => { delete games[i]; pushState(); });
-  win.loadURL(acc.url || GAME_URL);
-  if (hidden) applyHidden(i, true);
+  try { view.setBackgroundColor('#000000'); } catch (e) {}
+  games[i] = { view, lastInput: Date.now() };
+  panel.contentView.addChildView(view);
+  view.setVisible(false);
+  const w = view.webContents;
+  w.setWindowOpenHandler(({ url }) => { try { shell.openExternal(url); } catch (e) {} return { action: 'deny' }; });
+  w.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); });
+  w.on('before-input-event', () => noteInput());
+  w.loadURL(acc.url || GAME_URL);
+  if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
+  applyLayout();
   pushState();
   addLog(i, 'Da mo game (' + acc.name + ')');
 }
-function closeGame(i) { if (alive(i)) { try { games[i].win.destroy(); } catch (e) {} } delete games[i]; pushState(); }
+function closeGame(i) {
+  if (alive(i)) {
+    try { panel.contentView.removeChildView(games[i].view); } catch (e) {}
+    try { games[i].view.webContents.close(); } catch (e) {}
+  }
+  delete games[i];
+  pushState();
+}
+function noteInput() {
+  lastInputAll = Date.now();
+  if (panelDimmed && !hidden) { panelDimmed = false; try { panel.setOpacity(1); } catch (e) {} }
+}
 
 // ---------- an / mo / lam mo ----------
 const CSS_LOW = "canvas{visibility:hidden!important}*{animation:none!important;transition:none!important}";
@@ -142,40 +167,38 @@ function applyLowGpu(i) {
     (on ? "if(!e){e=document.createElement('style');e.id=id;e.textContent=" + JSON.stringify(CSS_LOW) + ";(document.head||document.documentElement).appendChild(e);}"
         : "if(e)e.remove();") + "}catch(x){}})();");
 }
-function applyHidden(i, on) {
-  if (!alive(i)) return;
-  const g = games[i], w = g.win;
+function applyHiddenWindow(on) {
+  if (!panel || panel.isDestroyed()) return;
   try {
     if (on) {
-      if (!g.saved) g.saved = w.getBounds();
-      if (config.hide.muteWhenHidden) w.webContents.setAudioMuted(true);
+      if (!savedPanelBounds) savedPanelBounds = panel.getBounds();
       if (config.hide.mode === 'dim') {
-        w.setOpacity(Math.max(0.03, Math.min(0.9, Number(config.hide.dim) || 0.12)));
-        w.setSkipTaskbar(false);
+        panel.setOpacity(Math.max(0.03, Math.min(0.9, Number(config.hide.dim) || 0.12)));
+        panel.setSkipTaskbar(false);
       } else {
-        w.setOpacity(0);
-        w.setSkipTaskbar(true);
-        w.setIgnoreMouseEvents(true);
-        w.setPosition(-32000, -32000);
+        panel.setOpacity(0);
+        panel.setSkipTaskbar(true);
+        panel.setIgnoreMouseEvents(true);
+        panel.setPosition(-32000, -32000);
       }
     } else {
-      w.setIgnoreMouseEvents(false);
-      if (g.saved) { w.setBounds(g.saved); g.saved = null; }
-      w.setOpacity(1);
-      w.setSkipTaskbar(false);
-      w.webContents.setAudioMuted(false);
-      g.dimmed = false;
+      panel.setIgnoreMouseEvents(false);
+      if (savedPanelBounds) { panel.setBounds(savedPanelBounds); savedPanelBounds = null; }
+      panel.setOpacity(1);
+      panel.setSkipTaskbar(false);
+      panelDimmed = false;
     }
   } catch (e) {}
-  applyLowGpu(i);
 }
 function setHidden(on) {
   if (on && !hotkeyOk) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
   hidden = !!on;
-  for (let i = 0; i < nAcc(); i++) applyHidden(i, hidden);
-  if (panel && !panel.isDestroyed()) {
-    if (hidden && config.hide.hidePanel) panel.hide(); else { panel.show(); }
+  for (let i = 0; i < nAcc(); i++) {
+    if (!alive(i)) continue;
+    try { wc(i).setAudioMuted(hidden && !!config.hide.muteWhenHidden); } catch (e) {}
+    applyLowGpu(i);
   }
+  applyHiddenWindow(hidden);
   pushState();
 }
 function registerHotkey() {
@@ -187,14 +210,10 @@ function registerHotkey() {
 // Tu lam mo khi ban khong thao tac
 setInterval(() => {
   const sec = Number(config && config.hide && config.hide.autoDimSec) || 0;
-  if (!sec || hidden) return;
-  for (let i = 0; i < nAcc(); i++) {
-    if (!alive(i)) continue;
-    const g = games[i];
-    if (!g.dimmed && Date.now() - g.lastInput > sec * 1000 && !g.win.isFocused()) {
-      g.dimmed = true;
-      try { g.win.setOpacity(Math.max(0.05, Math.min(0.9, Number(config.hide.dim) || 0.12))); } catch (e) {}
-    }
+  if (!sec || hidden || !panel || panel.isDestroyed()) return;
+  if (!panelDimmed && Date.now() - lastInputAll > sec * 1000 && !panel.isFocused()) {
+    panelDimmed = true;
+    try { panel.setOpacity(Math.max(0.05, Math.min(0.9, Number(config.hide.dim) || 0.12))); } catch (e) {}
   }
 }, 2000);
 
@@ -252,24 +271,33 @@ ipcMain.handle('p:save', (e, c) => {
     saveConfig();
     for (let i = 0; i < nAcc(); i++) pushCfg(i);
     if (oldKey !== config.hide.key) registerHotkey();
-    if (hidden) for (let i = 0; i < nAcc(); i++) applyHidden(i, true);
+    if (hidden) applyHiddenWindow(true);
     pushState();
   }
   return true;
 });
 ipcMain.handle('p:open', (e, i) => { openGame(i | 0); return true; });
 ipcMain.handle('p:close', (e, i) => { closeGame(i | 0); return true; });
-ipcMain.handle('p:reload', (e, i) => { if (alive(i | 0)) games[i | 0].win.webContents.reloadIgnoringCache(); return true; });
+ipcMain.handle('p:reload', (e, i) => { if (alive(i | 0)) wc(i | 0).reloadIgnoringCache(); return true; });
+ipcMain.handle('p:layout', (e, d) => {
+  if (d && typeof d === 'object') {
+    gameBounds = { x: Math.round(d.x) | 0, y: Math.round(d.y) | 0, width: Math.round(d.width) | 0, height: Math.round(d.height) | 0 };
+    activeGame = (typeof d.active === 'number') ? d.active : -1;
+    applyLayout();
+  }
+  return true;
+});
 ipcMain.handle('p:hide', () => { setHidden(!hidden); return hidden; });
 
 // ---------- khoi dong ----------
 function createPanel() {
   panel = new BrowserWindow({
-    width: 1040, height: 740, minWidth: 860, minHeight: 600, title: 'Hoai Niem VL - Bang dieu khien', backgroundColor: '#0f1419', autoHideMenuBar: true,
+    width: 1280, height: 820, minWidth: 980, minHeight: 640, title: 'Hoai Niem VL', icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0f1419', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-panel.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   panel.setMenuBarVisibility(false);
   panel.loadFile(path.join(__dirname, 'panel', 'index.html'));
+  panel.webContents.on('before-input-event', () => noteInput());
   panel.on('closed', () => { panel = null; app.quit(); });
 }
 app.whenReady().then(() => {
