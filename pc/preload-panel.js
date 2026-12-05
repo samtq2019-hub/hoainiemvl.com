@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('api', {
   updApply: () => ipcRenderer.invoke('p:updApply'),
   onUpd: (cb) => ipcRenderer.on('p:upd', (_e, d) => cb(d)),
   onPerf: (cb) => ipcRenderer.on('p:perf', (_e, d) => cb(d)),
+  fixFlag: (i, k) => ipcRenderer.invoke('p:fix', i, k),
   setTab: (t) => ipcRenderer.invoke('p:tab', t),
   onThumb: (cb) => ipcRenderer.on('p:thumb', (_e, d) => cb(d)),
   onState: (cb) => ipcRenderer.on('p:statechg', (_e, d) => cb(d))

@@ -484,6 +484,12 @@ function applyUpdate() {
   app.quit();
   return true;
 }
+ipcMain.handle('p:fix', (e, i, key) => {
+  i = i | 0; if (!alive(i)) return false;
+  if (!/^(stx|stxIdle|pbx|knbDone|khanDone|pldx)$/.test(String(key))) return false;
+  runJs(i, "(function(){try{var a=window.__vlmAuto;if(a&&a.clearDay)a.clearDay(" + JSON.stringify(String(key)) + ");}catch(e){}})();");
+  return true;
+});
 ipcMain.handle('p:updState', () => updState);
 ipcMain.handle('p:updCheck', () => { checkUpdate(true); return true; });
 ipcMain.handle('p:updApply', () => applyUpdate());
