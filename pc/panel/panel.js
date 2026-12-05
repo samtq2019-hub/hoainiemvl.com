@@ -1,5 +1,14 @@
 'use strict';
 (function () {
+  // Truy cap api an toan: neu file preload-panel.js cu thieu ham nao thi bo qua ham do, KHONG lam hong ca bang dieu khien
+  var API = new Proxy({}, { get: function (_t, k) {
+    var f = window.api && window.api[k];
+    if (typeof f === 'function') return f;
+    return function () { return Promise.resolve(null); };
+  } });
+  window.addEventListener('error', function (e) {
+    try { var b = document.getElementById('accList'); if (b) { var d = document.createElement('div'); d.style.cssText = 'color:#fca5a5;font-size:12px;padding:8px;word-break:break-all'; d.textContent = 'Loi giao dien: ' + (e.message || '') + ' (dong ' + (e.lineno || '?') + ')'; b.appendChild(d); } } catch (x) {}
+  });
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -18,13 +27,13 @@
     r.active = act;
     var key = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), act].join(',');
     if (key === lastLay) return; lastLay = key;
-    window.api.setLayout(r);
+    API.setLayout(r);
   }
   function renderGameMsg() {
     var m = $('#gameMsg'); var run = !!S.running[S.sel]; m.style.display = run ? 'none' : 'flex'; m.innerHTML = '';
     if (run) return;
     m.appendChild(el('div', '', '<b>' + esc(cur().name) + '</b> chưa mở game'));
-    var b = el('button', 'btn pri', '▶ Mở game'); b.onclick = function () { window.api.openGame(S.sel).then(function () { setTimeout(function () { reportLayout(); }, 100); }); };
+    var b = el('button', 'btn pri', '▶ Mở game'); b.onclick = function () { API.openGame(S.sel).then(function () { setTimeout(function () { reportLayout(); }, 100); }); };
     m.appendChild(b);
     m.appendChild(el('div', 'hint', 'Game sẽ hiện ngay trong khung này. Chọn acc khác ở cột trái để chuyển tab.'));
   }
@@ -49,7 +58,7 @@
   var saveT = 0;
   function save(msg) {
     clearTimeout(saveT);
-    saveT = setTimeout(function () { window.api.saveConfig(S.config).then(function () { if (msg) toast(msg); }); }, 400);
+    saveT = setTimeout(function () { API.saveConfig(S.config).then(function () { if (msg) toast(msg); }); }, 400);
   }
   function toast(t) { var x = $('#toast'); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { x.hidden = true; }, 1600); }
   function cur() { return S.config.accounts[S.sel]; }
@@ -108,7 +117,7 @@
       var n = S.config.accounts.length;
       S.config.accounts.push({ name: 'Acc ' + (n + 1), url: 'https://hoainiemvl.com', user: '', pass: '', autoLogin: true, cfg: {} });
       S.sel = n;
-      window.api.saveConfig(S.config).then(function () { renderAll(); });
+      API.saveConfig(S.config).then(function () { renderAll(); });
     };
     box.appendChild(add);
     $('#btnHide').textContent = (S.hidden ? '👁 Hiện game ' : '🙈 Ẩn game ');
@@ -123,23 +132,23 @@
     var a = cur(), run = !!S.running[S.sel], on = !!(a.cfg && a.cfg.on);
     var c1 = card('Tài khoản: ' + a.name);
     var r = el('div', 'big');
-    var bOpen = el('button', 'btn pri', run ? '🎮 Xem game' : '▶ Mở game'); bOpen.onclick = function () { window.api.openGame(S.sel).then(function () { showTab('game'); }); };
-    var bRel = el('button', 'btn', '⟳ Tải lại'); bRel.onclick = function () { window.api.reloadGame(S.sel); };
-    var bClose = el('button', 'btn bad', 'Đóng game'); bClose.onclick = function () { window.api.closeGame(S.sel); };
+    var bOpen = el('button', 'btn pri', run ? '🎮 Xem game' : '▶ Mở game'); bOpen.onclick = function () { API.openGame(S.sel).then(function () { showTab('game'); }); };
+    var bRel = el('button', 'btn', '⟳ Tải lại'); bRel.onclick = function () { API.reloadGame(S.sel); };
+    var bClose = el('button', 'btn bad', 'Đóng game'); bClose.onclick = function () { API.closeGame(S.sel); };
     r.appendChild(bOpen); r.appendChild(bRel); r.appendChild(bClose);
     if (S.sel === S.config.accounts.length - 1 && S.config.accounts.length > 1) {
       var bDel = el('button', 'btn bad', '🗑 Xóa tài khoản này');
       bDel.onclick = function () {
         if (S.running[S.sel]) { toast('Hãy đóng game của acc này trước'); return; }
         S.config.accounts.pop(); S.sel = Math.max(0, S.config.accounts.length - 1);
-        window.api.saveConfig(S.config).then(function () { renderAll(); });
+        API.saveConfig(S.config).then(function () { renderAll(); });
       };
       r.appendChild(bDel);
     }
     c1.appendChild(r);
     var r2 = el('div', 'row'); r2.style.marginTop = '12px';
     var bAuto = el('button', 'btn ' + (on ? 'bad' : 'pri'), on ? '■ TẮT Auto' : '⚡ BẬT Auto');
-    bAuto.onclick = function () { curCfg().on = !on; window.api.saveConfig(S.config).then(function () { renderAll(); }); };
+    bAuto.onclick = function () { curCfg().on = !on; API.saveConfig(S.config).then(function () { renderAll(); }); };
     r2.appendChild(bAuto);
     r2.appendChild(el('span', 'hint', on ? 'Auto đang chạy cho tài khoản này.' : 'Mở game, đăng nhập rồi bấm BẬT Auto.'));
     c1.appendChild(r2);
@@ -411,7 +420,7 @@
         '<div class="hint" style="margin-top:8px">Số liệu cập nhật mỗi 2 giây. Mẹo: acc nào RAM &gt; 800 MB thì bấm "Tải lại" để giải phóng.</div></div>';
     }
     box.innerHTML = html;
-    Array.prototype.forEach.call(box.querySelectorAll('[data-rl]'), function (b) { b.onclick = function () { window.api.reloadGame(parseInt(b.dataset.rl, 10)); toast('Đã tải lại'); }; });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rl]'), function (b) { b.onclick = function () { API.reloadGame(parseInt(b.dataset.rl, 10)); toast('Đã tải lại'); }; });
   }
   function renderPerf() {
     var p = $('#tab-perf'); if (!p || !S.config) return;
@@ -438,19 +447,23 @@
     p.scrollTop = keep;
   }
 
-  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); renderOverview(); renderPerf(); lastLay = ''; reportLayout(); }
+  function renderAll() {
+    [renderSide, renderGameMsg, renderCtl, renderSettings, renderHide, renderLogFilter, renderOverview, renderPerf].forEach(function (f) { try { f(); } catch (e) { try { console.error(e); } catch (x) {} } });
+    lastLay = ''; try { reportLayout(); } catch (e2) {}
+  }
   function showTab(t) {
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'tab-' + t); });
     if (t === 'log') renderLog();
     if (t === 'ov') renderOverview();
-    try { window.api.setTab(t); } catch (e) {}
+    try { API.setTab(t); } catch (e) {}
     if (t === 'perf') renderPerf();
     renderGameMsg(); lastLay = ''; reportLayout();
   }
   function refresh() {
-    return window.api.getState().then(function (st) {
+    return API.getState().then(function (st) {
+      if (!st) return;
       S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || []; S.tele = st.tele || {};
       renderAll();
     });
@@ -458,17 +471,17 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { showTab(b.dataset.tab); }; });
-    $('#btnHide').onclick = function () { window.api.toggleHide(); };
+    $('#btnHide').onclick = function () { API.toggleHide(); };
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
-    window.api.onLog(addLog);
-    window.api.onThumb(function (r) {
+    API.onLog(addLog);
+    API.onThumb(function (r) {
       THUMB[r.i] = r.d || '';
       var im = document.querySelector('img[data-th="' + r.i + '"]');
       if (im && r.d) im.src = r.d;
       else if (r.d) { renderOverviewSoon(); }
     });
-    window.api.onPerf(function (d) { PF = d; if (S.tab === 'perf') renderPerfSoon(); });
+    API.onPerf(function (d) { PF = d; if (S.tab === 'perf') renderPerfSoon(); });
     function renderUpd(u) {
       var b = $('#updBox'); if (!b) return;
       if (!u || u.state === 'none' || u.state === 'error') { b.hidden = true; return; }
@@ -476,16 +489,22 @@
       if (u.state === 'downloading') { b.innerHTML = '⬇ Đang tải bản mới (build ' + esc(u.ver) + ')…'; return; }
       b.innerHTML = '✅ Đã có bản mới (build ' + esc(u.ver) + ')<br>';
       var bt = el('button', 'btn pri', '⟳ Cập nhật & khởi động lại');
-      bt.onclick = function () { if (confirm('Ứng dụng sẽ đóng rồi tự mở lại bản mới. Các game đang mở sẽ đăng nhập lại. Tiếp tục?')) window.api.updApply(); };
+      bt.onclick = function () { if (confirm('Ứng dụng sẽ đóng rồi tự mở lại bản mới. Các game đang mở sẽ đăng nhập lại. Tiếp tục?')) API.updApply(); };
       b.appendChild(bt);
     }
-    window.api.onUpd(renderUpd);
-    window.api.updState().then(renderUpd);
-    window.api.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); });
+    API.onUpd(renderUpd);
+    API.updState().then(renderUpd);
+    API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
-    window.api.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
+    API.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
     window.addEventListener('resize', function () { reportLayout(); });
     try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
     refresh();
+    setTimeout(function () {
+      if (!S.config) {
+        var b = document.getElementById('accList');
+        if (b) b.innerHTML = '<div style="color:#fca5a5;font-size:12px;padding:8px">Khong nhan duoc du lieu tu ung dung. Hay chac chan da up DU CA main.js va preload-panel.js moi nhat roi build lai.</div>';
+      }
+    }, 3000);
   });
 })();
