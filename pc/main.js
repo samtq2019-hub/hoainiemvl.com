@@ -60,6 +60,7 @@ function loadConfig() {
       d.accounts = j.accounts.slice(0, MAX_ACC).map((a, i) => Object.assign(newAcc(i), a));
     }
     if (j.hide) d.hide = Object.assign(d.hide, j.hide);
+    if (j.towerLog && typeof j.towerLog === 'object') d.towerLog = j.towerLog;
   } catch (e) {}
   return d;
 }
@@ -166,7 +167,7 @@ function applyPerf(i) {
   const h = config.hide || {};
   const active = (i === activeGame) && !hidden;
   const hf = (h.lowMode === 'off') ? 5 : (Number(h.hiddenFps) || 12);   // khi an: van chuyen dong, chi giam so khung hinh
-  const fps = (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : (Number(h.fpsBg) || 0));
+  const fps = needsRender(i) ? (Number(h.fpsActive) || 0) : (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : (Number(h.fpsBg) || 0));
   runJs(i, fpsCapJs(fps));
   try { wc(i).setAudioMuted((hidden && !!h.muteWhenHidden) || (!active && !!h.muteBg)); } catch (e) {}
   try {
@@ -201,13 +202,29 @@ function samplePerf() {
 }
 setInterval(samplePerf, 2000);
 
+// Acc dang leo thap che do "Xa em ra" (ne don): auto can ve hinh game lien tuc de tinh quy dao -> phai giu view "dang hien" (dat ngoai man hinh), khong duoc an/giam FPS
+function needsRender(i) {
+  try {
+    const a = config.accounts[i]; const c = (a && a.cfg) || {};
+    if (!c.on || c.thapAfterMode !== 'ORBIT') return false;
+    if (!(c.thapNeDon || (c.afterDailyEnabled && c.thap && !c.afterDailyFarm))) return false;
+    const x = tele[i] && tele[i].d && tele[i].d.x;
+    return !!(x && x.tower);
+  } catch (e) { return false; }
+}
+let lastRenderSig = '';
+function renderSig() { let s = ''; for (let i = 0; i < nAcc(); i++) s += (alive(i) && needsRender(i)) ? '1' : '0'; return s; }
 function applyLayout() {
+  const gb = (gameBounds.width > 10 && gameBounds.height > 10) ? gameBounds : { x: 0, y: 0, width: 1000, height: 700 };
+  lastRenderSig = renderSig();
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) continue;
     const v = games[i].view;
     const show = i === activeGame && gameBounds.width > 10 && gameBounds.height > 10;
     try {
-      if (show) { v.setBounds(gameBounds); v.setVisible(true); } else { v.setVisible(false); }
+      if (show) { v.setBounds(gameBounds); v.setVisible(true); }
+      else if (needsRender(i)) { v.setBounds({ x: -(gb.width + 400), y: gb.y, width: gb.width, height: gb.height }); v.setVisible(true); }
+      else { v.setVisible(false); }
     } catch (e) {}
   }
   applyPerfAll();
@@ -279,7 +296,7 @@ function applyHideMap(i) {
 }
 function applyLowGpu(i) {
   if (!alive(i)) return;
-  const on = hidden && config.hide.lowGpu && config.hide.lowMode === 'off';   // chi che hinh khi chon "tat han ve hinh"
+  const on = hidden && config.hide.lowGpu && config.hide.lowMode === 'off' && !needsRender(i);   // chi che hinh khi chon "tat han ve hinh"
   runJs(i, "(function(){try{var id='__vlm_lowgpu',e=document.getElementById(id);" +
     (on ? "if(!e){e=document.createElement('style');e.id=id;e.textContent=" + JSON.stringify(CSS_LOW) + ";(document.head||document.documentElement).appendChild(e);}"
         : "if(e)e.remove();") + "}catch(x){}})();");
@@ -375,7 +392,22 @@ const teleLastPush = {};
 ipcMain.on('g:tele', (e, i, j) => {
   let d = null;
   try { d = JSON.parse(j); } catch (x) { return; }
+  try {   // Ghi so tang thap theo ngay (gio VN): dau ngay = tang cao nhat hom qua
+    const x = d && d.x;
+    if (x && x.tower && x.floor > 0) {
+      const day = vnNow().toISOString().slice(0, 10);
+      config.towerLog = config.towerLog || {};
+      const key = String(i);
+      let r = config.towerLog[key];
+      if (!r) r = config.towerLog[key] = { d: day, start: x.floor, max: x.floor };
+      if (r.d !== day) { r = config.towerLog[key] = { d: day, start: r.max, max: Math.max(r.max, x.floor) }; saveConfig(); }
+      if (x.floor > r.max) { r.max = x.floor; r.t = Date.now(); if (!r.sv || Date.now() - r.sv > 60000) { r.sv = Date.now(); saveConfig(); } }
+    }
+    const r2 = config.towerLog && config.towerLog[String(i)];
+    if (x && r2) { x.towerMax = r2.max; x.towerStart = r2.start; x.towerDay = r2.d; }
+  } catch (eT) {}
   tele[i] = { t: Date.now(), d };
+  try { if (renderSig() !== lastRenderSig) applyLayout(); } catch (eR) {}
   const now = Date.now();
   if (now - (teleLastPush[i] || 0) < 1200) return;   // gui cho bang dieu khien toi da ~1 lan/giay/acc
   teleLastPush[i] = now;
@@ -401,7 +433,7 @@ ipcMain.handle('p:save', (e, c) => {
     if (oldKey !== config.hide.key) registerHotkey();
     if (hidden) applyHiddenWindow(true);
     for (let i = 0; i < nAcc(); i++) applyHideMap(i);
-    applyPerfAll();
+    applyLayout();
     pushState();
   }
   return true;
