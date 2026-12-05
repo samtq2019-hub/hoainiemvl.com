@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-133"
+        const val SCRIPT_VER = "vlmauto-135"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6064,6 +6064,14 @@ class GameAutoPilot(
     var raw = String(rawText || '').replace(/\s+/g, ' ').trim();
     if (!raw || raw.length > 160) return;
     var na = noAccent(raw).replace(/^[^a-z0-9]+/, '');
+    // Chan doan: ghi lai dong he thong lien quan boss (de doi chieu dinh dang that cua game neu khong nhan ra ha boss)
+    try {
+      if (na && na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || na.indexOf('sat thu') >= 0 || /\bhk\b/.test(na)) &&
+          (A.bossDiagN | 0) < 12 && (!A.bossDiagAt || Date.now() - A.bossDiagAt > 4000)) {
+        A.bossDiagAt = Date.now(); A.bossDiagN = (A.bossDiagN | 0) + 1;
+        note('[BossLog] ' + raw.substring(0, 110));
+      }
+    } catch (eBd) {}
     if (!na || na.indexOf(':') >= 0) return;   // dong chat nguoi choi co dang "Ten: noi dung" -> bo qua
     var now = Date.now();
     var S = A.sysLog || (A.sysLog = { seen: {}, items: [] });
@@ -6086,14 +6094,26 @@ class GameAutoPilot(
       }
       return;
     }
-    if (na.indexOf('ha ') === 0) {
+    var killLine = na.indexOf('ha ') === 0 || (na.indexOf('boss') >= 0 && /(\bda ha\b|ha guc|bi ha\b|danh bai|bi tieu diet|\btieu diet\b|bi danh bai|da bi diet)/.test(na));
+    if (killLine) {
       var isHk = na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || /\bhk\b/.test(na));
+      // Ha boss Sat Thu xong -> bo giu tran, cap nhat luot con lai ngay (khong cho het 6 phut)
+      var satCtx = !isHk && (na.indexOf('sat thu') >= 0 || (A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 20000) || (A.info && A.info.sat) || (A.satDropAt && now - A.satDropAt < 360000));
+      if (satCtx) {
+        A.satKillAt = now;
+        A.stIdleSince = 0;
+        note('[ST] Da ha boss Sat Thu -> cap nhat luot con lai ngay');
+        setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT) {} }, 1200);
+      }
+      if (!isHk && !satCtx) { /* boss thuong */ }
       A.lastBossKillT = now;
       var k = { t: now, title: raw.substring(0, 80), done: false };
       setTimeout(function () { flushBossKill(k); }, 12000);
       if (isHk && getActiveBossHkSlot()) {
         markBossHkSlotDone();
-        note('Boss Hoang Kim bi danh bai (nhat ky he thong) -> ket thuc khung uu tien, ve che do truoc');
+        note('Boss Hoang Kim bi danh bai (nhat ky he thong) -> ket thuc khung uu tien, ve che do truoc, cap nhat luot con lai');
+        A.cool.mode_bosshk_restore = 0;
+        setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT2) {} }, 1200);
       }
     }
   }
@@ -6952,7 +6972,14 @@ class GameAutoPilot(
     if (I.sat || (typeof A.stLastLb === 'number' && (I.lb | 0) < A.stLastLb)) {
       A.stIdleSince = 0;
     }
+    if (typeof A.stLastLb === 'number' && (I.lb | 0) < A.stLastLb) A.satDropAt = now;   // vua tieu 1 Lenh Bai -> tran Sat Thu dang dien ra
     A.stLastLb = (I.lb | 0);
+    // Dang danh Sat Thu (game khong luon bao I.sat, nhat la luc Lenh Bai vua ve 0) -> KHONG duoc chuyen sang Thap/Luyen Cong giua tran
+    if (A.cfg.st && !I.sat && !I.dg && !I.dead && !A.boatBusy &&
+        ((stFresh && A.st && A.st.noi === 'satthu') || (A.satDropAt && now - A.satDropAt < 360000 && !(A.satKillAt && A.satKillAt > A.satDropAt)))) {   // giu tran Sat Thu toi 6 phut sau lan tieu Lenh Bai cuoi (boss Sat Thu danh lau)
+      I.sat = true;
+      if (!A.satHoldNote || now - A.satHoldNote > 300000) { A.satHoldNote = now; note('[ST] Dang danh Sat Thu -> giu nguyen, chua chuyen che do cho den khi xong tran'); }
+    }
     var hasDtInfo = !!(I && I.ok && !I._fallback && I.dt);
     var dtCon = hasDtInfo && A.cfg.dt && lv >= 20 && !dtDoneByApi && !dtStalled30m &&
       ((dtToday < dtMax) || ((I.ldt | 0) > 0 && ((typeof t.con !== 'number') || t.con > 0 || (A.dtZeroConStreak | 0) < 2)));
