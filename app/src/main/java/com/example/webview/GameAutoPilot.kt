@@ -565,7 +565,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-127"
+        const val SCRIPT_VER = "vlmauto-131"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1239,7 +1239,7 @@ class GameAutoPilot(
           khanDone: (dayGet('khanDone') > 0 || !!I.khan),
           theGd: dayGet('theGd') >= 1,
           mailOn: !!A.cfg.mailOn, mailDone: mailDoneX,
-          floor: (Number(I.thapFloor || I.floor || I.tang) || 0),
+          floor: (Number(I.thapFloor || I.floor || I.tang) || ((typeof readCurrentTowerFloor === 'function') ? Math.max(0, readCurrentTowerFloor() | 0) : 0) || 0),
           map: String(I.mapName || I.map || ''),
           mode: String(I.mode || ''),
           noi: ((A.st && (Date.now() - (A.stT || 0) < 30000) && A.st.noi) ? String(A.st.noi) : ''), boat: !!A.boatBusy,
@@ -2454,6 +2454,14 @@ class GameAutoPilot(
   async function troThu(I) {
     if (A.cfg.thapNeDon) return;
     var dt = I.dt || {};
+    // Tat Da Tau trong cai dat auto nhung Tro thu cua game van dang tu lam Da Tau -> yeu cau game TAT di (thu nhieu ten truong, ghi log ket qua de doi chieu)
+    if (!A.cfg.dt && (dt.auto || I.autoLdt) && ready('tt_off', 120000)) {
+      var rOff = await api('troThu', { dt: false, ldt: false, st: !!A.cfg.st, off: true, tat: ['dt', 'ldt'] });
+      var dumpOff = '';
+      try { dumpOff = JSON.stringify(rOff || {}).slice(0, 160); } catch (eJ) {}
+      note('[DT] Da Tau dang TAT trong auto nhung game van bat Tro thu Da Tau (auto=' + (dt.auto ? 1 : 0) + ', autoLdt=' + (I.autoLdt ? 1 : 0) + ') -> yeu cau tat; phan hoi: ' + dumpOff);
+      return;
+    }
     var can = (A.cfg.dt && (!dt.auto || !I.autoLdt)) || (A.cfg.st && !I.autoSt);
     if (!can || !ready('tt', 60000)) return;
     var r = await api('troThu', { dt: !!A.cfg.dt, ldt: !!A.cfg.dt, st: !!A.cfg.st });
@@ -8145,11 +8153,21 @@ class GameAutoPilot(
     return true;
   }
 
+  function mailIsDue() {
+    try {
+      if (!A.cfg.mailOn || !String(A.cfg.mailTo || '').trim()) return false;
+      var nowAt = Number(A.cfg.mailNowAt) || 0, seenNow = parseInt(localStorage.getItem('vlm_auto_mailNowSeen') || '0', 10) || 0;
+      if (nowAt > 0 && nowAt > seenNow) return true;
+      var cyc = String(mailCycleId());
+      if ((localStorage.getItem('vlm_auto_prevMailCycle') || '') === cyc) return false;
+      return !(A.mailTry && A.mailTry.cyc === cyc && A.mailTry.n >= 3);
+    } catch (e) { return false; }
+  }
   async function guiThuTick(I) {
     if (!A.cfg.mailOn) return;
     var to = String(A.cfg.mailTo || '').trim();
     if (!to || (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20)) return;
-    var dry = !!A.cfg.mailDry;
+    var dry = false;   // da bo che do chay thu: luon gui that
     var cyc = String(mailCycleId());
     // Nut "Gui thu ngay" (cai dat): mailNowAt moi hon lan da xu ly -> gui ngay, bo qua co "da gui trong chu ky"
     var nowAt = Number(A.cfg.mailNowAt) || 0, force = false, seenNow = 0;
@@ -8171,7 +8189,7 @@ class GameAutoPilot(
     if (!force && !ready(dry ? 'mail_dry' : 'mail_try', dry ? 60000 : 5 * 60000)) return;
     if (force) {
       try { localStorage.setItem('vlm_auto_mailNowSeen', String(nowAt)); } catch (eS0) {}
-      note('[Thu] Gui thu NGAY theo yeu cau' + (dry ? ' (chay thu)' : ''));
+      note('[Thu] Gui thu NGAY theo yeu cau' + (dry ? ' (dang bat CHAY THU nen CHI GHI NHAT KY, chua gui that - bo tich "Chay thu" roi bam Gui thu ngay lai)' : ''));
       A.mailTry = { cyc: cyc, n: 0 };
     }
     if (!dry) { if (!A.mailTry || A.mailTry.cyc !== cyc) A.mailTry = { cyc: cyc, n: 0 }; A.mailTry.n++; }
@@ -8903,6 +8921,12 @@ class GameAutoPilot(
       // BUOC 2: Viec ngay can mo bang/modal -> chay TRUOC khi chui vao Pho Ban de khong bi bo sot
       var Ipre = (await info()) || I0;
       syncDailyDoneFlags(Ipre);
+      // Thu den han (nut "Gui thu ngay" hoac chu ky nay chua gui) -> gui ngay ca khi dang o Pho Ban / Thap / danh Sat Thu (chi tru luc chet)
+      try {
+        if (mailIsDue() && !Ipre.dead && !A.staleState && A.cfg.on && (A.cfgSeq | 0) === runSeq && (Ipre.dg || Ipre.tower || Ipre.sat || isInTowerNow())) {
+          await safeStep(guiThuTick, 'guiThu');
+        }
+      } catch (eMd) {}
       var inBusyZone = !!(Ipre.dg || Ipre.tower || Ipre.sat || Ipre.dead || isInTowerNow());
       if (!inBusyZone && !A.staleState && A.cfg.on && (A.cfgSeq | 0) === runSeq) {
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(guiThuTick, 'guiThu'); }
