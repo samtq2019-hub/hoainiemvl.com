@@ -480,7 +480,6 @@ fun AutoConfigDialog(
                                 AutoCheckRow("Gửi KNB", draft.mailKnb, "auto_check_mailKnb") { draft = draft.copy(mailKnb = it) }
                                 AutoCheckRow("Gửi đồ có tên An Bang (trong túi)", draft.mailAnBang, "auto_check_mailAnBang") { draft = draft.copy(mailAnBang = it) }
                                 AutoCheckRow("Đóng gói + gửi gói mảnh Hoàng Kim (Lò rèn → Lò Hoàng Kim → Gói)", draft.mailGoi, "auto_check_mailGoi") { draft = draft.copy(mailGoi = it) }
-                                AutoCheckRow("Chạy thử: chỉ ghi nhật ký sẽ gửi gì, CHƯA gửi thật", draft.mailDry, "auto_check_mailDry") { draft = draft.copy(mailDry = it) }
                                 val mailNowPending = draft.mailNowAt > currentConfig.mailNowAt
                                 Surface(
                                     modifier = Modifier
@@ -501,7 +500,7 @@ fun AutoConfigDialog(
                                     )
                                 }
                                 Text(
-                                    text = "Acc chính để tắt mục này. Lần đầu nên bật \"Chạy thử\", xem nhật ký rồi mới tắt chạy thử để gửi thật.",
+                                    text = "Acc chính để tắt mục này. Bật là gửi thật ngay khi acc rảnh (mỗi chu kỳ 1 lần).",
                                     color = Color(0xFF94A3B8),
                                     fontSize = 8.5.sp,
                                     modifier = Modifier.padding(top = 3.dp)
