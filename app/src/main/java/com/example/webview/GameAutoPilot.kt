@@ -562,7 +562,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-108"
+        const val SCRIPT_VER = "vlmauto-109"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6247,6 +6247,15 @@ class GameAutoPilot(
       var waitAndClickSubTab = async function (keywords, maxWaitMs) {
         var deadline = Date.now() + (maxWaitMs || 1500);
         while (Date.now() < deadline) {
+          if (keywords.indexOf('cua hang') >= 0) {
+            var sbT = document.querySelector('button[data-t="shop"]');
+            if (sbT && isVis(sbT) && !(sbT.closest && sbT.closest('nav#tabs'))) {
+              try { sbT.click(); } catch (eS0) {}
+              try { dispatchRealUiClick(sbT); } catch (eS1) {}
+              await sleep(320);
+              return true;
+            }
+          }
           var root = getGuildRoot();
           if (root) {
             var els = root.querySelectorAll('button, [role="tab"], [role="button"], .tab, a, div, span');
@@ -6276,7 +6285,7 @@ class GameAutoPilot(
       // Bang hoi -> Cua hang -> Vat pham
       var clickedShop = await waitAndClickSubTab(['cua hang', 'shop bang', 'tiem bang'], 1600);
       if (!clickedShop) {
-        note('[Bang] Da mo Bang Hoi nhung khong thay muc Cua hang');
+        note('[Bang] Da mo Bang Hoi nhung khong thay muc Cua hang. Nut dang thay: ' + uiLabelsDump(getGuildRoot() || document, 30));
         return false;
       }
       await waitAndClickSubTab(['vat pham', 'dao cu', 'tieu hao'], 1400);
@@ -7958,7 +7967,17 @@ class GameAutoPilot(
       await sleep(120);
       if (String(inTo.value || '').trim() !== to) { note('[Thu] Khong dien duoc ten nguoi nhan -> dung'); return false; }
       var send = uiFindBtn(root, ['gui thu'], { maxLen: 14 });
-      if (!send) { note('[Thu] Khong thay nut "Gui thu"'); return false; }
+      if (!send) {
+        // Co the co popup chi tiet do che / nut o ngoai vung doc: tim lai tren ca trang, do nhan dai hon
+        var mdPop = uiModalEl();
+        var xPop = document.getElementById('mClose');
+        send = uiFindBtn(document, ['gui thu'], { maxLen: 24, loose: true });
+        if (!send) {
+          var r3b = uiModalRoot();
+          send = r3b ? uiFindBtn(r3b, ['gui thu', 'gui'], { maxLen: 24, loose: true }) : null;
+        }
+      }
+      if (!send) { note('[Thu] Khong thay nut "Gui thu". Nut dang thay: ' + uiLabelsDump(uiModalRoot() || document, 30)); return false; }
       var cellsBefore = cells.length;
       var okSend = false;
       var tries = (knbAmt > 0 && keep > 0 && avail - keep > 0) ? [knbAmt, avail - keep] : [knbAmt];
