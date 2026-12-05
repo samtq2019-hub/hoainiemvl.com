@@ -66,5 +66,11 @@ td.act{max-width:260px;overflow:hidden;text-overflow:ellipsis;text-align:left;co
 .ovsum b{font-size:20px;color:var(--ac)}
 .updbox{margin:0 0 8px;padding:10px;border-radius:10px;background:#12372a;color:#6ee7b7;font-size:13px}
 .updbox button{margin-top:6px;width:100%}
+table.pf{border-collapse:collapse;width:100%;font-size:13px}
+table.pf th{color:var(--mut);font-weight:600;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+table.pf td{padding:8px;border-bottom:1px solid #1d2733}
+.bar{height:8px;border-radius:4px;background:#222c38;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--ac)}
+.bar.hi i{background:#f59e0b}.bar.vhi i{background:#ef4444}
 .big{display:flex;gap:10px;flex-wrap:wrap}
 .switch{display:inline-flex;align-items:center;gap:8px}

@@ -323,7 +323,8 @@
   function yn(v, yes, no) { return v ? badge('ok', yes || '✔ Xong') : badge('no', no || '✘ Chưa'); }
   function ago(ms) { var s = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (s < 60) return s + 's'; if (s < 3600) return Math.round(s / 60) + 'p'; return Math.round(s / 3600) + 'h'; }
   function num(n) { return (n == null) ? '—' : Number(n).toLocaleString('vi-VN'); }
-  var ovT = 0;
+  var ovT = 0, pfT = 0;
+  function renderPerfSoon() { if (pfT) return; pfT = setTimeout(function () { pfT = 0; if (S.tab === 'perf') renderPerfTable(); }, 100); }
   function whereNow(x) {
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
@@ -376,13 +377,65 @@
     Array.prototype.forEach.call(p.querySelectorAll('tbody tr'), function (tr) { tr.style.cursor = 'pointer'; tr.onclick = function () { S.sel = parseInt(tr.dataset.i, 10); renderSide(); showTab('game'); }; });
   }
 
-  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); renderOverview(); lastLay = ''; reportLayout(); }
+  // ---- tab hieu nang ----
+  var PF = null;
+  function bar(pct, cls) { pct = Math.max(0, Math.min(100, pct)); return '<div class="bar ' + (cls || '') + '"><i style="width:' + pct + '%"></i></div>'; }
+  function renderPerfTable() {
+    var box = $('#pfTable'); if (!box) return;
+    var d = PF, cores = d ? d.cores : 1;
+    var html = '';
+    if (!d) html += '<div class="card hint">Đang đo… (mở game ở tab Game rồi quay lại đây)</div>';
+    else {
+      var totCpu = d.ui.cpu + d.other.cpu, totRam = d.ui.ramMB + d.other.ramMB;
+      var rows = '';
+      d.rows.forEach(function (r) {
+        var a = S.config.accounts[r.i]; var pc = r.cpu / cores; totCpu += r.cpu; totRam += r.ramMB;
+        rows += '<tr><td><b>' + esc(a ? a.name : '#' + (r.i + 1)) + '</b>' + (r.i === S.sel && S.tab === 'game' ? ' <span class="hint">(đang xem)</span>' : '') + '</td>' +
+          '<td>' + r.cpu.toFixed(1) + '% <span class="hint">(' + pc.toFixed(1) + '% cả máy)</span>' + bar(pc * 4, pc > 15 ? 'vhi' : (pc > 6 ? 'hi' : '')) + '</td>' +
+          '<td>' + r.ramMB + ' MB' + bar(r.ramMB / 10, r.ramMB > 800 ? 'vhi' : (r.ramMB > 500 ? 'hi' : '')) + '</td>' +
+          '<td><button class="btn" data-rl="' + r.i + '">⟳ Tải lại (giải phóng RAM)</button></td></tr>';
+      });
+      rows += '<tr><td>Bảng điều khiển</td><td>' + d.ui.cpu.toFixed(1) + '%</td><td>' + d.ui.ramMB + ' MB</td><td></td></tr>';
+      rows += '<tr><td>GPU / hệ thống chung</td><td>' + d.other.cpu.toFixed(1) + '%</td><td>' + d.other.ramMB + ' MB</td><td></td></tr>';
+      rows += '<tr><td><b>TỔNG ứng dụng</b></td><td><b>' + totCpu.toFixed(1) + '%</b> <span class="hint">(' + (totCpu / cores).toFixed(1) + '% cả máy · ' + cores + ' lõi)</span></td><td><b>' + totRam + ' MB</b> <span class="hint">/ máy còn trống ' + d.sysFreeMB + ' MB trên ' + d.sysTotalMB + ' MB</span></td><td></td></tr>';
+      html += '<div class="card"><h3>Mỗi acc đang chiếm bao nhiêu</h3><table class="pf"><thead><tr><th>Tài khoản</th><th>CPU (100% = 1 lõi)</th><th>RAM</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="hint" style="margin-top:8px">Số liệu cập nhật mỗi 2 giây. Mẹo: acc nào RAM &gt; 800 MB thì bấm "Tải lại" để giải phóng.</div></div>';
+    }
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rl]'), function (b) { b.onclick = function () { window.api.reloadGame(parseInt(b.dataset.rl, 10)); toast('Đã tải lại'); }; });
+  }
+  function renderPerf() {
+    var p = $('#tab-perf'); if (!p || !S.config) return;
+    var keep = p.scrollTop, h = S.config.hide;
+    p.innerHTML = '<div id="pfTable"></div>';
+    renderPerfTable();
+    var card2 = card('Tối ưu nhẹ máy');
+    function numSel(label, key, opts) {
+      var f = el('div', 'fld'); f.appendChild(el('label', '', esc(label)));
+      var s = el('select'); opts.forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = String(o[0]); s.appendChild(op); });
+      s.value = String(h[key] == null ? opts[0][0] : h[key]); s.onchange = function () { h[key] = parseInt(s.value, 10); save('Đã lưu'); }; f.appendChild(s); return f;
+    }
+    function ck2(label, key, def) {
+      var w = el('label', 'chk'); var x = el('input'); x.type = 'checkbox'; x.checked = h[key] == null ? def : !!h[key];
+      x.onchange = function () { h[key] = x.checked; save('Đã lưu'); }; w.appendChild(x); w.appendChild(el('span', '', esc(label))); return w;
+    }
+    card2.appendChild(numSel('Giới hạn khung hình khi đang xem game (FPS) – thấp hơn = nhẹ CPU hơn', 'fpsActive', [[30, '30 FPS (khuyên dùng)'], [20, '20 FPS'], [15, '15 FPS (rất nhẹ)'], [60, '60 FPS'], [0, 'Không giới hạn']]));
+    card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (game nền đã tự dừng vẽ)'], [5, '5 FPS'], [2, '2 FPS']]));
+    card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
+    card2.appendChild(ck2('Ưu tiên CPU thấp cho game (máy vẫn mượt khi mở nhiều acc)', 'lowPriority', true));
+    card2.appendChild(el('div', 'hint', 'Auto vẫn chạy bình thường ở mọi mức. Các acc không nằm ở tab Game chỉ chạy logic, không vẽ hình. Khi bấm Ẩn game, ứng dụng còn giảm tiếp (xem tab "Ẩn &amp; nhẹ máy").'));
+    p.appendChild(card2);
+    p.scrollTop = keep;
+  }
+
+  function renderAll() { renderSide(); renderGameMsg(); renderCtl(); renderSettings(); renderHide(); renderLogFilter(); renderOverview(); renderPerf(); lastLay = ''; reportLayout(); }
   function showTab(t) {
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     Array.prototype.forEach.call(document.querySelectorAll('.pane'), function (p) { p.classList.toggle('on', p.id === 'tab-' + t); });
     if (t === 'log') renderLog();
     if (t === 'ov') renderOverview();
+    if (t === 'perf') renderPerf();
     renderGameMsg(); lastLay = ''; reportLayout();
   }
   function refresh() {
@@ -398,6 +451,7 @@
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
     window.api.onLog(addLog);
+    window.api.onPerf(function (d) { PF = d; if (S.tab === 'perf') renderPerfSoon(); });
     function renderUpd(u) {
       var b = $('#updBox'); if (!b) return;
       if (!u || u.state === 'none' || u.state === 'error') { b.hidden = true; return; }
