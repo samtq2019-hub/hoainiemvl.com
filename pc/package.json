@@ -1,0 +1,24 @@
+{
+  "name": "hoainiem-pc",
+  "version": "1.0.0",
+  "description": "Hoai Niem VL - ban PC (auto + an game)",
+  "main": "main.js",
+  "author": "hoainiem",
+  "license": "UNLICENSED",
+  "scripts": {
+    "extract": "node extract.js",
+    "start": "node extract.js && electron .",
+    "dist": "node extract.js && electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.hoainiem.pc",
+    "productName": "HoaiNiemPC",
+    "files": ["main.js", "preload-game.js", "preload-panel.js", "panel/**/*", "gen/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "artifactName": "HoaiNiemPC.exe" }
+  }
+}

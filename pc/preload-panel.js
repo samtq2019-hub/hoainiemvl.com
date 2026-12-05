@@ -1,0 +1,12 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('api', {
+  getState: () => ipcRenderer.invoke('p:state'),
+  saveConfig: (c) => ipcRenderer.invoke('p:save', c),
+  openGame: (i) => ipcRenderer.invoke('p:open', i),
+  closeGame: (i) => ipcRenderer.invoke('p:close', i),
+  toggleHide: () => ipcRenderer.invoke('p:hide'),
+  reloadGame: (i) => ipcRenderer.invoke('p:reload', i),
+  onLog: (cb) => ipcRenderer.on('p:log', (_e, d) => cb(d)),
+  onState: (cb) => ipcRenderer.on('p:statechg', (_e, d) => cb(d))
+});
