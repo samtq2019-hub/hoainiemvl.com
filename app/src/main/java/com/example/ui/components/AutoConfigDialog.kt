@@ -481,6 +481,25 @@ fun AutoConfigDialog(
                                 AutoCheckRow("Gửi đồ có tên An Bang (trong túi)", draft.mailAnBang, "auto_check_mailAnBang") { draft = draft.copy(mailAnBang = it) }
                                 AutoCheckRow("Đóng gói + gửi gói mảnh Hoàng Kim (Lò rèn → Lò Hoàng Kim → Gói)", draft.mailGoi, "auto_check_mailGoi") { draft = draft.copy(mailGoi = it) }
                                 AutoCheckRow("Chạy thử: chỉ ghi nhật ký sẽ gửi gì, CHƯA gửi thật", draft.mailDry, "auto_check_mailDry") { draft = draft.copy(mailDry = it) }
+                                val mailNowPending = draft.mailNowAt > currentConfig.mailNowAt
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .testTag("auto_btn_mailNow")
+                                        .clickable { draft = draft.copy(mailNowAt = System.currentTimeMillis()) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (mailNowPending) Color(0xFF14532D) else Color(0xFF1E3A5F),
+                                    border = BorderStroke(1.dp, if (mailNowPending) Color(0xFF6EE7B7) else Color(0xFF60A5FA))
+                                ) {
+                                    Text(
+                                        text = if (mailNowPending) "✔ Đã đặt: bấm LƯU để gửi thư NGAY (ưu tiên trước mọi việc)" else "📨 Gửi thư ngay (ưu tiên làm trước, bỏ qua \"đã gửi hôm nay\")",
+                                        color = Color(0xFFE5E7EB),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                                    )
+                                }
                                 Text(
                                     text = "Acc chính để tắt mục này. Lần đầu nên bật \"Chạy thử\", xem nhật ký rồi mới tắt chạy thử để gửi thật.",
                                     color = Color(0xFF94A3B8),
