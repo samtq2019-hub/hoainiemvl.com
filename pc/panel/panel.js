@@ -363,10 +363,11 @@
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
     var st = String(x.stage || '').trim(), fl = x.floor ? ('tầng ' + x.floor) : '';
+    if (x.noi === 'thap' && !x.tower) x.tower = true;
     if (x.boat || x.noi === 'thuyen') return badge('ok', '⛵ Đang đi thuyền (Phong Lăng Độ)');
     if (x.sat || x.noi === 'satthu') return badge('ok', '🗡 Đang đánh Sát Thủ' + ((x.lb || 0) > 0 ? ' · còn LB ' + x.lb : ''));
     if (x.noi === 'phoban') return badge('ok', '🏰 Trong Phó bản');
-    if (x.tower) return badge('ok', '🗼 Leo tháp ' + esc(st || fl)) + (x.onlyTower ? ' <span class="hint">(chế độ CHỈ leo tháp)</span>' : '');
+    if (x.tower) return badge('ok', '🗼 Đang leo tháp ' + esc(fl && st.indexOf(String(x.floor)) < 0 ? (fl + (st ? ' · ' + st : '')) : (st || fl || ''))) + (x.onlyTower ? ' <span class="hint">(chế độ CHỈ leo tháp)</span>' : '');
     if (x.dg || x.mode === 'dg') return badge('ok', '🏰 Trong Phó bản');
     if (x.mode === 'quest') return badge('ok', '📜 Làm nhiệm vụ' + (x.dtMax ? ' Dã Tẩu ' + x.dtToday + '/' + x.dtMax : ''));
     if (x.mode === 'farm') return badge('ok', '⚔ Luyện công' + (x.map ? ' · ' + esc(x.map) : ''));
@@ -387,11 +388,12 @@
       h += '<td>' + (THUMB[i] ? '<img class="th" data-th="' + i + '" src="' + THUMB[i] + '">' : '<span class="hint" data-thn="' + i + '">—</span>') + '</td>';
       h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
       if (!x) {
-        h += '<td colspan="15" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
+        h += '<td colspan="16" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
         rows.push(h); return;
       }
       h += '<td>' + (x.lvl || '—') + '</td>';
       h += '<td class="l">' + whereNow(x) + '</td>';
+      h += '<td>' + (x.towerMax ? ('<b>' + x.towerMax + '</b> <span class="hint">(+' + Math.max(0, x.towerMax - (x.towerStart || x.towerMax)) + ' hôm nay)</span>') : '<span class="hint">—</span>') + '</td>';
       h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
       h += '<td>' + num(x.ldt) + '</td>';
       h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
@@ -408,7 +410,7 @@
       rows.push(h);
     });
     p.innerHTML = '<div class="ovsum"><div class="card">Đang mở<br><b>' + openN + '</b> / ' + S.config.accounts.length + '</div><div class="card">Auto đang bật<br><b>' + autoN + '</b></div></div>' +
-      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Màn hình</th><th>Auto</th><th>Cấp</th><th class="l">Đang ở / làm gì</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
+      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Màn hình</th><th>Auto</th><th>Cấp</th><th class="l">Đang ở / làm gì</th><th title="Tầng tháp cao nhất đã thấy · số tầng leo được trong ngày (tính từ tầng cuối hôm qua)">Tháp (tầng)</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
         '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
       '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
     var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
