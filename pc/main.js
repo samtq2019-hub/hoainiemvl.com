@@ -253,7 +253,18 @@ function openGame(i) {
   view.setVisible(false);
   const w = view.webContents;
   w.setWindowOpenHandler(({ url }) => { try { shell.openExternal(url); } catch (e) {} return { action: 'deny' }; });
-  w.on('did-finish-load', () => { setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
+  // Loi mang / may chu bao tri: khong bao gio bo cuoc, tu tai lai (nhanh 5 lan dau, sau do moi phut)
+  w.on('did-fail-load', (ev, code, desc, url, isMain) => {
+    if (!isMain || code === -3 || !alive(i) || games[i].view.webContents !== w) return;
+    const g = games[i];
+    g.failN = (g.failN | 0) + 1;
+    if (g.failN === 6) addNotice(i, 'Tab ' + (i + 1) + ': không vào được game', 'Máy chủ không phản hồi hoặc mất mạng (' + desc + ') — app tự tải lại mỗi phút cho tới khi vào được');
+    const delay = code === -105 ? 30000 : (g.failN > 5 ? 60000 : 2500 * g.failN);
+    clearTimeout(g.retryT);
+    g.retryT = setTimeout(() => { try { if (alive(i) && games[i] === g) w.loadURL(config.accounts[i].url || GAME_URL); } catch (e) {} }, delay);
+    addLog(i, 'Tai game that bai (' + desc + ') -> thu lai sau ' + Math.round(delay / 1000) + 's');
+  });
+  w.on('did-finish-load', () => { try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
   w.on('before-input-event', () => noteInput());
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
