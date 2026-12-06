@@ -604,20 +604,18 @@ class GameTabManager(
                 val code = error?.errorCode ?: 0
                 lastMainFrameError[tabIndex] = code
 
-                if (code == WebViewClient.ERROR_HOST_LOOKUP) {
-                    updateStatus(tabIndex, "❌ Không tìm thấy máy chủ")
-                    return
-                }
-
+                // Không bao giờ bỏ cuộc: lỗi mạng / máy chủ bảo trì thì tự tải lại liên tục để vào game ngay khi máy chủ mở lại
                 val attempt = mainFrameRetryCount[tabIndex] + 1
-                if (attempt > MAX_MAIN_FRAME_RETRY) {
-                    updateStatus(tabIndex, "❌ Máy chủ không phản hồi sau $MAX_MAIN_FRAME_RETRY lần thử")
-                    return
-                }
                 mainFrameRetryCount[tabIndex] = attempt
-
-                val delayMs = MAIN_FRAME_RETRY_BASE_MS * attempt
-                updateStatus(tabIndex, "Đang kết nối lại máy chủ... (lần $attempt/$MAX_MAIN_FRAME_RETRY)")
+                if (attempt == MAX_MAIN_FRAME_RETRY + 1) {
+                    addNotice("Tab ${tabIndex + 1}: không vào được game", "Máy chủ không phản hồi hoặc mất mạng (mã lỗi $code) — app tự tải lại mỗi phút cho tới khi vào được")
+                }
+                val delayMs = when {
+                    code == WebViewClient.ERROR_HOST_LOOKUP -> 30_000L
+                    attempt > MAX_MAIN_FRAME_RETRY -> 60_000L
+                    else -> MAIN_FRAME_RETRY_BASE_MS * attempt
+                }
+                updateStatus(tabIndex, if (attempt > MAX_MAIN_FRAME_RETRY || code == WebViewClient.ERROR_HOST_LOOKUP) "⏳ Máy chủ chưa phản hồi — tự tải lại sau ${delayMs / 1000}s (lần $attempt)" else "Đang kết nối lại máy chủ... (lần $attempt/$MAX_MAIN_FRAME_RETRY)")
 
                 retryRunnables[tabIndex]?.let { mainHandler.removeCallbacks(it) }
                 val retryRunnable = Runnable {
