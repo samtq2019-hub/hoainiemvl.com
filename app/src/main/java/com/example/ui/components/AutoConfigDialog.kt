@@ -566,12 +566,25 @@ fun AutoConfigDialog(
                                 }
                             }
                             if (draft.partyRole == AutoConfig.PARTY_LEADER) {
-                                AutoTextRow(
-                                    "Danh sách tên cần mời (cách nhau bằng dấu phẩy)",
-                                    draft.partyInvite,
-                                    "VD: Lâm Huynh, Age Sư Phụ",
-                                    "auto_text_partyInvite"
-                                ) { draft = draft.copy(partyInvite = it) }
+                                // 7 dòng cho 7 người mời (tổ đội tối đa 8 người, gồm cả chủ tổ đội)
+                                val inviteSlots = draft.partyInvite.split(",").toMutableList().also { while (it.size < 7) it.add("") }
+                                Text(
+                                    text = "Tên người cần mời (tối đa 7 người, mỗi dòng 1 tên)",
+                                    color = Color(0xFFCBD5E1),
+                                    fontSize = 10.sp
+                                )
+                                for (slotIdx in 0 until 7) {
+                                    AutoTextRow(
+                                        "Người ${slotIdx + 1}",
+                                        inviteSlots[slotIdx],
+                                        "Tên nhân vật",
+                                        "auto_text_partyInvite_$slotIdx"
+                                    ) { typed ->
+                                        val upd = inviteSlots.toMutableList()
+                                        upd[slotIdx] = typed.replace(",", "").replace(";", "").replace("\n", " ")
+                                        draft = draft.copy(partyInvite = upd.joinToString(",").trimEnd(','))
+                                    }
+                                }
                             }
                             if (draft.partyRole == AutoConfig.PARTY_MEMBER) {
                                 AutoTextRow(
