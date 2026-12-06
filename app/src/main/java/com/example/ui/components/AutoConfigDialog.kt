@@ -463,6 +463,8 @@ fun AutoConfigDialog(
                             AutoCheckRow("📨 Gửi thư về acc chính (KNB + đồ An Bang + gói mảnh)", draft.mailOn, "auto_check_mailOn") {
                                 draft = draft.copy(mailOn = it)
                             }
+                            AutoCheckRow("📦 Quét túi, tự mở gói mảnh (Mở tất cả) — dùng cho acc chính nhận gói", draft.goiMo, "auto_check_goiMo") { draft = draft.copy(goiMo = it) }
+                            AutoCheckRow("🧧 Tự mở Hồng bao / Đại hồng bao trong túi", draft.hbMo, "auto_check_hbMo") { draft = draft.copy(hbMo = it) }
                             if (draft.mailOn) {
                                 AutoTextRow("Tên nhân vật acc chính (người nhận)", draft.mailTo, "VD: Age Sư Phụ", "auto_text_mailTo") {
                                     draft = draft.copy(mailTo = it)
