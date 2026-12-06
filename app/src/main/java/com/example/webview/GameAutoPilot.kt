@@ -101,6 +101,8 @@ data class AutoConfig(
     val qhtMua: Boolean = false,
     val bangLbdt: Boolean = false,
     val bangPd: Boolean = false,
+    val bangCh: Boolean = false,
+    val bangChKnb: Boolean = false,
     val idleCollapseSec: Int = IDLE_COLLAPSE_DEFAULT_SEC,
     val doiNguyenLieu: Set<String> = emptySet(),
     // --- Gui thu ve acc chinh ---
@@ -158,6 +160,8 @@ data class AutoConfig(
         o.put("qhtMua", qhtMua)
         o.put("bangLbdt", bangLbdt)
         o.put("bangPd", bangPd)
+        o.put("bangCh", bangCh)
+        o.put("bangChKnb", bangChKnb)
         o.put("idleCollapseSec", normalizeIdleCollapseSec(idleCollapseSec))
         o.put("mailOn", mailOn)
         o.put("mailTo", mailTo.trim())
@@ -524,6 +528,8 @@ data class AutoConfig(
                 qhtMua = o.optBoolean("qhtMua", DEF.qhtMua),
                 bangLbdt = o.optBoolean("bangLbdt", DEF.bangLbdt),
                 bangPd = o.optBoolean("bangPd", DEF.bangPd),
+                bangCh = o.optBoolean("bangCh", DEF.bangCh),
+                bangChKnb = o.optBoolean("bangChKnb", DEF.bangChKnb),
                 idleCollapseSec = normalizeIdleCollapseSec(o.optInt("idleCollapseSec", DEF.idleCollapseSec)),
                 doiNguyenLieu = nguyenLieuSet,
                 mailOn = o.optBoolean("mailOn", DEF.mailOn),
@@ -565,7 +571,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-139"
+        const val SCRIPT_VER = "vlmauto-145"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1476,6 +1482,8 @@ class GameAutoPilot(
       }
       A.cfg.bangLbdt = !!A.cfg.bangLbdt;
       A.cfg.bangPd = !!A.cfg.bangPd;
+      A.cfg.bangCh = !!A.cfg.bangCh;
+      A.cfg.bangChKnb = !!A.cfg.bangChKnb;
       if (JSON.stringify(A.cfg.doiNguyenLieu || []) !== __prevEvJson) dayClear('evAllDone');
       if ((A.cfg.knbMua | 0) > demKnb()) dayClear('knbDone');
       if ((A.cfg.lbMua | 0) > dayGet('lb')) dayClear('lbDone');
@@ -3924,6 +3932,13 @@ class GameAutoPilot(
     }
   }
 
+  // Da Tau tinh theo SO LENH BAI DA TAU TRONG TUI (giong Sat Thu tinh theo Lenh Bai): free 40 + mua KTC 100 + shop Bang 10 + phuc duyen ngau nhien
+  // Tra ve true/false khi doc duoc so lenh trong tui, null neu khong doc duoc (dung cach tinh cu)
+  function dtLenhCon(I) {
+    if (!I || I._fallback || typeof I.ldt !== 'number' || !isFinite(I.ldt)) return null;
+    return (I.ldt | 0) > 0;
+  }
+
   function need(I) {
     var dt = I.dt || {};
     if (dt.du) return 0;
@@ -3955,12 +3970,21 @@ class GameAutoPilot(
       var remKtc0 = Math.max(0, ldtKtcTarget(I) - (I.ldtMua | 0));
       var wantN0 = remKtc0;
       if (wantN0 > 0 && ready('ldt', 35000)) {
-        var got = 0, doi = false;
+        var got = 0, doi = false, ktcFailed = false;
         for (var i = 0; i < 3; i++) {
           var remKtc = Math.max(0, ldtKtcTarget(I) - (I.ldtMua | 0));
           var n = remKtc;
           if (n <= 0) break;
-          var r = await api('muaKtc', { k: 'ldt', n: n });
+          // Mua theo lo giam dan neu lo lon bi tu choi (vd tui da co san lenh, gioi han so luong): n, 50, 25, 10, 5, 1
+          var r = null, usedN = n;
+          var ktcSizes = [n, 50, 25, 10, 5, 1].filter(function (x, ix, ar) { return x <= n && ar.indexOf(x) === ix; });
+          for (var si = 0; si < ktcSizes.length; si++) {
+            usedN = ktcSizes[si];
+            r = await api('muaKtc', { k: 'ldt', n: usedN }, 8000);
+            if (r && r.ok && r.n > 0) break;
+            if (si === ktcSizes.length - 1) ktcFailed = true;
+            if (ready('ktc_fail_note', 120000)) note('[KTC] Mua ' + usedN + ' Lenh Bai Da Tau (KNB khoa) that bai: ' + JSON.stringify(r || {}).substring(0, 160) + ' | KNB khoa=' + (I.knbk | 0) + ' | lenh trong tui=' + (I.ldt | 0) + ' | da mua=' + (I.ldtMua | 0));
+          }
           var I2 = await info();
           if (I2) I = I2;
           if (r && r.ok && r.n > 0) got += r.n;
@@ -3969,6 +3993,7 @@ class GameAutoPilot(
             break;
           }
           if (r && r.ok && r.n >= n) break;
+          if (r && r.ok && r.n > 0 && r.n >= usedN && usedN < n) continue;   // mua duoc lo nho -> tiep tuc mua phan con lai
           if (doi || !(A.cfg.k2k > 0)) break;
           doi = true;
           var gia = (I.gia && I.gia.ldt) || 20;
@@ -3978,6 +4003,21 @@ class GameAutoPilot(
           if (I3) I = I3;
         }
         if (got) note('mua ' + got + ' Lệnh Bài Dã Tẩu (KNB khóa)');
+        // Khong mua du: bao vao muc Thong bao (nguyen nhan + so thieu) roi BO QUA hom nay de nguoi choi tu bu
+        var remK = Math.max(0, ldtKtcTarget(I) - (I.ldtMua | 0));
+        if (remK > 0 && ktcFailed) {
+          A.ktcFailN = (A.ktcFailN | 0) + 1;
+          if (A.ktcFailN >= 2) {
+            var giaK = (I.gia && I.gia.ldt) || 20, needK = remK * giaK, haveK = I.knbk | 0;
+            var whyK = haveK < needK
+              ? ('thiếu KNB khóa: cần ' + needK + ', đang có ' + haveK + ' (thiếu ' + (needK - haveK) + ')')
+              : ('game từ chối mua dù đủ KNB khóa (' + haveK + ') – xem nhật ký [KTC]');
+            alertOnce('ktc_ldt_short', 'Chưa mua đủ Lệnh Bài Dã Tẩu (Kỳ Trân Các)', 'Mới mua ' + (I.ldtMua | 0) + '/' + ldtKtcTarget(I) + ' – ' + whyK + '. Đã bỏ qua hôm nay, bạn tự bù nếu cần.', 3600000);
+            note('[KTC] Bo qua mua Lenh Bai Da Tau hom nay: con thieu ' + remK + ' (' + whyK + ')');
+            dayAdd('ldtMuaDone', 1);
+            A.ktcFailN = 0;
+          }
+        } else if (got > 0) { A.ktcFailN = 0; }
       }
     }
 
@@ -4794,9 +4834,11 @@ class GameAutoPilot(
   async function muaKnb(I) {
     var cap = A.cfg.knbMua | 0;
     if (dayGet('knbDone') > 0) return;
-    if (knbGhiLoi || !A.cfg.on || cap <= 0 || (I.lvl | 0) < 20 || !ranh()) return;
+    var knbWhy = function (why) { if (ready('knb_why', 600000)) note('[KNB] Chua mua (' + demKnb() + '/' + Math.min(cap, KNB_NGAY) + '): ' + why); };
+    if (knbGhiLoi || !A.cfg.on || cap <= 0 || (I.lvl | 0) < 20) return;
+    if (!ranh()) { knbWhy('may dang ban / nguoi dung dang thao tac'); return; }
     // Mua KNB độc lập (không phụ thuộc Thẻ Giao Dịch), thực hiện từ 00:05 GMT+7 trở đi
-    if (I.dg || I.tower || I.sat || I.dead) return;
+    if (I.dg || I.tower || I.sat || I.dead) { knbWhy('dang o ' + (I.dg ? 'Pho Ban' : (I.tower ? 'Leo Thap' : (I.sat ? 'Sat Thu' : 'trang thai chet'))) + ' - se mua khi ve Luyen Cong/Nhiem Vu'); return; }
 
     var daMua = demKnb();
     var con = Math.min(cap - daMua, KNB_NGAY - daMua, KNB_NGAY);
@@ -4804,18 +4846,24 @@ class GameAutoPilot(
     if (con <= 0) { dayAdd('knbDone', 1); return; }
 
     var vi = viKnb(I);
-    if (vi === null) return;
+    if (vi === null) { knbWhy('khong doc duoc so van trong vi'); return; }
+    var conWant = con;
     con = Math.min(con, Math.floor((vi - sanKnb()) / KNB_GIA));
-    if (con <= 0) return;
+    if (con <= 0) {
+      knbWhy('khong du van de mua (vi ' + Math.floor(vi / KNB_GIA) + ' van, giu lai ' + Math.floor(sanKnb() / KNB_GIA) + ' van)');
+      alertOnce('knb_short', 'Không đủ vạn để mua KNB', 'Cần ' + conWant + ' vạn, ví có ' + Math.floor(vi / KNB_GIA) + ' vạn' + (sanKnb() > 0 ? ' (giữ lại ' + Math.floor(sanKnb() / KNB_GIA) + ' vạn)' : '') + '. Đã bỏ qua hôm nay, bạn tự bù nếu cần.', 3600000);
+      dayAdd('knbDone', 1);
+      return;
+    }
     if (!ready('knb', 45000)) return;
 
     var n = con;
     var k0 = I.knb | 0;
     var got = 0;
 
-    if (!ranh() || isModalLocked()) return;
+    if (!ranh() || isModalLocked()) { knbWhy('dang co cua so khac mo / dang khoa'); return; }
     var mdCheck = document.getElementById('modal');
-    if (!mdCheck || !mdCheck.classList.contains('hidden')) return;
+    if (!mdCheck || !mdCheck.classList.contains('hidden')) { knbWhy('dang mo hop thoai khac'); return; }
     var I1 = await info();
     if (!I1 || I1.dg || I1.tower || I1.sat || I1.dead) return;
     var vi1 = viKnb(I1);
@@ -4831,7 +4879,7 @@ class GameAutoPilot(
     stealthObj().enter();
     try {
       var md = await moKtc();
-      if (!md) return;
+      if (!md) { knbWhy('khong mo duoc Ky Tran Cac'); return; }
       got = await bamKnb(n, k0);
     } finally {
       await closeModalCleanly(document.getElementById('modal'));
@@ -4840,6 +4888,14 @@ class GameAutoPilot(
     }
 
     if (!knbGhiLoi && got <= 0 && demKnb() >= Math.min(cap, KNB_NGAY)) { dayAdd('knbDone', 1); return; }
+    if (!knbGhiLoi && got <= 0) {
+      A.knbFailN = (A.knbFailN | 0) + 1;
+      if (A.knbFailN >= 2) {
+        alertOnce('knb_fail', 'Chưa mua được KNB bằng vạn', 'Đã thử 2 lần nhưng KNB không tăng (đã mua ' + demKnb() + '/' + Math.min(cap, KNB_NGAY) + ') – kiểm tra số vạn / Kỳ Trân Các. Đã bỏ qua hôm nay.', 3600000);
+        dayAdd('knbDone', 1);
+        A.knbFailN = 0;
+      }
+    } else if (got > 0) { A.knbFailN = 0; }
     if (knbGhiLoi || got <= 0) {
       if (ready('knb_diag2', 600000)) note('[KNB] Khong mua duoc them (da dem ' + demKnb() + '/' + Math.min(cap, KNB_NGAY) + ')');
       return;
@@ -6307,7 +6363,9 @@ class GameAutoPilot(
   async function muaVatPhamBangHoi(I) {
     var needLb = !!(A.cfg.bangLbdt && dayGet('bangLbdt') < 1);
     var needPd = !!(A.cfg.bangPd && dayGet('bangPd') < 1);
-    if (!A.cfg.on || (!needLb && !needPd)) return false;
+    var needCh = !!(A.cfg.bangCh && dayGet('bangCh') < 1);
+    var needChK = !!(A.cfg.bangChKnb && dayGet('bangChKnb') < 1);
+    if (!A.cfg.on || (!needLb && !needPd && !needCh && !needChK)) return false;
     if (I && (I.dead || I.dg || I.sat)) return false;
     if (!canRunHiddenConsumable()) return false;
     if (!ready('bang_shop', 45000)) return false;
@@ -6415,6 +6473,88 @@ class GameAutoPilot(
       };
 
       // Bang hoi -> Cua hang -> Vat pham
+
+      // Cong hien Bang: gop Vang (van) va/hoac KNB toi muc toi da trong ngay (diem cong hien dung de doi Lenh Bai o Cua hang)
+      var anyDonated = false;
+      if (needCh || needChK) {
+        var clickedCh = await waitAndClickSubTab(['cong hien'], 1600);
+        if (!clickedCh) {
+          note('[Bang] Khong thay muc Cong hien de gop');
+          A.cool.bang_shop = Date.now() + 600000;
+        } else {
+          await sleep(300);
+          var readCh = function (tag) {
+            var root = getGuildRoot();
+            if (!root) return null;
+            var nodes = root.querySelectorAll('div, section, li, .kc, .qrow');
+            var best = null, bestLen = 1e9;
+            for (var ci = 0; ci < nodes.length; ci++) {
+              var el = nodes[ci];
+              if (!isVis(el)) continue;
+              var raw = String(el.textContent || '');
+              var nt = noAccent(raw);
+              if (nt.indexOf(tag) < 0 || nt.length > 420) continue;
+              var inps = el.querySelectorAll('input');
+              if (inps.length !== 1) continue;
+              var gbtn = null;
+              var bts = el.querySelectorAll('button, [role="button"]');
+              for (var bi = 0; bi < bts.length; bi++) {
+                if (isVis(bts[bi]) && cleanUiLabel(bts[bi].textContent || '') === 'gop') { gbtn = bts[bi]; break; }
+              }
+              if (!gbtn) continue;
+              if (nt.length < bestLen) {
+                var ml = /hom\s*nay\s*(\d+)\s*\/\s*(\d+)/i.exec(nt);
+                best = { inp: inps[0], btn: gbtn, used: ml ? Number(ml[1]) : -1, max: ml ? Number(ml[2]) : -1 };
+                bestLen = nt.length;
+              }
+            }
+            return best;
+          };
+          var chJobs = [];
+          if (needCh) chJobs.push({ key: 'bangCh', name: 'Gop luong (van)', tag: 'gop luong' });
+          if (needChK) chJobs.push({ key: 'bangChKnb', name: 'Gop KNB', tag: 'gop knb' });
+          if (!A.chFail) A.chFail = {};
+          for (var cj = 0; cj < chJobs.length; cj++) {
+            var job = chJobs[cj];
+            var cInfo = readCh(job.tag);
+            if (!cInfo) { note('[Bang] Khong tim thay the ' + job.name + ' trong Cong hien'); continue; }
+            if (cInfo.max > 0 && cInfo.used >= cInfo.max) { dayAdd(job.key, 1); note('[Bang] ' + job.name + ' da du ' + cInfo.used + '/' + cInfo.max + ' hom nay'); continue; }
+            var remCh = (cInfo.max > 0 && cInfo.used >= 0) ? (cInfo.max - cInfo.used) : (job.key === 'bangChKnb' ? 500 : 5000);
+            if (remCh < 1) remCh = 1;
+            try { cInfo.inp.focus(); } catch (eF0) {}
+            try { fillInp(cInfo.inp, String(remCh)); } catch (eF1) {}
+            if (String(cInfo.inp.value || '') !== String(remCh)) {
+              try {
+                cInfo.inp.value = String(remCh);
+                cInfo.inp.dispatchEvent(new Event('input', { bubbles: true }));
+                cInfo.inp.dispatchEvent(new Event('change', { bubbles: true }));
+              } catch (eF2) {}
+            }
+            await sleep(180);
+            try { cInfo.btn.click(); } catch (eF3) {}
+            await sleep(450);
+            var cf1 = findGuildConfirmButton(cInfo.btn);
+            if (cf1) { try { cf1.click(); } catch (eF4) {} await sleep(420); }
+            var cf2 = findGuildConfirmButton(cInfo.btn);
+            if (cf2) { try { dispatchRealUiClick(cf2); } catch (eF5) {} await sleep(420); }
+            await sleep(300);
+            var cAfter = readCh(job.tag);
+            var cGot = (cAfter && cInfo.used >= 0 && cAfter.used > cInfo.used) ? (cAfter.used - cInfo.used) : 0;
+            if (cGot > 0 || (cAfter && cAfter.max > 0 && cAfter.used >= cAfter.max)) {
+              anyDonated = true;
+              A.chFail[job.key] = 0;
+              if (cAfter && cAfter.max > 0 && cAfter.used >= cAfter.max) dayAdd(job.key, 1);
+              note('Da ' + job.name.toLowerCase() + ' ' + cGot + ' vao Cong hien Bang (' + (cAfter ? cAfter.used + '/' + cAfter.max : '?') + ')');
+            } else {
+              A.chFail[job.key] = (A.chFail[job.key] | 0) + 1;
+              note('[Bang] ' + job.name + ' chua tang (' + (cAfter ? cAfter.used + '/' + cAfter.max : '?') + ') lan ' + A.chFail[job.key] + '/3 - co the thieu ' + (job.key === 'bangChKnb' ? 'KNB' : 'van'));
+              if (A.chFail[job.key] >= 3) { dayAdd(job.key, 1); note('[Bang] Bo qua ' + job.name + ' hom nay'); }
+            }
+          }
+        }
+        if (!needLb && !needPd) return anyDonated;
+      }
+
       var clickedShop = await waitAndClickSubTab(['cua hang', 'shop bang', 'tiem bang'], 1600);
       if (!clickedShop) {
         var lbDump = uiLabelsDump(getGuildRoot() || document, 30);
@@ -6518,6 +6658,16 @@ class GameAutoPilot(
         });
       }
 
+      if (!A.bangFail) A.bangFail = {};
+      var bangGiveUp = function (it, why, now1) {
+        A.bangFail[it.key] = (A.bangFail[it.key] | 0) + 1;
+        if (now1 || A.bangFail[it.key] >= 2) {
+          dayAdd(it.dayKey, 1);
+          A.bangFail[it.key] = 0;
+          alertOnce('bang_' + it.key, 'Bang Hội: chưa đổi được ' + it.name, why + '. Đã bỏ qua hôm nay, bạn tự bù nếu cần.', 3600000);
+          note('[Bang] Bo qua ' + it.name + ' hom nay: ' + why);
+        }
+      };
       for (var qi = 0; qi < queue.length; qi++) {
         var item = queue[qi];
         var cardInfo = null;
@@ -6530,6 +6680,7 @@ class GameAutoPilot(
 
         if (!cardInfo) {
           note('[Bang] Khong tim thay ' + item.name + ' trong Cua hang -> Vat pham');
+          bangGiveUp(item, 'không thấy vật phẩm trong Cửa hàng Bang', false);
           continue;
         }
         note('[Bang] Doc shop: ' + item.name + ' da doi ' + cardInfo.used + '/' + cardInfo.max + (cardInfo.alreadyDone ? ' (du)' : ''));
@@ -6581,6 +6732,7 @@ class GameAutoPilot(
           var qtyConfirm = findGuildQtyConfirmBtn(qtyInp, buyBtn);
           if (!qtyConfirm) {
             note('[Bang] Da nhap ' + wantQty + ' cho ' + item.name + ' nhung khong thay nut Doi xac nhan');
+            bangGiveUp(item, 'không thấy nút xác nhận đổi', false);
             continue;
           }
           try { qtyConfirm.click(); } catch (eQc0) {}
@@ -6631,13 +6783,16 @@ class GameAutoPilot(
         if (!progressed && (checkTxt.indexOf('khong du') >= 0 || checkTxt.indexOf('thieu diem') >= 0 || checkTxt.indexOf('that bai') >= 0)) {
           anyPointLack = true;
           note('[Bang] Chua doi duoc ' + item.name + ' (khong du diem cong hien)');
+          bangGiveUp(item, 'không đủ điểm cống hiến Bang (cần góp thêm vạn/KNB)', true);
           continue;
         }
         if (!progressed && beforeUsed >= 0 && afterInfo && afterInfo.used === beforeUsed) {
           note('[Bang] Chua ghi nhan tang luot doi ' + item.name + ' (' + afterInfo.used + '/' + maxLim + '), se thu lai');
+          bangGiveUp(item, 'đổi không tăng (' + afterInfo.used + '/' + maxLim + ') – có thể thiếu điểm cống hiến', false);
           continue;
         }
 
+        A.bangFail[item.key] = 0;
         var doneAll = !afterInfo || afterInfo.alreadyDone || (afterInfo.used >= maxLim);
         if (doneAll) {
           dayAdd(item.dayKey, 1);
@@ -6706,21 +6861,24 @@ class GameAutoPilot(
         A.dtZeroConStreak = 0;
       }
     }
-    var dtConfirmedZero = !!(t.du || (dtToday >= dtMax && ((I.ldt | 0) <= 0 || rawDtRemZero)) || (rawDtRemZero && (A.dtZeroConStreak | 0) >= 2));
+    // Con luot (vd 0/40) hoac con Lenh Bai Da Tau thi KHONG coi la xong du API bao con<=0; chi tin 'xong' khi het luot that (today>=max) hoac server bao du
+    var dtLenhK = dtLenhCon(I);
+    var dtConfirmedZero = (dtLenhK !== null) ? !!(t.du || !dtLenhK) : !!(t.du || (dtToday >= dtMax && ((I.ldt | 0) <= 0 || rawDtRemZero)) || (rawDtRemZero && (A.dtZeroConStreak | 0) >= 2 && dtToday >= dtMax && (I.ldt | 0) <= 0));
     var dtDoneByApi = isRealInfo && !!(t.du || dtConfirmedZero);
     if (isRealInfo && A.cfg.dt && !dtDoneByApi && mode === 'quest' && !I.sat && !I.dg && !I.dead && !isUserControlling(5000)) {
       var noMoreLdt = ((I.ldt | 0) <= 0) && (!A.cfg.ldtMua || dayGet('ldtMuaDone') > 0 || ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)));
-      var dtStallLim = noMoreLdt ? (12 * 60000) : (18 * 60000);
+      var dtStallLim = noMoreLdt ? (5 * 60000) : (8 * 60000);
       if (!A.dtQuestSince) A.dtQuestSince = now;
       else if (now - A.dtQuestSince > dtStallLim) {
-        A.cool.dt_stall_skip = now + 20 * 60000;
+        A.cool.dt_stall_skip = now + 15 * 60000;
         A.dtQuestSince = 0;
-        note('Da Tau khong tien trien qua ' + Math.round(dtStallLim / 60000) + 'p (LBDT=' + (I.ldt | 0) + ') -> tam bo qua 20p de chuyen tiep hoat dong');
+        note('Da Tau khong tien trien qua ' + Math.round(dtStallLim / 60000) + 'p (LBDT=' + (I.ldt | 0) + ') -> tam bo qua 15p de chuyen tiep hoat dong');
       }
     } else if (isRealInfo) {
       A.dtQuestSince = 0;
     }
-    var dtStalled30m = !!(A.cfg.dt && !dtDoneByApi && ((A.dtLastProgressAt > 0 && (now - A.dtLastProgressAt > 30 * 60000)) || (A.cool.dt_stall_skip && now < A.cool.dt_stall_skip)));
+    // Chi bo qua tam 20p khi that su da thu lam Da Tau (dtQuestSince) ma khong tien trien; KHONG bo qua ca ngay chi vi 30p khong doi luot (vd luc dang Sat Thu/Thap/may lag)
+    var dtStalled30m = !!(A.cfg.dt && !dtDoneByApi && (A.cool.dt_stall_skip && now < A.cool.dt_stall_skip));
 
     var inPbNow = !!(I.dg || (stFresh && A.st.noi === 'phoban') || mode === 'dg');
     if (inPbNow && !pbXong()) {
@@ -7007,7 +7165,7 @@ class GameAutoPilot(
     }
     var hasDtInfo = !!(I && I.ok && !I._fallback && I.dt);
     var dtCon = hasDtInfo && A.cfg.dt && lv >= 20 && !dtDoneByApi && !dtStalled30m &&
-      ((dtToday < dtMax) || ((I.ldt | 0) > 0 && ((typeof t.con !== 'number') || t.con > 0 || (A.dtZeroConStreak | 0) < 2)));
+      (dtLenhK !== null ? dtLenhK : ((dtToday < dtMax) || ((I.ldt | 0) > 0 && ((typeof t.con !== 'number') || t.con > 0 || (A.dtZeroConStreak | 0) < 2))));
     var stOnBoat = !!((stFresh && A.st && A.st.noi === 'thuyen') || A.boatBusy || (typeof A.pldLeft === 'number' && A.pldLeft > 0 && dayGet('pldx') <= 0));
     if (A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && mode === 'quest' && !dtCon && !I.sat && !I.dg && !I.dead && !stOnBoat) {
       if (!A.stIdleSince) A.stIdleSince = now;
@@ -7180,7 +7338,7 @@ class GameAutoPilot(
         await muaKnb(I);
       }
       if (!forceOnlyTower) {
-        var hasMissedDt = !!(A.cfg.dt && lv >= 20 && !t.du && !dtStalled30m && ((t.today | 0) < (t.max | 0) || ((I.ldt | 0) > 0 && (t.con | 0) > 0)));
+        var hasMissedDt = !!(A.cfg.dt && lv >= 20 && !t.du && !dtStalled30m && (dtLenhCon(I) !== null ? dtLenhCon(I) : ((t.today | 0) < (t.max | 0) || ((I.ldt | 0) > 0 && (t.con | 0) > 0))));
         var hasMissedPb = !!(A.cfg.pb && !pbXong() && !pbOver3h);
         if ((hasMissedDt || hasMissedPb) && (mode === 'tower' || mode === 'farm')) {
           note('quét 10p: phát hiện còn lượt ' + (hasMissedDt ? 'Dã Tẩu' : 'Phó Bản') + ' → ưu tiên xử lý');
@@ -7204,7 +7362,7 @@ class GameAutoPilot(
       note('Da xong hoat dong -> chuyen Leo Thap (' + towerModeLabel + ')');
     } else if (!forceOnlyTower && A.cfg.afterDailyEnabled && !dailyDone && justSaved && ready('after_daily_wait_note', 8000)) {
       var pend = [];
-      if (dtCon) pend.push('Da Tau ' + dtToday + '/' + dtMax);
+      if (dtCon) pend.push('Da Tau (lenh ' + (I.ldt | 0) + ', ' + dtToday + '/' + dtMax + ')');
       if (stCon) pend.push('Sat Thu (' + (I.lb | 0) + ')');
       if (pldCon) pend.push('Phong Lang Do');
       if (pbCon) pend.push('Pho Ban');
@@ -7318,20 +7476,19 @@ class GameAutoPilot(
       if (A.staleState) {
         pend.push('cho tai lai tab');
       } else {
-        if (A.cfg.ldtMua && (I.ldtMua | 0) < ldtKtcTarget(I)) pend.push('KTC ' + (I.ldtMua | 0) + '/' + ldtKtcTarget(I));
+        if (A.cfg.ldtMua && dayGet('ldtMuaDone') < 1 && (I.ldtMua | 0) < ldtKtcTarget(I)) pend.push('KTC ' + (I.ldtMua | 0) + '/' + ldtKtcTarget(I));
         if (A.cfg.bangLbdt && dayGet('bangLbdt') < 1) pend.push('Bang 10');
       }
       if (!pend.length) { H.since = 0; return false; }
       var now = Date.now();
       if (!H.since) H.since = now;
-      if (now - H.since > 8 * 60000) alertOnce('lbdt_short', 'Chưa mua đủ Lệnh Bài Dã Tẩu', pend.join(', ') + ' – có thể thiếu tiền (nhiệm vụ vẫn chạy bình thường)', 3600000);
+      if (now - H.since > 8 * 60000) 
       if (now - H.since > 20 * 60000) {
         H.gaveUp = true;
         note('Mua Lenh Bai Da Tau chua xong sau 20p (' + pend.join(', ') + ') -> bo qua (co the thieu tien), khong cho nua');
         return false;
       }
-      if (ready('prebuy_note', 60000)) note('Chua mua du Lenh Bai Da Tau (' + pend.join(', ') + ') - dang cho mua hoac chua du tien; VAN lam nhiem vu binh thuong');
-      return true;
+      return false;   // khong chan hoat dong khac: mua that bai da duoc bao vao Thong bao va bo qua
     } catch (ePb) { return false; }
   }
 
@@ -7420,8 +7577,10 @@ class GameAutoPilot(
       if (dayGet('ldtMuaDone') > 0 || ((I && (I.ldtMax | 0) > 0) && remLdt <= 0)) done.push('LBDT-KTC');
       else if (!A.cfg.dt || need(I) > 0) todo.push('LBDT-KTC');
     }
-    if (A.cfg.bangLbdt || A.cfg.bangPd) {
+    if (A.cfg.bangLbdt || A.cfg.bangPd || A.cfg.bangCh || A.cfg.bangChKnb) {
       var bangPend = [];
+      if (A.cfg.bangCh && dayGet('bangCh') < 1) bangPend.push('CH');
+      if (A.cfg.bangChKnb && dayGet('bangChKnb') < 1) bangPend.push('CHK');
       if (A.cfg.bangLbdt && dayGet('bangLbdt') < 1) bangPend.push('LB');
       if (A.cfg.bangPd && dayGet('bangPd') < 1) bangPend.push('PD');
       if (bangPend.length > 0) todo.push('Bang(' + bangPend.join('+') + ')');
@@ -7447,8 +7606,8 @@ class GameAutoPilot(
     if (A.cfg.dt && lv >= 20) {
       var t = (I && I.dt) || {};
       var dtMax = (t.max | 0) > 0 ? (t.max | 0) : 200;
-      var dtCon = !!(I && I.ok && I.dt) && !t.du && ((t.today | 0) < dtMax || (((I.ldt | 0) > 0) && ((t.con | 0) > 0)));
-      if (dtCon) acts.push('DaTau(' + (t.today | 0) + '/' + dtMax + ')');
+      var dtCon = !!(I && I.ok && I.dt) && !t.du && (dtLenhCon(I) !== null ? dtLenhCon(I) : ((t.today | 0) < dtMax || (((I.ldt | 0) > 0) && ((t.con | 0) > 0))));
+      if (dtCon) acts.push('DaTau(' + (t.today | 0) + '/' + dtMax + ', lenh ' + (I.ldt | 0) + ')');
       else if (I && I.ok && I.dt) done.push('DaTau');
     }
     if (A.cfg.pb) {
@@ -8839,7 +8998,37 @@ class GameAutoPilot(
     if (finished) { try { localStorage.setItem('vlm_auto_prevCraftDay', day); } catch (eS) {} }
   }
 
+  // Man hinh loi mang / "Mat ket noi may chu" / "May chu dang bao tri" -> tu tai lai game (lui dan 45s, 90s, 3p, 5p), khong de treo lau
+  function srvDownCheck() {
+    try {
+      var now = Date.now();
+      if (!ready('srv_chk', 15000)) return !!A.srvDownSince;
+      var txt = noAccent(String((document.body && (document.body.innerText || document.body.textContent)) || '').slice(0, 5000));
+      var down = /khong the tai trang web|trang web hien khong kha dung|net::err_/.test(txt) || (txt.indexOf('mat ket noi may chu') >= 0 && txt.indexOf('ket noi lai') >= 0) || (txt.indexOf('may chu dang bao tri') >= 0 && txt.indexOf('quay lai sau') >= 0);
+      var nKey = 'vlm_auto_srvN';
+      if (!down) {
+        if (A.srvDownSince) { A.srvDownSince = 0; A.srvOkSince = now; }
+        if (!A.srvOkSince) A.srvOkSince = now;
+        if (now - A.srvOkSince > 120000) { try { localStorage.removeItem(nKey); } catch (e0) {} }
+        return false;
+      }
+      if (!A.srvDownSince) { A.srvDownSince = now; A.srvOkSince = 0; }
+      var n = 0;
+      try { n = parseInt(localStorage.getItem(nKey) || '0', 10) || 0; } catch (e1) {}
+      var wait = Math.min(300000, 45000 * Math.pow(2, Math.min(n, 3)));
+      if (now - A.srvDownSince >= wait) {
+        try { localStorage.setItem(nKey, String(n + 1)); } catch (e2) {}
+        A.srvDownSince = now;
+        note('[Srv] Man hinh mat ket noi/bao tri keo dai -> tu tai lai game (lan ' + (n + 1) + ')');
+        if (n === 0) alertOnce('srv_down', 'Mất kết nối máy chủ game', 'Đang tự tải lại game để nhận cập nhật mới; sẽ thử lại liên tục cho tới khi vào được', 1800000);
+        setTimeout(function () { try { location.reload(); } catch (e3) {} }, 300);
+      }
+      return true;
+    } catch (eSd) { return false; }
+  }
+
   async function tick() {
+    if (srvDownCheck()) return;
     if (!A.cfg.on) return;
     if (A.reloading) return;
     var nowTick0 = Date.now();
@@ -9045,7 +9234,7 @@ class GameAutoPilot(
         var lvA = (Iafter.lvl | 0) > 0 ? (Iafter.lvl | 0) : 100;
         var dtRemZeroA = (!Iafter._fallback && typeof dtA.con === 'number' && dtA.con <= 0 && (A.dtZeroConStreak | 0) >= 2);
         var dtSkipA = !!(A.cool.dt_stall_skip && Date.now() < A.cool.dt_stall_skip);
-        var dtDoneA = dtSkipA || dtRemZeroA || (!Iafter._fallback && !(A.cfg.dt && lvA >= 20 && !dtA.du && ((dtA.today | 0) < ((dtA.max | 0) > 0 ? (dtA.max | 0) : 200) || ((Iafter.ldt | 0) > 0 && (dtA.con | 0) > 0))));
+        var dtDoneA = dtSkipA || dtRemZeroA || (!Iafter._fallback && !(A.cfg.dt && lvA >= 20 && !dtA.du && (dtLenhCon(Iafter) !== null ? dtLenhCon(Iafter) : ((dtA.today | 0) < ((dtA.max | 0) > 0 ? (dtA.max | 0) : 200) || ((Iafter.ldt | 0) > 0 && (dtA.con | 0) > 0)))));
         var stDoneA = stXong() || !(A.cfg.st && lvA >= 20 && (Iafter.lb | 0) > 0);
         var pbDoneA = !(A.cfg.pb && !pbXong());
         var curM = readDomModeFallback() || Iafter.mode || 'farm';
