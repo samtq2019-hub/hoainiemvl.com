@@ -571,7 +571,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-147"
+        const val SCRIPT_VER = "vlmauto-148"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -8562,6 +8562,44 @@ class GameAutoPilot(
     }
   }
 
+  // Tim nut "Moi" nam cung dong voi ten nguoi choi (khop CHINH XAC ten) trong danh sach "Cung cap chua co to"
+  function partyRowInviteBtn(root, nn) {
+    try {
+      var bs = root.querySelectorAll('button, [role="button"]');
+      for (var i = 0; i < bs.length; i++) {
+        var b = bs[i];
+        if (!isVis(b) || b.disabled || uiNorm(b.textContent || '') !== 'moi') continue;
+        var box = b.parentElement, hop = 0;
+        while (box && hop++ < 4) {
+          var cnt = 0, bl = box.querySelectorAll('button, [role="button"]');
+          for (var k = 0; k < bl.length; k++) { if (uiNorm(bl[k].textContent || '') === 'moi') cnt++; }
+          if (cnt > 1) break;   // da leo len khung chua ca danh sach
+          var nodes = box.querySelectorAll('div, span, b, strong, p, a');
+          for (var q = 0; q < nodes.length; q++) {
+            if (uiNorm(nodes[q].textContent || '') === nn) return b;
+          }
+          box = box.parentElement;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  // Doc thong bao ngan cua game sau khi moi (toast / dong loi)
+  function partyGameMsg() {
+    var out = [];
+    try {
+      var tl = document.querySelectorAll('[class*="toast"], [id*="toast"], [class*="tip"], [class*="notice"], [class*="msg"]');
+      for (var i = 0; i < tl.length && out.length < 3; i++) {
+        if (!isVis(tl[i])) continue;
+        var t = String(tl[i].textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.length >= 4 && t.length <= 120 && out.indexOf(t) < 0) out.push(t);
+      }
+    } catch (e) {}
+    var gm = '';
+    try { gm = mailGameMsg(); } catch (e2) {}
+    return (out.join(' || ') + (gm ? ' || ' + gm : '')).slice(0, 200);
+  }
+
   // Chu to doi: moi lan luot cac ten trong danh sach (bo qua nguoi da o trong to)
   async function partyLeaderInvite() {
     var names = partySplitNames(A.cfg.partyInvite);
@@ -8576,6 +8614,15 @@ class GameAutoPilot(
       var cut = full.indexOf('cung cap chua co to');
       var memberPart = cut >= 0 ? full.slice(0, cut) : full;
       if (memberPart.indexOf(uiNorm(nm)) >= 0) continue;   // da o trong to
+      // Cach 1: ten dang co trong danh sach "Cung cap chua co to" -> bam nut Moi cua dung dong do (giong bam tay)
+      var rowBtn = partyRowInviteBtn(root, uiNorm(nm));
+      if (rowBtn) {
+        uiClick(rowBtn);
+        await sleep(900);
+        note('[ToDoi] Da bam Moi (trong danh sach) cho: ' + nm + (partyGameMsg() ? ' | game: ' + partyGameMsg() : ''));
+        continue;
+      }
+      // Cach 2: nhap ten vao o "Ten nhan vat can moi" roi bam Moi
       var inp = null, ins = root.querySelectorAll('input');
       for (var i = 0; i < ins.length; i++) {
         var ph = uiNorm((ins[i].getAttribute('placeholder') || ''));
@@ -8593,11 +8640,24 @@ class GameAutoPilot(
         else box = box.parentElement;
       }
       if (!btn) { note('[ToDoi] Khong thay nut "Moi" canh o nhap ten'); return; }
+      try { inp.focus(); } catch (eF) {}
       fillInp(inp, nm);
       await sleep(150);
+      if (String(inp.value || '') !== nm) {
+        try {
+          var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+          setter.call(inp, nm);
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+          inp.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+        } catch (eS) {}
+        await sleep(150);
+      }
+      if (String(inp.value || '') !== nm) { note('[ToDoi] Khong dien duoc ten "' + nm + '" vao o moi'); continue; }
       uiClick(btn);
-      note('[ToDoi] Da moi vao to doi: ' + nm);
       await sleep(900);
+      note('[ToDoi] Da nhap ten + bam Moi: ' + nm + (partyGameMsg() ? ' | game: ' + partyGameMsg() : ''));
+      try { fillInp(inp, ''); } catch (eC) {}
     }
   }
 
