@@ -270,7 +270,18 @@
     c = card('Tổ đội');
     c.appendChild(mkSelect('Vai trò', 'partyRole', [['OFF', 'Tắt'], ['LEADER', 'Chủ tổ đội (mời người khác)'], ['MEMBER', 'Thành viên (tự đồng ý lời mời)']]));
     var role = gv(cfg, 'partyRole', 'text');
-    if (role === 'LEADER') c.appendChild(mkText('Danh sách tên cần mời (cách nhau dấu phẩy)', 'partyInvite', 'VD: Lâm Huynh, Age Sư Phụ'));
+    if (role === 'LEADER') {
+      // 7 dòng cho 7 người mời (tổ đội tối đa 8 người, gồm cả chủ tổ đội)
+      c.appendChild(el('div', 'hint', 'Tên người cần mời (tối đa 7 người, mỗi dòng 1 tên):'));
+      var invNames = String(cfg.partyInvite || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var invSlots = []; for (var si = 0; si < 7; si++) invSlots.push(invNames[si] || '');
+      invSlots.forEach(function (v, si) {
+        var f = el('div', 'fld'); f.appendChild(el('label', '', 'Người ' + (si + 1)));
+        var inp = el('input'); inp.type = 'text'; inp.value = v; inp.placeholder = 'Tên nhân vật';
+        inp.onchange = function () { invSlots[si] = inp.value.replace(/[,;]/g, ' ').trim(); curCfg().partyInvite = invSlots.filter(Boolean).join(','); save(); };
+        f.appendChild(inp); c.appendChild(f);
+      });
+    }
     if (role === 'MEMBER') c.appendChild(mkText('Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)', 'partyLeader', 'VD: Age Ông Ngoại'));
     p.appendChild(c);
 
