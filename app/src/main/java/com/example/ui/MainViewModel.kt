@@ -361,16 +361,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val count = tabManager.tabCountState.value.coerceIn(1, TabLimits.SLOT_COUNT)
         val mutable = _autoConfigs.value.toMutableList()
         for (i in 0 until count) {
-            // Lưu các lựa chọn cho tất cả tab nhưng giữ nguyên trạng thái Bật/Tắt riêng từng tab,
-            // không đóng cửa sổ nổi và không tự bật/chạy auto app.
-            val existingOn = mutable.getOrNull(i)?.on == true
-            val perTab = config.copy(on = existingOn)
+            // Lưu các lựa chọn cho tất cả tab VÀ tự bật Auto cho từng tab (chạy ngay).
+            val perTab = config.copy(on = true)
             val json = perTab.toJson().toString()
             prefs.setAutoConfig(i, json)
             if (i in mutable.indices) {
                 mutable[i] = perTab
             }
-            tabManager.saveAutoConfigOnly(i, json)
+            tabManager.updateAutoConfig(i, json, immediate = true)
         }
         _autoConfigs.value = mutable
     }
