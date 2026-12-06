@@ -370,13 +370,13 @@ fun AutoConfigDialog(
                         color = Color(0xB80A110E),
                         border = BorderStroke(
                             1.dp,
-                            if (draft.bangLbdt || draft.bangPd) Color(0xFF10B981) else Color(0xFF334155)
+                            if (draft.bangLbdt || draft.bangPd || draft.bangCh || draft.bangChKnb) Color(0xFF10B981) else Color(0xFF334155)
                         )
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                             Text(
-                                text = "Cửa hàng Bang Hội (Vật phẩm): Mua LBDT, PD",
-                                color = if (draft.bangLbdt || draft.bangPd) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
+                                text = "Bang Hội: Mua LBDT, PD (Cửa hàng) · Góp Cống hiến (vạn / KNB)",
+                                color = if (draft.bangLbdt || draft.bangPd || draft.bangCh || draft.bangChKnb) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -388,13 +388,17 @@ fun AutoConfigDialog(
                             ) {
                                 val guildItems = listOf(
                                     Triple("LBDT", draft.bangLbdt, "auto_check_bangLbdt"),
-                                    Triple("PD", draft.bangPd, "auto_check_bangPd")
+                                    Triple("PD", draft.bangPd, "auto_check_bangPd"),
+                                    Triple("Góp vạn", draft.bangCh, "auto_check_bangCh"),
+                                    Triple("Góp KNB", draft.bangChKnb, "auto_check_bangChKnb")
                                 )
                                 guildItems.forEachIndexed { idx, (label, isChecked, tag) ->
                                     val toggle: (Boolean) -> Unit = { v ->
                                         draft = when (idx) {
                                             0 -> draft.copy(bangLbdt = v)
-                                            else -> draft.copy(bangPd = v)
+                                            1 -> draft.copy(bangPd = v)
+                                            2 -> draft.copy(bangCh = v)
+                                            else -> draft.copy(bangChKnb = v)
                                         }
                                     }
                                     Row(
@@ -934,7 +938,7 @@ fun AutoConfigDialog(
                     JxButton3D(
                         onClick = {
                             onSaveAll(buildDraftConfig())
-                            statusNotice = "✅ Đã lưu cài đặt cho tất cả $tabCount tab (chỉ chạy tab đã bật công tắc)"
+                            statusNotice = "✅ Đã lưu và BẬT auto cho tất cả $tabCount tab"
                         },
                         topColor = Color(0xFF0F7657),
                         bottomColor = Color(0xFF064E3B),
