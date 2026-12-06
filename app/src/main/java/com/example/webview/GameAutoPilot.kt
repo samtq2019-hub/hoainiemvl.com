@@ -571,7 +571,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-145"
+        const val SCRIPT_VER = "vlmauto-147"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6123,6 +6123,58 @@ class GameAutoPilot(
     } catch (eFl) {}
   }
 
+  // ===== Danh sach trang bi Hoang Kim Mon Phai (HKMP): [mon phai, he, bo, nhanh, [5 mon]] =====
+  var HKMP_SETS = [["Thiếu Lâm","Kim","Mộng Long","Quyền pháp",["Mộng Long Chính Hồng Tăng Mão","Mộng Long Kim Ti Chính Hồng Cà Sa","Mộng Long Huyền Ti Phát Đái","Mộng Long Phật Pháp Huyền Bội","Mộng Long Đạt Ma Tăng Hài"]],["Thiếu Lâm","Kim","Tứ Không","Đao pháp",["Tứ Không Giáng Ma Giới Đao","Tứ Không Tử Kim Cà Sa","Tứ Không Nhuyễn Bì Hộ Uyển","Tứ Không Hộ Pháp Yêu Đái","Tứ Không Giới Luật Pháp Giới"]],["Thiếu Lâm","Kim","Phục Ma","Côn pháp",["Phục Ma Tử Kim Côn","Phục Ma Huyền Hoàng Cà Sa","Phục Ma Ô Kim Nhuyễn Điều","Phục Ma Phật Tâm Nhuyễn Khấu","Phục Ma Phổ Độ Tăng Hài"]],["Thiên Vương Bang","Kim","Kế Nghiệp","Thương pháp",["Kế Nghiệp Bôn Lôi Toàn Long Thương","Kế Nghiệp Huyền Vũ Hoàng Kim Khải","Kế Nghiệp Hỏa Vân Kỳ Lân Thủ","Kế Nghiệp Bạch Hổ Vô Song Khấu","Kế Nghiệp Chu Tước Lăng Vân Ngoa"]],["Thiên Vương Bang","Kim","Ngự Long","Đao pháp",["Ngự Long Lượng Ngân Bảo Đao","Ngự Long Chiến Thần Phi Quải Giáp","Ngự Long Tấn Phong Hộ Uyển","Ngự Long Tuyệt Mệnh Chỉ Hoàn","Ngự Long Thiên Môn Thúc Yêu Hoàn"]],["Thiên Vương Bang","Kim","Hám Thiên","Chùy pháp",["Hám Thiên Kim Hoàn Đại Nhãn Thần Chùy","Hám Thiên Vũ Thần Tượng Kim Giáp","Hám Thiên Hổ Đầu Khẩn Thúc Uyển","Hám Thiên Uy Vũ Thúc Yêu Đái","Hám Thiên Thừa Long Chiến Ngoa"]],["Đường Môn","Mộc","Địa Phách","Bẫy",["Địa Phách Ngũ Hành Liên Hoàn Quán","Địa Phách Khấu Tâm Trạc","Địa Phách Hắc Diệm Xung Thiên Liên","Địa Phách Tích Lịch Lôi Hỏa Giới","Địa Phách Địa Hành Thiên Lý Ngoa"]],["Đường Môn","Mộc","Băng Hàn","Phi đao",["Băng Hàn Đơn Chỉ Phi Đao","Băng Hàn Huyền Y Thúc Giáp","Băng Hàn Tâm Tiễn Yêu Khấu","Băng Hàn Huyền Thiên Băng Hỏa Bội","Băng Hàn Nguyệt Ảnh Ngoa"]],["Đường Môn","Mộc","Sâm Hoang","Phi tiêu",["Sâm Hoang Phi Tinh Đoạt Hồn","Sâm Hoang Kim Tiền Liên Hoàn Giáp","Sâm Hoang Hồn Giảo Yêu Thúc","Sâm Hoang Huyền Thiết Tương Ngọc Bội","Sâm Hoang Tinh Vẫn Phi Lý"]],["Đường Môn","Mộc","Thiên Quang","Tụ tiễn - Nỏ",["Thiên Quang Hoa Vũ Mạn Thiên","Thiên Quang Định Tâm Ngưng Thần Phù","Thiên Quang Song Bạo Hàn Thiết Trạc","Thiên Quang Sâm La Thúc Yêu Đái","Thiên Quang Thúc Thiên Phược Địa Hoàn"]],["Ngũ Độc Giáo","Mộc","Minh Ảo","Đao pháp",["Minh Ảo Tà Sát Độc Nhận","Minh Ảo U Độc Ám Y","Minh Ảo Hủ Cốt Hộ Uyển","Minh Ảo Độc Yết Chỉ Hoàn","Minh Ảo Song Hoàn Xà Hài"]],["Ngũ Độc Giáo","Mộc","U Lung","Chưởng pháp",["U Lung Kim Xà Phát Quán","U Lung Xích Yết Mật Trang","U Lung Ngân Thiềm Hộ Uyển","U Lung Thanh Ngô Triền Yêu","U Lung Mặc Thù Nhuyễn Lý"]],["Ngũ Độc Giáo","Mộc","Chú Phược","Bùa chú",["Chú Phược Phá Giáp Đầu Hoàn","Chú Phược Diệt Lôi Cảnh Phù","Chú Phược Xuyên Tâm Độc Uyển","Chú Phược U Ảo Chỉ Hoàn","Chú Phược Băng Hỏa Thực Cốt Ngoa"]],["Nga My","Thủy","Vô Gian","Kiếm pháp",["Vô Gian Ỷ Thiên Kiếm","Vô Gian Thanh Phong Truy Y","Vô Gian Cầm Vận Hộ Uyển","Vô Gian Bạch Ngọc Bàn Chỉ","Vô Gian Phất Vân Ti Đái"]],["Nga My","Thủy","Vô Ma","Chưởng pháp",["Vô Ma Ma Ni Quán","Vô Ma Tử Khâm Cà Sa","Vô Ma Tẩy Tượng Ngọc Khấu","Vô Ma Băng Tinh Chỉ Hoàn","Vô Ma Hồng Truy Nhuyễn Tháp Hài"]],["Nga My","Thủy","Vô Trần","Hỗ trợ - Buff",["Vô Trần Ngọc Nữ Tố Tâm Quán","Vô Trần Thanh Tâm Hướng Thiện Châu","Vô Trần Phật Quang Chỉ Hoàn","Vô Trần Từ Bi Ngọc Ban Chỉ","Vô Trần Phật Tâm Từ Hữu Yêu Phối"]],["Thúy Yên Môn","Thủy","Tê Hoàng","Đao pháp",["Tê Hoàng Phụng Nghi Đao","Tê Hoàng Tuệ Tâm Khinh Sa Y","Tê Hoàng Băng Tung Cẩm Uyển","Tê Hoàng Băng Tuyết Bạch Vân Thúc Đái","Tê Hoàng Thúy Ngọc Chỉ Hoàn"]],["Thúy Yên Môn","Thủy","Bích Hải","Song đao",["Bích Hải Uyên Ương Liên Hoàn Đao","Bích Hải Hoàn Châu Vũ Liên","Bích Hải Hồng Linh Kim Ti Đái","Bích Hải Hồng Lăng Ba","Bích Hải Khiên Tế Chỉ Hoàn"]],["Cái Bang","Hỏa","Đồng Cừu","Chưởng pháp",["Đồng Cừu Phi Long Đầu Hoàn","Đồng Cừu Giáng Long Cái Y","Đồng Cừu Kháng Long Hộ Uyển","Đồng Cừu Tiềm Long Yêu Đái","Đồng Cừu Kiến Long Bàn Chỉ"]],["Cái Bang","Hỏa","Địch Khái","Bổng pháp",["Địch Khái Lục Ngọc Trượng","Địch Khái Cửu Đại Cái Y","Địch Khái Cẩu Tích Bì Hộ Uyển","Địch Khái Triền Mãng Yêu Đái","Địch Khái Thảo Gian Thạch Giới"]],["Thiên Nhẫn Giáo","Hỏa","Ma Sát","Kích - Mâu pháp",["Ma Sát Quỷ Cốc U Minh Thương","Ma Sát Tàn Dương Ảnh Huyết Giáp","Ma Sát Cử Hỏa Liêu Thiên Uyển","Ma Sát Xích Ký Tỏa Yêu Khấu","Ma Sát Vân Long Thổ Châu Giới"]],["Thiên Nhẫn Giáo","Hỏa","Ma Thị","Đao pháp",["Ma Thị Liệt Diệm Quán Miện","Ma Thị Lệ Ma Phệ Tâm Liên","Ma Thị Huyết Ngọc Thất Sát Ngọc Bội","Ma Thị Nghiệp Hỏa U Minh Giới","Ma Thị Sơn Hải Phi Hồng Lý"]],["Thiên Nhẫn Giáo","Hỏa","Ma Hoàng","Bùa chú",["Ma Hoàng Kim Giáp Khôi","Ma Hoàng Án Xuất Khỗ Hạng Khuyên","Ma Hoàng Huyết Y Thú Trạc","Ma Hoàng Khê Cốc Thúc Yêu Đái","Ma Hoàng Đăng Đạp Ngoa"]],["Võ Đang","Thổ","Cập Phong","Kiếm tông",["Cập Phong Chân Vũ Kiếm","Cập Phong Tam Thanh Phù","Cập Phong Huyền Ti Tam Đoạn Cẩm","Cập Phong Thanh Tùng Pháp Giới","Cập Phong Thúy Ngọc Huyền Hoàng Bội"]],["Võ Đang","Thổ","Lăng Nhạc","Khí tông",["Lăng Nhạc Thái Cực Kiếm","Lăng Nhạc Vô Ngã Đạo Bào","Lăng Nhạc Nộ Lôi Giới","Lăng Nhạc Thiên Địa Huyền Hoàng Giới","Lăng Nhạc Vô Cực Huyền Ngọc Bội"]],["Côn Lôn","Thổ","Sương Tinh","Đao pháp",["Sương Tinh Thiên Niên Hàn Thiết","Sương Tinh Ngạo Thiên Đạo Bào","Sương Tinh Băng Tinh Thiên Tinh Thủ","Sương Tinh Phong Bạo Chỉ Hoàn","Sương Tinh Thanh Phong Lũ Đái"]],["Côn Lôn","Thổ","Lôi Khung","Kiếm pháp",["Lôi Khung Hàn Tung Băng Bạch Quán","Lôi Khung Thiên Địa Hộ Phù","Lôi Khung Cửu Thiên Dẫn Lôi Giới","Lôi Khung Phong Lôi Thanh Cẩm Đái","Lôi Khung Linh Ngọc Uẩn Lôi"]],["Côn Lôn","Thổ","Vụ Ảo","Bùa chú",["Vụ Ảo Bắc Minh Đạo Quán","Vụ Ảo Ki Bán Phù Chú","Vụ Ảo Thúc Tâm Chỉ Hoàn","Vụ Ảo Thanh Ảnh Huyền Ngọc Bội","Vụ Ảo Tung Phong Tuyết Ảnh Ngoa"]]];
+  var HKMP_IDX = null;
+  function hkmpIndex() {
+    if (HKMP_IDX) return HKMP_IDX;
+    var items = [], sets = [];
+    for (var a = 0; a < HKMP_SETS.length; a++) {
+      var st = HKMP_SETS[a];
+      sets.push({ na: noAccent(st[2]), mp: st[0], he: st[1], bo: st[2], nhanh: st[3] });
+      for (var b = 0; b < st[4].length; b++) items.push({ na: noAccent(st[4][b]), item: st[4][b], mp: st[0], he: st[1], bo: st[2], nhanh: st[3] });
+    }
+    items.sort(function (x, y) { return y.na.length - x.na.length; });
+    HKMP_IDX = { items: items, sets: sets };
+    return HKMP_IDX;
+  }
+  // Nhan dien do HKMP hoac "Do Pho" cua tung mon HKMP (ten do pho gan voi ten mon HKMP)
+  function hkmpClassify(name) {
+    try {
+      var na = noAccent(name || '');
+      if (!na) return null;
+      var pho = na.indexOf('do pho') >= 0;
+      var ix = hkmpIndex();
+      for (var i = 0; i < ix.items.length; i++) {
+        if (na.indexOf(ix.items[i].na) >= 0) { var it = ix.items[i]; return { kind: pho ? 'pho' : 'hkmp', item: it.item, mp: it.mp, he: it.he, bo: it.bo, nhanh: it.nhanh }; }
+      }
+      if (pho) {
+        for (var j = 0; j < ix.sets.length; j++) {
+          if (na.indexOf(ix.sets[j].na) >= 0) return { kind: 'pho', item: '', mp: ix.sets[j].mp, he: ix.sets[j].he, bo: ix.sets[j].bo, nhanh: ix.sets[j].nhanh };
+        }
+        return { kind: 'pho', item: '', mp: '', he: '', bo: '', nhanh: '' };
+      }
+    } catch (eHk) {}
+    return null;
+  }
+  // Nhat duoc do HKMP / Do Pho HKMP / do vang: BAO DUNG 1 LAN cho moi lan nhat (cung ten trong 25s coi la 1 lan)
+  function pickupNotify(name, tier, now) {
+    try {
+      var cl = hkmpClassify(name);
+      var gold = tier === 'gold' || noAccent(name).indexOf('hoang kim') >= 0;
+      if (!cl && !gold) return;
+      var key = noAccent(name);
+      A.pickSeen = A.pickSeen || {};
+      if (A.pickSeen[key] && now - A.pickSeen[key] < 25000) return;
+      A.pickSeen[key] = now;
+      var title = cl ? (cl.kind === 'pho' ? '📜 Nhặt được ĐỒ PHỔ HKMP' : '⭐ Nhặt được đồ HKMP') : '⭐ Nhặt được đồ Hoàng Kim';
+      var body = String(name).substring(0, 70);
+      if (cl && cl.bo) body += '\nBộ ' + cl.bo + ' · ' + cl.mp + ' (' + cl.nhanh + ', hệ ' + cl.he + ')';
+      note('[Nhat] ' + title + ': ' + String(name).substring(0, 60));
+      sysAlert('[Tab ' + ((TAB | 0) + 1) + '] ' + title, body);
+    } catch (ePn) {}
+  }
+
   function onSysLogLine(rawText, srcNode) {
     var raw = String(rawText || '').replace(/\s+/g, ' ').trim();
     if (!raw || raw.length > 160) return;
@@ -6152,9 +6204,7 @@ class GameAutoPilot(
       var qNow = itemTierFromNode(srcNode, name);
       S.items.push({ t: now, name: name.substring(0, 60), q: qNow });
       // Nhat do Hoang Kim (mon phai...) NGOAI luc ha boss -> bao rieng ngay (do boss da co thong bao tong hop rieng)
-      if ((qNow === 'gold' || noAccent(name).indexOf('hoang kim') >= 0) && !(A.lastBossKillT && now - A.lastBossKillT < 25000)) {
-        alertOnce('pick:' + noAccent(name), 'Nhặt được đồ Hoàng Kim', name.substring(0, 60), 4000);
-      }
+      pickupNotify(name, qNow, now);   // thong bao DUY NHAT cho do HKMP / do pho / do vang (ca luc ha boss)
       return;
     }
     var killLine = na.indexOf('ha ') === 0 || (na.indexOf('boss') >= 0 && /(\bda ha\b|ha guc|bi ha\b|danh bai|bi tieu diet|\btieu diet\b|bi danh bai|da bi diet)/.test(na));
@@ -8124,12 +8174,12 @@ class GameAutoPilot(
     root = await uiWait(hkTest, 2500, 150);
     if (!root) { try { lo.click(); } catch (eLc) {} root = await uiWait(hkTest, 3000, 150); }
     if (!root) { note('[Thu] Khong mo duoc Lo Hoang Kim. Nut dang thay: ' + uiLabelsDump(forgeRoot() || document, 25)); return 0; }
-    var packed = 0, skip = {}, guard = 0, nGoiBtn = 0, nHave = 0;
+    var packed = 0, skip = {}, skipHave = {}, guard = 0, nGoiBtn = 0, nHave = 0;
     try {
       var rb0 = root.querySelectorAll('button, [role="button"]');
       for (var q0 = 0; q0 < rb0.length; q0++) { if (isVis(rb0[q0]) && uiNorm(rb0[q0].textContent || '') === 'goi') nGoiBtn++; }
     } catch (eG0) {}
-    while (guard++ < 40) {
+    while (guard++ < 250) {
       root = forgeRoot();
       if (!root) break;
       var btns = root.querySelectorAll('button, [role="button"]');
@@ -8146,14 +8196,15 @@ class GameAutoPilot(
         }
         if (!card || !m) continue;
         var have = parseInt(m[1], 10);
-        var key = uiNorm(card.textContent || '').slice(0, 48);
-        if (!(have >= 1) || skip[key]) continue;
+        var key = uiNorm(card.textContent || '').replace(/\d+/g, '#').slice(0, 60);
+        if (!(have >= 1) || (skip[key] && !(skipHave[key] > have))) continue;
         nHave++;
         target = b; info = { card: card, have: have, key: key };
         break;
       }
       if (!target) break;
-      skip[info.key] = 1;
+      skip[info.key] = (skip[info.key] | 0) + 1; skipHave[info.key] = info.have;
+      if (skip[info.key] > 3) continue;
       var q = info.card.querySelector('input');
       if (dry) { note('[Thu][Chay thu] Se dong goi ' + info.have + ' manh: ' + info.key.slice(0, 40)); continue; }
       await uiScrollTo(target);
@@ -8251,7 +8302,8 @@ class GameAutoPilot(
     var root = await mailOpenUi();
     if (!root) return false;
     var sent = 0, letters = 0, firstLetter = true;
-    while (letters++ < 8) {
+    var lastSig = '';
+    while (letters++ < 14) {
       root = uiModalRoot();
       if (!root) break;
       var ins = mailInputs(root);
@@ -8292,6 +8344,8 @@ class GameAutoPilot(
         uiClick(cells[c]);
         await sleep(110);
         var after = mailSelectedName(root);
+        // Game co the cap nhat o "Dang chon" cham (may lag): cho toi da ~1s cho den khi thay doi roi moi doc ten
+        for (var wt = 0; wt < 6 && after === before; wt++) { await sleep(150); after = mailSelectedName(root); }
         var fresh = (before && after.indexOf(before) === 0) ? after.slice(before.length).trim() : after;
         var nmC = (fresh || after);
         if (mailWant(nmC)) {
@@ -8301,6 +8355,7 @@ class GameAutoPilot(
         if (noSample.length < 6 && nmC && noSample.indexOf(nmC.slice(0, 30)) < 0) noSample.push(nmC.slice(0, 30));
         if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
       }
+      note('[Thu] Quet ' + cells.length + ' o trong tui, chon ' + picked.length + ' mon (lan ' + letters + ')');
       if (noSample.length) note('[Thu] Do khong gui (vi du): ' + noSample.join(' | '));
       if (skippedSame > 0) note('[Thu] Bo qua nhanh ' + skippedSame + ' o co cung bieu tuong voi do khong gui');
       try {
@@ -8376,7 +8431,10 @@ class GameAutoPilot(
       sent++;
       firstLetter = false;
       await sleep(500);
-      if (picked.length < 10) break;   // het do de gui
+      // KHONG dung som: quet lai tui cho toi khi khong con do An Bang / goi manh nao (game co the gioi han so mon dinh kem moi thu)
+      var sigNow = picked.join('|');
+      if (sigNow && sigNow === lastSig && picked.length < 10) { note('[Thu] Lan quet lai van thay cung do (' + picked.length + ' mon) -> dung de tranh lap'); break; }
+      lastSig = sigNow;
     }
     if (sent > 0) note('[Thu] Xong: da gui ' + sent + ' thu cho "' + to + '"');
     return true;
