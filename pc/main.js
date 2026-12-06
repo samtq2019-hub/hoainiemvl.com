@@ -50,7 +50,7 @@ function defConfig() {
   const accs = [newAcc(0), newAcc(1)];
   return {
     accounts: accs,
-    hide: { lowRam: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 12, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    hide: { lowRam: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 30, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: false, perfV3: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
   };
 }
 function loadConfig() {
@@ -61,6 +61,8 @@ function loadConfig() {
       d.accounts = j.accounts.slice(0, MAX_ACC).map((a, i) => Object.assign(newAcc(i), a));
     }
     if (j.hide) d.hide = Object.assign(d.hide, j.hide);
+    // v3: uu tien chay THONG SUOT — acc nen / an game / do uu tien deu nhu acc dang xem (nguoi dung van chinh lai duoc trong tab Hieu nang)
+    if (j.hide && !j.hide.perfV3) { d.hide.hiddenFps = 30; d.hide.fpsBg = 0; d.hide.lowMode = 'fps'; d.hide.lowPriority = false; d.hide.perfV3 = true; }
     if (j.towerLog && typeof j.towerLog === 'object') d.towerLog = j.towerLog;
   } catch (e) {}
   return d;
@@ -174,8 +176,8 @@ function applyPerf(i) {
   if (!alive(i)) return;
   const h = config.hide || {};
   const active = (i === activeGame) && !hidden;
-  const hf = (h.lowMode === 'off') ? 5 : (Number(h.hiddenFps) || 12);   // khi an: van chuyen dong, chi giam so khung hinh
-  const fps = needsRender(i) ? (Number(h.fpsActive) || 0) : (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : ((h.keepBgRender !== false) ? (Number(h.fpsBg) > 0 ? Number(h.fpsBg) : 6) : (Number(h.fpsBg) || 0)));
+  const hf = (h.lowMode === 'off') ? 5 : (Number(h.hiddenFps) || 30);   // khi an: van chuyen dong, chi giam so khung hinh
+  const fps = needsRender(i) ? (Number(h.fpsActive) || 0) : (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : ((h.keepBgRender !== false) ? (Number(h.fpsBg) > 0 ? Number(h.fpsBg) : (Number(h.fpsActive) || 30)) : (Number(h.fpsBg) || 0)));
   runJs(i, fpsCapJs(fps));
   try { wc(i).setAudioMuted((hidden && !!h.muteWhenHidden) || (!active && !!h.muteBg)); } catch (e) {}
   try {
