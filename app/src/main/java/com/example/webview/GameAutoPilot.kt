@@ -113,6 +113,8 @@ data class AutoConfig(
     val mailKnb: Boolean = true,
     val mailAnBang: Boolean = true,
     val mailGoi: Boolean = true,
+    val goiMo: Boolean = false,
+    val hbMo: Boolean = true,
     val mailDry: Boolean = true,
     val mailNowAt: Long = 0L,
     // --- To doi: OFF / LEADER (moi) / MEMBER (tu dong y) ---
@@ -170,6 +172,8 @@ data class AutoConfig(
         o.put("mailKnb", mailKnb)
         o.put("mailAnBang", mailAnBang)
         o.put("mailGoi", mailGoi)
+        o.put("goiMo", goiMo)
+        o.put("hbMo", hbMo)
         o.put("mailDry", mailDry)
         o.put("mailNowAt", mailNowAt)
         o.put("partyRole", normalizePartyRole(partyRole))
@@ -539,6 +543,8 @@ data class AutoConfig(
                 mailKnb = o.optBoolean("mailKnb", DEF.mailKnb),
                 mailAnBang = o.optBoolean("mailAnBang", DEF.mailAnBang),
                 mailGoi = o.optBoolean("mailGoi", DEF.mailGoi),
+                goiMo = o.optBoolean("goiMo", DEF.goiMo),
+                hbMo = o.optBoolean("hbMo", DEF.hbMo),
                 mailDry = o.optBoolean("mailDry", DEF.mailDry),
                 mailNowAt = o.optLong("mailNowAt", 0L),
                 partyRole = normalizePartyRole(o.optString("partyRole", DEF.partyRole)),
@@ -571,7 +577,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-148"
+        const val SCRIPT_VER = "vlmauto-156"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1088,7 +1094,7 @@ class GameAutoPilot(
     return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   };
 
-  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
+  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
     ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 60 };
 
@@ -1229,7 +1235,7 @@ class GameAutoPilot(
         try { mailDoneX = (localStorage.getItem('vlm_auto_prevMailCycle') || '') === String(mailCycleId()); } catch (eMx) {}
         payload.x = {
           on: !!A.cfg.on,
-          lvl: (I.lvl | 0),
+          lvl: (I.lvl | 0), phai: String(A.phaiName || ''), cs: (A.csLv | 0),
           dtToday: dtToday, dtMax: dtMax, dtDu: !!dt.du,
           ldt: (I.ldt | 0),
           lb: (I.lb | 0),
@@ -7913,6 +7919,14 @@ class GameAutoPilot(
     }
     return best ? Array.prototype.slice.call(best.children) : [];
   }
+  // So luong tren o do (o xep chong: "10" / "x10"); mac dinh 1
+  function mailCellQty(c) {
+    try {
+      var m = /(\d+)\D*$/.exec(String(c.textContent || '').replace(/\s+/g, ''));
+      var n = m ? parseInt(m[1], 10) : 1;
+      return (n >= 1 && n <= 99999) ? n : 1;
+    } catch (e) { return 1; }
+  }
   function mailCellSelected(c) {
     try {
       if ((c.textContent || '').indexOf('✓') >= 0) return true;
@@ -8302,9 +8316,16 @@ class GameAutoPilot(
     var root = await mailOpenUi();
     if (!root) return false;
     var sent = 0, letters = 0, firstLetter = true;
-    var lastSig = '';
-    while (letters++ < 14) {
+    var lastSig = '', lastCellN = 0, reopen = 0, verifyN = 0, stuckN = 0;
+    while (letters++ < 120) {
+      lockModal(120000);
       root = uiModalRoot();
+      if (!root && sent > 0 && reopen++ < 12) {
+        // Game dong khung thu sau moi lan gui -> mo lai de gui tiep phan do con lai trong tui (truoc day dung o day nen chi gui duoc 1 thu)
+        note('[Thu] Khung thu da dong sau khi gui -> mo lai de gui tiep (lan ' + letters + ')');
+        await sleep(600);
+        root = await mailOpenUi();
+      }
       if (!root) break;
       var ins = mailInputs(root);
       var inTo = null, inKnb = null;
@@ -8326,7 +8347,16 @@ class GameAutoPilot(
       }
       // chon do dinh kem
       var cells = mailGridCells(root);
-      var picked = [], pickedCells = [], iconMemo = {}, skippedSame = 0, noSample = [];
+      // Luoi "Kem mon do" cuon duoc (chi hien ~4 hang): dua ve dau luoi, sau do cuon tung o vao tam nhin truoc khi bam
+      try {
+        if (cells.length && cells[0].parentElement) {
+          var gridEl = cells[0].parentElement;
+          for (var gp = 0; gp < 4 && gridEl; gp++, gridEl = gridEl.parentElement) {
+            if (gridEl.scrollHeight > gridEl.clientHeight + 4) { gridEl.scrollTop = 0; break; }
+          }
+        }
+      } catch (eGs) {}
+      var picked = [], pickedCells = [], pickedQty = [], iconMemo = {}, skippedSame = 0, noSample = [], qtyNoInput = 0;
       var cellKey = function (el) {
         try {
           // Khoa nhan dien bieu tuong: toan bo HTML o (bo chu so luong) + style day du. Truoc day chi lay 80 ky tu
@@ -8341,6 +8371,8 @@ class GameAutoPilot(
         var ck = cellKey(cells[c]);
         // KHONG bo qua o theo "cung bieu tuong": cac o trong tui dung chung 1 kieu ve nen khoa nhan dien trung nhau -> bo sot do. Doc ten tung o.
         var before = mailSelectedName(root);
+        try { cells[c].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eSv) {}
+        await sleep(60);
         uiClick(cells[c]);
         await sleep(110);
         var after = mailSelectedName(root);
@@ -8349,21 +8381,58 @@ class GameAutoPilot(
         var fresh = (before && after.indexOf(before) === 0) ? after.slice(before.length).trim() : after;
         var nmC = (fresh || after);
         if (mailWant(nmC)) {
-          picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]);
+          var qC = mailCellQty(cells[c]);
+          picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]); pickedQty.push(qC);
+          if (qC > 1) {
+            // O xep chong: neu game hien o "So luong" thi dien het so luong, de gui du ca chong trong 1 thu
+            var qIn = null, qIns = mailInputs(root);
+            for (var qi = 0; qi < qIns.length; qi++) {
+              if (qIns[qi] === inTo || qIns[qi] === inKnb) continue;
+              var qcx = inpCtx(qIns[qi]);
+              if (qcx.indexOf('so luong') >= 0 || /(^| )sl( |$)/.test(qcx) || qcx.indexOf('qty') >= 0) { qIn = qIns[qi]; break; }
+            }
+            if (qIn) { fillInp(qIn, String(qC)); await sleep(120); }
+            else qtyNoInput++;
+          }
           continue;
         }
         if (noSample.length < 6 && nmC && noSample.indexOf(nmC.slice(0, 30)) < 0) noSample.push(nmC.slice(0, 30));
         if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
       }
-      note('[Thu] Quet ' + cells.length + ' o trong tui, chon ' + picked.length + ' mon (lan ' + letters + ')');
+      note('[Thu] Quet ' + cells.length + ' o trong khung Kem mon do, chon ' + picked.length + ' mon (lan ' + letters + ')');
       if (noSample.length) note('[Thu] Do khong gui (vi du): ' + noSample.join(' | '));
       if (skippedSame > 0) note('[Thu] Bo qua nhanh ' + skippedSame + ' o co cung bieu tuong voi do khong gui');
       try {
         var selTxt = mailSelectedName(root);
         note('[Thu] Cac mon dang chon trong khung: "' + selTxt.slice(0, 160) + '" (da chon ' + picked.length + ' o)');
       } catch (eSel) {}
+      if (qtyNoInput > 0) note('[Thu] ' + qtyNoInput + ' o xep chong nhieu mon nhung khong thay o nhap so luong -> game co the chi gui 1 mon/thu, se gui lai nhieu thu den het');
+      var sigNow = picked.map(function (nm0, ix) { return nm0 + '#' + pickedQty[ix]; }).join('|');
+      if (sent > 0 && sigNow && sigNow === lastSig && cells.length >= lastCellN && stuckN++ < 2) {
+        // Co the khung thu chua kip lam moi sau khi gui -> dong, doi roi mo lai de quet lai that
+        note('[Thu] Quet lai thay dung do cu -> dong khung thu, mo lai de kiem tra (lan ' + stuckN + ')');
+        for (var ds0 = 0; ds0 < pickedCells.length; ds0++) { if (mailCellSelected(pickedCells[ds0])) { uiClick(pickedCells[ds0]); await sleep(90); } }
+        var mdS = uiModalEl(); if (mdS) await closeModalCleanly(mdS);
+        await sleep(1800);
+        var rS = await mailOpenUi();
+        if (rS) { lastSig = ''; continue; }
+        break;
+      }
+      if (sent > 0 && sigNow && sigNow === lastSig && cells.length >= lastCellN) {
+        note('[Thu] Gui xong nhung tui van con ' + cells.length + ' o va chon lai dung ' + picked.length + ' mon cu, so luong khong giam (' + sigNow.slice(0, 120) + ') -> dung de tranh lap');
+        for (var ds = 0; ds < pickedCells.length; ds++) { if (mailCellSelected(pickedCells[ds])) { uiClick(pickedCells[ds]); await sleep(90); } }
+        break;
+      }
       if (!picked.length && knbAmt <= 0) {
-        if (firstLetter) note('[Thu] Khong co do An Bang / goi manh va khong co KNB de gui');
+        if (firstLetter) { note('[Thu] Khong co do An Bang / goi manh va khong co KNB de gui'); break; }
+        // Da gui it nhat 1 thu: KIEM TRA LAI bang cach mo moi khung thu va quet lai (tranh sot do do khung chua lam moi)
+        if (sent > 0 && verifyN++ < 2) {
+          note('[Thu] Kiem tra lai lan ' + verifyN + ': dong khung thu, mo lai de quet lai do con sot');
+          var mdV = uiModalEl(); if (mdV) await closeModalCleanly(mdV);
+          await sleep(1800);
+          var rV = await mailOpenUi();
+          if (rV) continue;
+        }
         break;
       }
       note('[Thu] ' + (dry ? '[Chay thu] Se gui' : 'Gui') + ' cho "' + to + '": KNB ' + (knbAmt > 0 ? knbAmt : 0) +
@@ -8429,12 +8498,11 @@ class GameAutoPilot(
       }
       if (!okSend) { note('[Thu] Bam Gui thu nhung khong thay thu di (kiem tra thu cong)'); return false; }
       sent++;
+      verifyN = 0; stuckN = 0;
       firstLetter = false;
       await sleep(500);
       // KHONG dung som: quet lai tui cho toi khi khong con do An Bang / goi manh nao (game co the gioi han so mon dinh kem moi thu)
-      var sigNow = picked.join('|');
-      if (sigNow && sigNow === lastSig && picked.length < 10) { note('[Thu] Lan quet lai van thay cung do (' + picked.length + ' mon) -> dung de tranh lap'); break; }
-      lastSig = sigNow;
+      lastSig = sigNow; lastCellN = cellsBefore;
     }
     if (sent > 0) note('[Thu] Xong: da gui ' + sent + ' thu cho "' + to + '"');
     return true;
@@ -8498,6 +8566,223 @@ class GameAutoPilot(
       try { localStorage.setItem('vlm_auto_prevMailCycle', cyc); } catch (eS) {}
     } else if (A.mailTry.n >= 3) {
       note('[Thu] That bai 3 lan trong chu ky nay -> dung, vui long xem nhat ky va kiem tra thu cong');
+    }
+  }
+
+  // ---------------- DOC MON PHAI (hien duoi ten acc o ban PC) ----------------
+  var PHAI_LIST = ['Thiếu Lâm', 'Thiên Vương Bang', 'Đường Môn', 'Ngũ Độc Giáo', 'Nga My', 'Thúy Yên Môn', 'Cái Bang', 'Thiên Nhẫn Giáo', 'Võ Đang', 'Côn Lôn'];
+  function phaiDetect(txt) {
+    var na = uiNorm(txt || '');
+    if (!na) return '';
+    for (var i = 0; i < PHAI_LIST.length; i++) {
+      if (na.indexOf(uiNorm(PHAI_LIST[i])) >= 0) return PHAI_LIST[i];
+    }
+    if (na.indexOf('nga mi') >= 0) return 'Nga My';
+    return '';
+  }
+  // Doc mon phai + cap chuyen sinh (CS) tu bang "Nhan vat": CHI doc 1 lan khi mo app, va khi phat hien vua chuyen sinh
+  // (tung cham cap 200 roi cap tut xuong duoi 200) thi doc lai de xac nhan CS moi.
+  async function phaiTick(I) {
+    var lv = (I && (I.lvl | 0)) || 0;
+    try {
+      if (lv >= 200) localStorage.setItem('vlm_auto_lv200', '1');
+      else if (lv > 0 && lv < 200 && localStorage.getItem('vlm_auto_lv200') === '1') {
+        localStorage.removeItem('vlm_auto_lv200');
+        localStorage.setItem('vlm_auto_csChk', '1');
+        A.phaiAt = 0; A.phaiTry = 0;
+        note('[Phai] Cap tu 200 ve ' + lv + ' -> acc vua chuyen sinh, se kiem tra bang Nhan vat de xac nhan CS');
+      }
+    } catch (eLs) {}
+    var csChk = false;
+    try { csChk = localStorage.getItem('vlm_auto_csChk') === '1'; } catch (eC0) {}
+    if (A.phaiAt && !csChk) return;
+    try {
+      if (!A.phaiName) {
+        var f = phaiDetect(String((A.st && (A.st.phai || A.st.sect || A.st.monPhai)) || (A.info && (A.info.phai || A.info.sect || A.info.monPhai)) || ''));
+        if (f) A.phaiName = f;
+      }
+    } catch (e0) {}
+    if (lv < 1) return;
+    if ((A.phaiTry | 0) >= 3) return;
+    if (!ranh() || isModalLocked()) return;
+    if (!ready('phai_read', 5 * 60000)) return;
+    lockModal(30000);
+    stealthObj().enter();
+    try {
+      if (await uiOpenNav('nhan vat')) {
+        var r = await uiWait(uiModalRoot, 2200, 120);
+        var tx = r ? String(r.textContent || '') : '';
+        var f2 = phaiDetect(tx);
+        var mCs = /(^| )cs (\d+)( |$)/.exec(uiNorm(tx));
+        if (f2) A.phaiName = f2;
+        if (mCs) A.csLv = parseInt(mCs[2], 10) || 0;
+        if (f2 || mCs) {
+          A.phaiAt = Date.now(); A.phaiTry = 0;
+          try { localStorage.removeItem('vlm_auto_csChk'); } catch (eC1) {}
+          note('[Phai] ' + (A.phaiName || '?') + (mCs ? ' · CS ' + A.csLv : ' · (khong thay CS)'));
+        } else {
+          A.phaiTry = (A.phaiTry | 0) + 1;
+          note('[Phai] Khong thay mon phai / CS trong bang Nhan vat (lan ' + A.phaiTry + ')');
+        }
+      } else { A.phaiTry = (A.phaiTry | 0) + 1; note('[Phai] Khong thay nut Nhan vat'); }
+    } catch (eP) {
+      note('[Phai] Loi: ' + (eP && eP.message ? eP.message : eP));
+    } finally {
+      try { var mdc = uiModalEl(); if (mdc) await closeModalCleanly(mdc); } catch (eC) {}
+      stealthObj().leave();
+      unlockModal();
+    }
+  }
+
+  // ---------------- QUET TUI + TU MO GOI MANH ----------------
+  // Moi o trong Hanh trang: bam vao -> neu popup co nut "Mo tat ca (N goi)" cua "Goi Manh ..." thi bam. Mo xong quet lai tu cho cu (tui doi vi tri).
+  // Bang "Hong Bao" cua game: 2 dong "Hong Bao: 212 [Mo 1] [Mo x10]" va "Dai Hong Bao: 26 [Mo 1] [Mo x10]" + [Cap nhat] [Dong]
+  function hbDlgBtns(root) {
+    var out = [];
+    try {
+      var bs = root.querySelectorAll('button, [role="button"], .btn, a');
+      for (var i = 0; i < bs.length; i++) {
+        if (!isVis(bs[i]) || bs[i].disabled) continue;
+        var lb = uiNorm(bs[i].textContent || '');
+        if (lb === 'mo 1' || lb === 'mo 10' || lb === 'mo x10' || lb === 'mo x 10') out.push({ el: bs[i], ten: lb !== 'mo 1' });
+      }
+    } catch (e) {}
+    return out;
+  }
+  function hbRowInfo(btn) {
+    var p = btn.parentElement, hop = 0;
+    while (p && hop++ < 5) {
+      var nb = 0, bl = p.querySelectorAll('button, [role="button"], .btn, a');
+      for (var k = 0; k < bl.length; k++) { if (/^mo /.test(uiNorm(bl[k].textContent || ''))) nb++; }
+      if (nb > 2) break;
+      if (nb === 2) {
+        var m = /(dai )?hong bao (\d+)/.exec(uiNorm(p.textContent || ''));
+        if (m) return { dai: !!m[1], n: parseInt(m[2], 10) || 0, row: p };
+      }
+      p = p.parentElement;
+    }
+    return null;
+  }
+  async function hbDialogRun() {
+    var total = 0, guard = 0, stall = { h: 0, d: 0 }, dead = { h: false, d: false }, lastN = { h: -1, d: -1 };
+    while (guard++ < 320) {
+      var root = uiModalRoot();
+      if (!root) break;
+      var bts = hbDlgBtns(root), rows = {}, k;
+      for (k = 0; k < bts.length; k++) {
+        var inf = hbRowInfo(bts[k].el);
+        if (!inf) continue;
+        var key = inf.dai ? 'd' : 'h';
+        if (!rows[key]) rows[key] = { n: inf.n, b1: null, b10: null };
+        if (bts[k].ten) rows[key].b10 = bts[k].el; else rows[key].b1 = bts[k].el;
+      }
+      var pick = null, pk = '';
+      var order = ['h', 'd'];
+      for (k = 0; k < order.length; k++) {
+        var r = rows[order[k]];
+        if (r && r.n >= 1 && !dead[order[k]]) { pick = r; pk = order[k]; break; }
+      }
+      if (!pick) break;
+      if (lastN[pk] === pick.n) {
+        stall[pk]++;
+        if (stall[pk] === 2) {
+          var up = uiFindBtn(root, ['cap nhat'], { maxLen: 12 });
+          if (up) { uiClick(up); await sleep(900); continue; }
+        }
+        if (stall[pk] >= 4) { dead[pk] = true; note('[HongBao] Bam Mo nhung so luong khong giam (' + (pk === 'd' ? 'Dai hong bao' : 'Hong bao') + ' con ' + pick.n + ') -> bo qua'); continue; }
+      } else { stall[pk] = 0; }
+      lastN[pk] = pick.n;
+      var btn = (pick.n >= 10 && pick.b10) ? pick.b10 : (pick.b1 || pick.b10);
+      if (!btn) { dead[pk] = true; continue; }
+      uiClick(btn);
+      total++;
+      await sleep(650);
+      var cfm = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
+      if (cfm) { uiClick(cfm); await sleep(500); }
+    }
+    var rt = uiModalRoot();
+    var cl = rt ? uiFindBtn(rt, ['dong'], { maxLen: 8 }) : null;
+    if (cl) { uiClick(cl); await sleep(350); }
+    return total;
+  }
+  async function goiMoRun() {
+    var wantGoi = !!A.cfg.goiMo, wantHb = !!A.cfg.hbMo;
+    if (!(await uiOpenNav('hanh trang'))) { note('[MoTui] Khong mo duoc Hanh trang'); return 0; }
+    var cells = await uiWait(function () { var c = mailGridCells(document.body, 8000); return c.length >= 3 ? c : null; }, 3000, 150);
+    if (!cells) { note('[MoTui] Khong thay luoi o trong Hanh trang'); return 0; }
+    var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false;
+    while (i < cells.length && guard++ < 260) {
+      if (!document.contains(cells[i])) {
+        cells = mailGridCells(document.body, 8000);
+        if (i >= cells.length) break;
+      }
+      if (i === lastI) { if (++sameI > 40) { i++; sameI = 0; continue; } } else { lastI = i; sameI = 0; }
+      uiClick(cells[i]);
+      await sleep(320);
+      var md = uiModalRoot();
+      var t = md ? uiNorm(md.textContent || '') : '';
+      var hasPopup = md ? (!!uiFindBtn(md, ['khoe', 'cho', 'thu'], { maxLen: 8 }) || (t.indexOf('dang co') >= 0 && !!uiFindBtn(md, ['dong'], { maxLen: 8 }))) : false;
+      if (hasPopup) nPopup++;
+      var allBtn = (wantGoi && md) ? uiFindBtn(md, ['mo tat ca'], { loose: true, maxLen: 30 }) : null;
+      if (allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0) {
+        nGoi++;
+        var label = uiNorm(allBtn.textContent || '').slice(0, 30);
+        uiClick(allBtn);
+        await sleep(900);
+        var cf = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
+        if (cf) { uiClick(cf); await sleep(700); }
+        opened++;
+        note('[MoTui] Da bam "' + label + '" (o ' + (i + 1) + ')');
+        var mdA = uiModalRoot();
+        if (mdA && uiFindBtn(mdA, ['khoe'], { maxLen: 8 })) { var xA = document.getElementById('mClose'); if (xA) { uiClick(xA); await sleep(300); } }
+        await sleep(400);
+        cells = mailGridCells(document.body, 8000);   // tui doi cho -> quet lai, giu nguyen vi tri i
+        continue;
+      }
+      // Hong bao / Dai hong bao: popup do co nut "Dung" -> mo bang "Hong Bao" (Mo 1 / Mo x10) -> bam het
+      if (wantHb && !hbHandled) {
+        var hbDlg = (md && hbDlgBtns(md).length) ? md : null;
+        if (!hbDlg && md && t.indexOf('hong bao') >= 0 && t.indexOf('dang co') >= 0) {
+          var dBtn = uiFindBtn(md, ['dung'], { maxLen: 8 });
+          if (dBtn) {
+            uiClick(dBtn);
+            await sleep(500);
+            hbDlg = await uiWait(function () { var r0 = uiModalRoot(); return (r0 && hbDlgBtns(r0).length) ? r0 : null; }, 2500, 150);
+            if (!hbDlg) note('[HongBao] Bam "Dung" nhung khong thay bang Mo 1 / Mo x10. Nut dang thay: ' + uiLabelsDump(uiModalRoot() || document, 14));
+          }
+        }
+        if (hbDlg) {
+          nHb++;
+          var nOpen = await hbDialogRun();
+          openedHb += nOpen;
+          hbHandled = true;
+          note('[HongBao] Da bam Mo ' + nOpen + ' lan (Mo 1 / Mo x10) cho Hong bao + Dai hong bao');
+          var mdH = uiModalRoot();
+          if (mdH && !hbDlgBtns(mdH).length && uiFindBtn(mdH, ['dong'], { maxLen: 8 }) && mdH.textContent.indexOf('Đang có') >= 0) { var cH = uiFindBtn(mdH, ['dong'], { maxLen: 8 }); if (cH) { uiClick(cH); await sleep(300); } }
+          await sleep(400);
+          cells = mailGridCells(document.body, 8000);
+          continue;
+        }
+      }
+      if (hasPopup) { var cx0 = uiFindBtn(md, ['dong'], { maxLen: 8 }); var x = cx0 || document.getElementById('mClose'); if (x) { uiClick(x); await sleep(220); } }
+      i++;
+    }
+    note('[MoTui] Quet ' + cells.length + ' o: mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
+    return opened + openedHb;
+  }
+  async function goiMoTick(I) {
+    if (!A.cfg.goiMo && !A.cfg.hbMo) return;
+    if (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20) return;
+    if (!ranh() || isModalLocked()) return;
+    if (!ready('goi_mo', 15 * 60000)) return;
+    lockModal(240000);
+    stealthObj().enter();
+    try { await goiMoRun(); }
+    catch (eG) { note('[MoTui] Loi: ' + (eG && eG.message ? eG.message : eG)); }
+    finally {
+      try { var mdc = uiModalEl(); if (mdc) await closeModalCleanly(mdc); } catch (eC) {}
+      stealthObj().leave();
+      unlockModal();
     }
   }
 
@@ -9325,6 +9610,8 @@ class GameAutoPilot(
           if (!await safeStep(modalTasks[mi][0], modalTasks[mi][1])) break;
         }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(toDoiTick, 'toDoi'); }
+        if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(goiMoTick, 'moGoi'); }
+        if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(phaiTick, 'phai'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(craftTick, 'chePhoi'); }
         // Neu vua doi LBDT/Goi Phuc Duyen tu Bang Hoi -> mo Phuc Duyen / mua bo sung ngay
         if (!A.cfg.thapNeDon && A.cfg.pd && A.cfg.on && (A.cfgSeq | 0) === runSeq) {
