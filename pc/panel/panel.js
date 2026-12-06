@@ -40,7 +40,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { dt: true, st: true, ldtMua: true, pd: true, pb: true, qua: true, khan: true, ttl: true, tt2: true,
-    mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, mailDry: true,
+    mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, mailDry: true,
     partyRole: 'OFF', thapAfterMode: 'NORMAL', thapNeDonStyle: 'AUTO', craftDry: true, craftMax: 10, craftLines: 6 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -100,6 +100,12 @@
   function card(title) { var c = el('div', 'card'); c.appendChild(el('h3', '', esc(title))); return c; }
 
   // ---- sidebar ----
+  // Cap do + mon phai duoi ten acc (cap nhat theo du lieu auto gui ve)
+  function lvText(i) {
+    var tl = S.tele && S.tele[i], x = tl && tl.d && tl.d.x;
+    if (!x || !(x.lvl > 0)) return '';
+    return 'Cấp ' + x.lvl + (x.cs > 0 ? ' · CS ' + x.cs : '') + (x.phai ? ' · ' + x.phai : '');
+  }
   function renderSide() {
     var box = $('#accList'); box.innerHTML = '';
     S.config.accounts.forEach(function (a, i) {
@@ -107,8 +113,9 @@
       var c = el('div', 'acc' + (i === S.sel ? ' sel' : ''));
       var auto = a.cfg && a.cfg.on;
       c.innerHTML = '<div class="nm"><span class="dot' + (run ? ' run' : '') + '"></span>' + esc(a.name) + '</div>' +
+        '<div class="lv" data-lv="' + i + '">' + esc(lvText(i)) + '</div>' +
         '<div class="st">' + (run ? 'Đang mở' : 'Chưa mở') + ' · Auto ' + (auto ? 'BẬT' : 'tắt') + '</div>';
-      c.onclick = function () { S.sel = i; renderAll(); };
+      c.onclick = function () { S.sel = i; renderAll(); showTab('game'); setTimeout(function () { try { reportLayout(); } catch (e) {} }, 60); };
       box.appendChild(c);
     });
     var add = el('button', 'btn', '＋ Thêm tài khoản');
@@ -257,6 +264,8 @@
 
     c = card('📨 Gửi thư về acc chính');
     c.appendChild(mkCheck('Bật gửi thư (KNB + đồ An Bang + gói mảnh Hoàng Kim)', 'mailOn'));
+    c.appendChild(mkCheck('📦 Quét túi, tự mở gói mảnh (Mở tất cả) — dùng cho acc chính nhận gói', 'goiMo'));
+    c.appendChild(mkCheck('🧧 Tự mở Hồng bao / Đại hồng bao trong túi', 'hbMo'));
     c.appendChild(mkText('Tên nhân vật acc chính (người nhận)', 'mailTo', 'VD: Age Sư Phụ'));
     c.appendChild(grid([mkNum('Giờ gửi mỗi ngày (GMT+7)', 'mailHour', '0–23', 23), mkNum('KNB chừa lại khi gửi', 'mailKeepKnb', 'thử gửi hết trước', 10000000)]));
     c.appendChild(grid([mkCheck('Gửi KNB', 'mailKnb'), mkCheck('Gửi đồ có tên An Bang (trong túi)', 'mailAnBang'),
@@ -350,8 +359,8 @@
     var sm = el('select'); [['fps', 'Giảm số khung hình – game VẪN chuyển động (khuyên dùng)'], ['off', 'Tắt hẳn vẽ hình & hoạt ảnh (nhẹ nhất, màn hình đứng im)']].forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = o[0]; sm.appendChild(op); });
     sm.value = h.lowMode === 'off' ? 'off' : 'fps'; sm.onchange = function () { h.lowMode = sm.value; save('Đã lưu'); }; fm.appendChild(sm); c.appendChild(fm);
     var ff = el('div', 'fld'); ff.appendChild(el('label', '', 'Số khung hình/giây khi ẩn (chế độ giảm khung hình)'));
-    var sf = el('select'); [[24, '24 FPS (mượt)'], [15, '15 FPS'], [12, '12 FPS (khuyên dùng)'], [8, '8 FPS (rất nhẹ)'], [5, '5 FPS']].forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = String(o[0]); sf.appendChild(op); });
-    sf.value = String(h.hiddenFps || 12); sf.onchange = function () { h.hiddenFps = parseInt(sf.value, 10); save('Đã lưu'); }; ff.appendChild(sf); c.appendChild(ff);
+    var sf = el('select'); [[30, '30 FPS (thông suốt – khuyên dùng)'], [24, '24 FPS'], [15, '15 FPS'], [12, '12 FPS (nhẹ, game hơi chậm)'], [8, '8 FPS (rất nhẹ, chậm)']].forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = String(o[0]); sf.appendChild(op); });
+    sf.value = String(h.hiddenFps || 30); sf.onchange = function () { h.hiddenFps = parseInt(sf.value, 10); save('Đã lưu'); }; ff.appendChild(sf); c.appendChild(ff);
     c.appendChild(el('div', 'hint', 'Ứng dụng giữ máy không bị "treo ứng dụng" khi tắt màn hình. Nếu muốn máy chạy suốt đêm: Cài đặt Windows → Hệ thống → Nguồn → đặt "Ngủ (Sleep)" = Không bao giờ (vẫn được tắt màn hình).'));
     p.appendChild(c);
   }
@@ -438,7 +447,7 @@
         h += '<td colspan="16" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
         rows.push(h); return;
       }
-      h += '<td>' + (x.lvl || '—') + '</td>';
+      h += '<td>' + (x.lvl ? x.lvl + (x.cs > 0 ? ' <span class="hint">CS ' + x.cs + '</span>' : '') : '—') + '</td>';
       h += '<td class="l">' + whereNow(x) + '</td>';
       h += '<td>' + (x.towerMax ? ('<b>' + x.towerMax + '</b> <span class="hint">(+' + Math.max(0, x.towerMax - (x.towerStart || x.towerMax)) + ' hôm nay)</span>') : '<span class="hint">—</span>') + '</td>';
       h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
@@ -508,7 +517,7 @@
       x.onchange = function () { h[key] = x.checked; save('Đã lưu'); }; w.appendChild(x); w.appendChild(el('span', '', esc(label))); return w;
     }
     card2.appendChild(numSel('Giới hạn khung hình khi đang xem game (FPS) – thấp hơn = nhẹ CPU hơn', 'fpsActive', [[30, '30 FPS (khuyên dùng)'], [20, '20 FPS'], [15, '15 FPS (rất nhẹ)'], [60, '60 FPS'], [0, 'Không giới hạn']]));
-    card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (game nền đã tự dừng vẽ)'], [5, '5 FPS'], [2, '2 FPS']]));
+    card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (bằng acc đang xem – chạy thông suốt)'], [20, '20 FPS'], [12, '12 FPS (nhẹ hơn, game nền hơi chậm)'], [6, '6 FPS (nhẹ, game nền chạy chậm)']]));
     card2.appendChild(numSel('Ảnh thu nhỏ "sống" trong Tổng quan (thấy game có chạy không) – chỉ chụp khi đang mở tab Tổng quan', 'thumbSec', [[5, 'Mỗi 5 giây (khuyên dùng)'], [2, 'Mỗi 2 giây (mượt hơn)'], [10, 'Mỗi 10 giây (rất nhẹ)'], [0, 'Tắt']]));
     card2.appendChild(ck2('Xoá hiển thị bản đồ (như bản mobi): không vẽ nền bản đồ → giảm tải CPU/GPU, nhân vật & quái vẫn hiện', 'hideMap', false));
     card2.appendChild(ck2('Tiết kiệm RAM (cache nhỏ, gộp tiến trình, dọn rác 3 phút/lần) – cần khởi động lại app để áp dụng', 'lowRam', true));
@@ -570,8 +579,26 @@
     }
     API.onUpd(renderUpd);
     API.updState().then(renderUpd);
-    API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); });
+    API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); try { var lv = document.querySelector('[data-lv="' + r.i + '"]'); if (lv) { var tx = lvText(r.i); if (lv.textContent !== tx) lv.textContent = tx; } } catch (e) {} });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
+    // Dong ho dem nguoc Boss Hoang Kim (gio Viet Nam GMT+7): 12:00, 15:30, 19:30, 22:00
+    var BHK = [[12, 0], [15, 30], [19, 30], [22, 0]];
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    function renderBoss() {
+      var b = $('#bossBox'); if (!b) return;
+      var vn = new Date(Date.now() + 7 * 3600000);
+      var cur = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds();
+      var nx = -1, diff = 0;
+      for (var i = 0; i < BHK.length; i++) { var t = BHK[i][0] * 3600 + BHK[i][1] * 60; if (t > cur) { nx = i; diff = t - cur; break; } }
+      if (nx < 0) { nx = 0; diff = BHK[0][0] * 3600 + 86400 - cur; }
+      var h = Math.floor(diff / 3600), m = Math.floor(diff % 3600 / 60), s = diff % 60;
+      var txt = (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s);
+      var sl = ''; for (var k = 0; k < BHK.length; k++) sl += '<span' + (k === nx ? ' class="nx"' : '') + '>' + p2(BHK[k][0]) + ':' + p2(BHK[k][1]) + '</span>';
+      var html = '<span class="bt">🐲 Boss Hoàng Kim</span><span>Sắp tới ' + p2(BHK[nx][0]) + ':' + p2(BHK[nx][1]) + ' · còn</span><span class="cd">' + txt + '</span><div class="sl">' + sl + '</div>';
+      if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+      b.classList.toggle('soon', diff <= 600);
+    }
+    renderBoss(); setInterval(renderBoss, 1000);
     API.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
     window.addEventListener('resize', function () { reportLayout(); });
     try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
