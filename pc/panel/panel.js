@@ -168,6 +168,19 @@
     var tg3 = el('div', 'row'); tg3.style.marginTop = '8px';
     tg3.appendChild(tba('Tất cả acc: 🌑 màn hình đen', 'black', true)); tg3.appendChild(tba('Tất cả acc: ☀️ tắt đen', 'black', false)); tg3.appendChild(tba('Tất cả acc: 🧹 bán đồ thừa', 'sell'));
     cT.appendChild(tg3);
+    var tg4 = el('div', 'row'); tg4.style.marginTop = '8px';
+    var bOnAll = el('button', 'btn', '▶ Bật auto tất cả acc');
+    bOnAll.title = 'Bật công tắc auto cho mọi tài khoản (các acc chạy song song)';
+    bOnAll.onclick = function () { S.config.accounts.forEach(function (x) { if (!x.cfg) x.cfg = {}; x.cfg.on = true; }); API.saveConfig(S.config).then(function () { renderAll(); toast('Đã bật auto cho ' + S.config.accounts.length + ' acc'); }); };
+    var bCopyAll = el('button', 'btn', '📋 Dùng cài đặt acc này cho tất cả acc + bật auto');
+    bCopyAll.title = 'Chép toàn bộ cài đặt auto của acc đang chọn sang mọi acc (giữ nguyên người nhận thư / nhóm của từng acc) rồi bật auto';
+    bCopyAll.onclick = function () {
+      var src = JSON.parse(JSON.stringify(curCfg())); var keep = ['mailTo', 'partyLeader', 'partyInvite'];
+      S.config.accounts.forEach(function (x, k) { if (k === S.sel) { x.cfg.on = true; return; } var old = x.cfg || {}; var n = JSON.parse(JSON.stringify(src)); keep.forEach(function (q) { if (old[q] !== undefined) n[q] = old[q]; else delete n[q]; }); n.on = true; x.cfg = n; });
+      API.saveConfig(S.config).then(function () { renderAll(); toast('Đã áp dụng cài đặt + bật auto cho ' + S.config.accounts.length + ' acc'); });
+    };
+    tg4.appendChild(bOnAll); tg4.appendChild(bCopyAll);
+    cT.appendChild(tg4);
     cT.appendChild(el('div', 'hint', 'Cần mở game và đã vào nhân vật. Kết quả hiện trong tab Nhật ký.'));
     p.appendChild(cT);
 
@@ -200,7 +213,8 @@
     c.appendChild(grid([mkCheck('Dã Tẩu', 'dt'), mkCheck('Sát Thủ', 'st'), mkCheck('Mua Lệnh Bài Dã Tẩu (Kỳ Trân Các)', 'ldtMua'),
       mkCheck('Đổi Phúc Duyên', 'pd'), mkCheck('Phó Bản', 'pb'), mkCheck('Nhận quà Điểm danh + Mốc cấp', 'qua'),
       mkCheck('Khấn tượng mỗi ngày (+20% kinh nghiệm 8 giờ)', 'khan'),
-      mkCheck('Mua 10 Lệnh Bài Dã Tẩu ở shop Bang', 'bangLbdt'), mkCheck('Đổi Gói 10 Phúc Duyên ở shop Bang', 'bangPd')]));
+      mkCheck('Mua 10 Lệnh Bài Dã Tẩu ở shop Bang', 'bangLbdt'), mkCheck('Đổi Gói 10 Phúc Duyên ở shop Bang', 'bangPd'),
+      mkCheck('Góp Cống hiến Bang bằng vạn (tối đa 5000 vạn/ngày)', 'bangCh'), mkCheck('Góp Cống hiến Bang bằng KNB (tối đa 500 KNB/ngày)', 'bangChKnb')]));
     p.appendChild(c);
 
     c = card('Vật phẩm hỗ trợ');
