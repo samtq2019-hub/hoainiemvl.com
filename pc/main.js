@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell, net } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell, net, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -175,7 +175,7 @@ function applyPerf(i) {
   const h = config.hide || {};
   const active = (i === activeGame) && !hidden;
   const hf = (h.lowMode === 'off') ? 5 : (Number(h.hiddenFps) || 12);   // khi an: van chuyen dong, chi giam so khung hinh
-  const fps = needsRender(i) ? (Number(h.fpsActive) || 0) : (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : (Number(h.fpsBg) || 0));
+  const fps = needsRender(i) ? (Number(h.fpsActive) || 0) : (hidden && h.lowGpu !== false) ? hf : (active || hidden ? (Number(h.fpsActive) || 0) : ((h.keepBgRender !== false) ? (Number(h.fpsBg) > 0 ? Number(h.fpsBg) : 6) : (Number(h.fpsBg) || 0)));
   runJs(i, fpsCapJs(fps));
   try { wc(i).setAudioMuted((hidden && !!h.muteWhenHidden) || (!active && !!h.muteBg)); } catch (e) {}
   try {
@@ -231,7 +231,8 @@ function applyLayout() {
     const show = i === activeGame && gameBounds.width > 10 && gameBounds.height > 10;
     try {
       if (show) { v.setBounds(gameBounds); v.setVisible(true); }
-      else if (needsRender(i)) { v.setBounds({ x: -(gb.width + 400), y: gb.y, width: gb.width, height: gb.height }); v.setVisible(true); }
+      // Acc khong dang xem van phai "dang hien" (dat ngoai man hinh, giam FPS) de game tiep tuc chay (chuyen map, hoi sinh...) — neu an han thi Chromium dung ve hinh va game dung hinh den khi bam chuot vao
+      else if (needsRender(i) || ((config.hide || {}).keepBgRender !== false)) { v.setBounds({ x: -(gb.width + 400), y: gb.y, width: gb.width, height: gb.height }); v.setVisible(true); }
       else { v.setVisible(false); }
     } catch (e) {}
   }
@@ -320,8 +321,30 @@ function applyLowGpu(i) {
     (on ? "if(!e){e=document.createElement('style');e.id=id;e.textContent=" + JSON.stringify(CSS_LOW) + ";(document.head||document.documentElement).appendChild(e);}"
         : "if(e)e.remove();") + "}catch(x){}})();");
 }
+let tray = null;
+function updateTray(on) {
+  try {
+    if (on && config.hide.mode !== 'dim') {
+      if (!tray) {
+        let img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
+        try { img = img.resize({ width: 16, height: 16 }); } catch (e) {}
+        tray = new Tray(img);
+        tray.setToolTip('Hoai Niem VL — đang chạy ẩn (bấm để hiện)');
+        tray.on('click', () => setHidden(false));
+        tray.setContextMenu(Menu.buildFromTemplate([
+          { label: 'Hiện cửa sổ', click: () => setHidden(false) },
+          { label: 'Thoát', click: () => { try { app.quit(); } catch (e) {} } }
+        ]));
+      }
+    } else if (tray) {
+      try { tray.destroy(); } catch (e) {}
+      tray = null;
+    }
+  } catch (e) {}
+}
 function applyHiddenWindow(on) {
   if (!panel || panel.isDestroyed()) return;
+  updateTray(on);
   try {
     if (on) {
       if (!savedPanelBounds) savedPanelBounds = panel.getBounds();
@@ -403,7 +426,8 @@ function notify(title, body) {
 ipcMain.on('g:log', (e, i, m) => addLog(i, m));
 ipcMain.on('g:alert', (e, i, t, x) => { addNotice(i, t, x); });
 ipcMain.on('g:boss', (e, i, t, gold, other) => {
-  if (gold) { addNotice(i, '⭐ Tab ' + (i + 1) + ' rơi ĐỒ VÀNG', t + ' — ' + gold); }
+  // Đồ vàng / HKMP đã được báo 1 lần lúc nhặt (g:alert) -> chỉ ghi nhật ký ở đây, không báo trùng
+  if (gold) addLog(i, '[Boss] ' + t + ' — vàng: ' + gold + (other ? ' | khác: ' + other : ''));
   else if (other) addLog(i, '[Boss] ' + t + ': ' + other);
 });
 const tele = {};            // i -> { t, d }
@@ -586,6 +610,6 @@ app.whenReady().then(() => {
   setTimeout(() => checkUpdate(false), 15000);
   setInterval(() => checkUpdate(false), 30 * 60 * 1000);
 });
-app.on('second-instance', () => { if (panel) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } });
+app.on('second-instance', () => { if (hidden) setHidden(false); if (panel) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); if (psbId >= 0) powerSaveBlocker.stop(psbId); } catch (e) {} });
 app.on('window-all-closed', () => app.quit());
