@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-170"
+        const val SCRIPT_VER = "vlmauto-171"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9012,7 +9012,7 @@ class GameAutoPilot(
       if (hasPopup) { var cx0 = uiFindBtn(md, ['dong'], { maxLen: 8 }); var x = cx0 || document.getElementById('mClose'); if (x) { uiClick(x); await sleep(220); } }
       i++;
     }
-    note('[MoTui] Quet ' + cells.length + ' o: mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
+    note('[MoTui] Quet ' + cells.length + ' o (' + (wantGoi ? 'mo goi manh BAT' : 'mo goi manh TAT') + ', ' + (wantHb ? 'hong bao BAT' : 'hong bao TAT') + '): mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
     return opened + openedHb;
   }
   async function goiMoTick(I) {

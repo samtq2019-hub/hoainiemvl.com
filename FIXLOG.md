@@ -72,3 +72,6 @@
 - Doc so luot tu bang Nhiem vu (nvScanTick, goi ngay sau bossTuanTick, 20p/lan, khong khi chet/Sat Thu/dang di thuyen/danh Boss Tuan/nguoi dung dang thao tac). Game chi hien chi tiet khi BAM vao ten muc, nen bam lan luot: Da Tau ('Hom nay A/B', 'Het nhiem vu hom nay', 'Lenh Bai Da Tau: co X · da dung Y/Z'), Pho ban (dem nut 'Het luot' / nut Vao), Di thuyen ('Chuyen con hom nay N/M'), Sat Thu (chi log doan co so, chua biet mau). Xong quay lai tab cu. Luu A.nvUi; log '[NV] Bang Nhiem vu: ...' khi doi.
 - Dung ket qua: Di thuyen -> A.pldUi (nguon chinh san co). Pho ban: tat ca 'Het luot' va khong co nut Vao -> dayAdd pbx (chi chieu xong). Da Tau: neu A.nvUi con moi (<25p) thi dtConfirmedZero = (Het nhiem vu hom nay && khong con Lenh Bai && khong mua them duoc); con nhiem vu -> khong coi xong du API bao du (log '[DT] Theo bang Nhiem vu: ...').
 - textContent dinh lien chu so ('1348Hom nay'): regex khong dung \b. Test Playwright mock theo anh user: het/con cho DT, PB, thuyen; test Boss Tuan 1.0.43 van dat.
+
+## 1.0.45 (vlmauto-171)
+- User hoi 'khong tich mo goi ma van lam': goiMoTick van quet tui vi hbMo (Hong bao) BAT; mo goi manh da theo wantGoi tu truoc. Chi sua log [MoTui] ghi ro 'mo goi manh BAT/TAT, hong bao BAT/TAT'.
