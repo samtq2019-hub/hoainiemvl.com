@@ -463,7 +463,7 @@ fun AutoConfigDialog(
                             AutoCheckRow("📨 Gửi thư về acc chính (KNB + đồ An Bang + gói mảnh)", draft.mailOn, "auto_check_mailOn") {
                                 draft = draft.copy(mailOn = it)
                             }
-                            AutoCheckRow("📦 Quét túi, tự mở gói mảnh (Mở tất cả) — dùng cho acc chính nhận gói", draft.goiMo, "auto_check_goiMo") { draft = draft.copy(goiMo = it) }
+                            AutoCheckRow("📦 Quét túi, tự mở gói mảnh (bấm Mở gói từng gói) — dùng cho acc chính nhận gói", draft.goiMo, "auto_check_goiMo") { draft = draft.copy(goiMo = it) }
                             AutoCheckRow("🧧 Tự mở Hồng bao / Đại hồng bao trong túi", draft.hbMo, "auto_check_hbMo") { draft = draft.copy(hbMo = it) }
                             AutoCheckRow("👹 Đánh Boss Tuần (đánh tối đa 2 lượt, đạt S thì nhận rương)", draft.bossTuan, "auto_check_bossTuan") { draft = draft.copy(bossTuan = it) }
                             val btNowPending = draft.bossTuanNowAt > currentConfig.bossTuanNowAt

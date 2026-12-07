@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-163"
+        const val SCRIPT_VER = "vlmauto-164"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7357,7 +7357,7 @@ class GameAutoPilot(
     var shopPend = !forceOnlyTower && !towerQuietLocked && shopTasksPending(I);
     var dailyDone = !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon && !shopPend && !preBuy;
     A.dailyDoneNow = dailyDone;
-    if (A.cfg.bossTuan && A.btFightUntil && Date.now() < A.btFightUntil && !I.dead) return;   // dang danh Boss Tuan: khong chuyen che do giua tran
+    if ((A.cfg.bossTuan || A.btForce) && A.btFightUntil && Date.now() < A.btFightUntil && !I.dead) return;   // dang danh Boss Tuan: khong chuyen che do giua tran
     var afterTowerActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm) && dailyDone;
     var afterFarmActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && !afterTowerActive && (A.cfg.afterDailyFarm || A.cfg.farmMap)) && dailyDone;
     var towerModeLabel = (A.cfg.thapAfterMode === 'ORBIT') ? 'Xa em ra' : 'Binh thuong';
@@ -8689,7 +8689,7 @@ class GameAutoPilot(
   }
 
   // ---------------- QUET TUI + TU MO GOI MANH ----------------
-  // Moi o trong Hanh trang: bam vao -> neu popup co nut "Mo tat ca (N goi)" cua "Goi Manh ..." thi bam. Mo xong quet lai tu cho cu (tui doi vi tri).
+  // Moi o trong Hanh trang: bam vao -> neu popup co nut "Mo goi" cua "Goi Manh ..." thi bam (KHONG bam "Mo tat ca": game dang loi). Mo xong quet lai tu cho cu (tui doi vi tri).
   // Bang "Hong Bao" cua game: 2 dong "Hong Bao: 212 [Mo 1] [Mo x10]" va "Dai Hong Bao: 26 [Mo 1] [Mo x10]" + [Cap nhat] [Dong]
   function hbDlgBtns(root) {
     var out = [];
@@ -8927,7 +8927,12 @@ class GameAutoPilot(
     if (A.btFightUntil && now < A.btFightUntil) return;
     if (btWeekDone()) { A.btForce = false; return; }
     if (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20) return;
-    if (I && (I.dead || I.dg || I.sat || I.tower)) return;
+    // Chet / dang danh Sat Thu: cho. Trong Thap van danh duoc (xong hoat dong ngay thi acc ngoi o Thap).
+    // Trong Pho Ban/Da Tau chi chen ngang khi bam "Danh ngay".
+    if (I && (I.dead || I.sat || (I.dg && !A.btForce))) {
+      if (A.btForce && ready('bt_wait', 60000)) note('[BossTuan] Cho danh ngay: acc dang ' + (I.dead ? 'chet' : 'danh Sat Thu') + ', se danh khi xong');
+      return;
+    }
     if (!A.dailyDoneNow && !A.btForce) return;
     if (!ranh() || isModalLocked() || isUserControlling(5000)) return;
     if (typeof getActiveBossHkSlot === 'function' && getActiveBossHkSlot()) return;
@@ -9800,6 +9805,8 @@ class GameAutoPilot(
           await safeStep(guiThuTick, 'guiThu');
         }
       } catch (eMd) {}
+      // Boss Tuan: goi ca khi dang o Thap/Pho Ban (ham tu kiem tra), truoc day chi goi ngoai vung ban nen "Danh ngay" khong bao gio toi luot
+      if (!A.staleState && A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(bossTuanTick, 'bossTuan'); }
       var inBusyZone = !!(Ipre.dg || Ipre.tower || Ipre.sat || Ipre.dead || isInTowerNow());
       if (!inBusyZone && !A.staleState && A.cfg.on && (A.cfgSeq | 0) === runSeq) {
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(guiThuTick, 'guiThu'); }
@@ -9822,7 +9829,6 @@ class GameAutoPilot(
         }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(toDoiTick, 'toDoi'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(goiMoTick, 'moGoi'); }
-        if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(bossTuanTick, 'bossTuan'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(phaiTick, 'phai'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(craftTick, 'chePhoi'); }
         // Neu vua doi LBDT/Goi Phuc Duyen tu Bang Hoi -> mo Phuc Duyen / mua bo sung ngay

@@ -33,3 +33,7 @@
 
 ## PC panel.js (07/12, sau 1.0.37)
 - LOI: bang dieu khien PC trang, loi 'reading discord' (dong 569) + 'reading accounts' (dong 64). Doan khoi tao o Discord doc S.config TRUOC khi refresh() tai du lieu -> nem loi, dung ca DOMContentLoaded nen khong bao gio tai cau hinh. Sua: chi dien o Discord sau refresh() (window.__dcFill, 1 lan), dcSaveCfg bo qua khi chua co S.config. KHONG doc S.config truc tiep trong DOMContentLoaded.
+
+## 1.0.38 (vlmauto-164)
+- Boss Tuan KHONG chay (ca 'Danh ngay'): bossTuanTick chi duoc goi trong khoi !inBusyZone (ngoai Thap/Pho Ban/Sat Thu/chet), ma acc gan nhu luon o cac vung do (xong hoat dong ngay thi khoa o Thap). Sua: goi bossTuanTick TRUOC khoi inBusyZone; trong ham chi cho khi chet/danh Sat Thu, Pho Ban chi chen ngang khi 'Danh ngay'; Thap van danh. Log [BossTuan] Cho danh ngay. Khong chuyen che do giua tran ca khi chi bam 'Danh ngay' (A.btForce).
+- Mo goi manh: logic da chi bam 'Mo goi' tu 1.0.32; nay sua nhan o tich mobile + PC (bo chu 'Mo tat ca').

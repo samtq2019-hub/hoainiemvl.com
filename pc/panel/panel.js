@@ -264,7 +264,7 @@
 
     c = card('📨 Gửi thư về acc chính');
     c.appendChild(mkCheck('Bật gửi thư (KNB + đồ An Bang + gói mảnh Hoàng Kim)', 'mailOn'));
-    c.appendChild(mkCheck('📦 Quét túi, tự mở gói mảnh (Mở tất cả) — dùng cho acc chính nhận gói', 'goiMo'));
+    c.appendChild(mkCheck('📦 Quét túi, tự mở gói mảnh (bấm Mở gói từng gói) — dùng cho acc chính nhận gói', 'goiMo'));
     c.appendChild(mkCheck('🧧 Tự mở Hồng bao / Đại hồng bao trong túi', 'hbMo'));
     c.appendChild(mkCheck('👹 Đánh Boss Tuần (đánh tối đa 2 lượt, đạt S thì nhận rương)', 'bossTuan'));
     var bb = el('button', 'btn pri', '⚔ Đánh Boss Tuần NGAY (ưu tiên trước mọi việc)');
