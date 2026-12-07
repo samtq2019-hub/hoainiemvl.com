@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-200"
+        const val SCRIPT_VER = "vlmauto-202"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -4113,7 +4113,13 @@ class GameAutoPilot(
         var remK = Math.max(0, ldtKtcTarget(I) - (I.ldtMua | 0));
         if (remK > 0 && ktcFailed) {
           A.ktcFailN = (A.ktcFailN | 0) + 1;
-          if (A.ktcFailN >= 2) {
+          var giaK0 = (I.gia && I.gia.ldt) || 20, lackKnb = (I.knbk | 0) < remK * giaK0 && !(A.cfg.k2k > 0);
+          if (A.ktcFailN >= 2 && !lackKnb) {
+            // User 08/12: chua mua du ma KHONG phai thieu tien -> KHONG bo qua ca ngay; quet lai moi 3 phut de mua kip truoc khi
+            // het 40 nhiem vu Da Tau mien phi (lam lien mach). Chi bo qua khi thieu KNB khoa.
+            A.cool.ldt = Date.now() + 3 * 60000;
+            if (ready('ktc_retry_note', 600000)) note('[KTC] Chua mua du Lenh Bai Da Tau (' + (I.ldtMua | 0) + '/' + ldtKtcTarget(I) + ') du du KNB khoa -> thu lai moi 3 phut');
+          } else if (A.ktcFailN >= 2) {
             var giaK = (I.gia && I.gia.ldt) || 20, needK = remK * giaK, haveK = I.knbk | 0;
             var whyK = haveK < needK
               ? ('thiếu KNB khóa: cần ' + needK + ', đang có ' + haveK + ' (thiếu ' + (needK - haveK) + ')')
@@ -8344,6 +8350,46 @@ class GameAutoPilot(
     }
     return best ? best.replace(/^dang chon\s*/, '') : '';
   }
+  // Anh user 08/12 01:05: khung thu hien '✓ Dang chon 10/10 mon:' (dong tieu de RIENG) + o danh sach ben duoi, moi mon 1 dong.
+  // mailSelectedName lay phan tu hep nhat bat dau 'dang chon' = chi dong tieu de (khong co ten) -> tu mon thu 2 khong doc ra ten,
+  // coi la khong can gui va BO CHON -> moi thu chi 1 mon. Ham nay tra DANH SACH ten dang chon (null neu khong tim thay khung).
+  function mailSelectedList(root) {
+    try {
+      var els = root.querySelectorAll('div, span, p, b, strong, small, li, label');
+      var hdr = null;
+      var hdrLen = 1e9;
+      for (var i = 0; i < els.length && i < 2000; i++) {
+        var t = uiNorm(els[i].textContent || '');
+        if (t.indexOf('dang chon') === 0 && t.length < hdrLen) { hdr = els[i]; hdrLen = t.length; }   // phan tu HEP NHAT = dong tieu de
+      }
+      if (!hdr) return null;
+      var hdrTxt = uiNorm(hdr.textContent || '');
+      var cands = [hdr.nextElementSibling, hdr.parentElement ? hdr.parentElement.nextElementSibling : null, hdr.parentElement];
+      for (var c = 0; c < cands.length; c++) {
+        var box = cands[c];
+        if (!box) continue;
+        var out = [], kids = box.querySelectorAll('*');
+        for (var k = 0; k < kids.length && k < 400; k++) {
+          if (kids[k].children && kids[k].children.length) continue;
+          var nm = uiNorm(kids[k].textContent || '');
+          if (!nm || nm.indexOf('dang chon') === 0 || nm === hdrTxt) continue;
+          out.push(nm);
+        }
+        if (!out.length) {
+          var lines = String(box.innerText || box.textContent || '').split(/\n+/);
+          for (var l = 0; l < lines.length; l++) { var n2 = uiNorm(lines[l]); if (n2 && n2.indexOf('dang chon') !== 0) out.push(n2); }
+        }
+        if (out.length || c === cands.length - 1) return out;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function mailListAdded(before, after) {
+    if (!after) return [];
+    var left = (before || []).slice(), add = [];
+    for (var i = 0; i < after.length; i++) { var ix = left.indexOf(after[i]); if (ix >= 0) left.splice(ix, 1); else add.push(after[i]); }
+    return add;
+  }
   function mailGridCells(root, lim) {
     var best = null, bestN = 0;
     var all = root.querySelectorAll('div, ul');
@@ -8831,6 +8877,7 @@ class GameAutoPilot(
         var ck = cellKey(cells[c]);
         // KHONG bo qua o theo "cung bieu tuong": cac o trong tui dung chung 1 kieu ve nen khoa nhan dien trung nhau -> bo sot do. Doc ten tung o.
         var before = mailSelectedName(root);
+        var beforeL = mailSelectedList(root);
         try { cells[c].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eSv) {}
         await sleep(60);
         selClick(cells[c]);
@@ -8841,6 +8888,12 @@ class GameAutoPilot(
         if (!sawSel && mailCellSelected(cellAt(c) || cells[c])) sawSel = true;
         var fresh = (before && after.indexOf(before) === 0) ? after.slice(before.length).trim() : after;
         var nmC = (fresh || after);
+        // Uu tien doc theo DANH SACH 'Dang chon': mon moi them vao = ten o vua bam
+        var afterL = mailSelectedList(root);
+        for (var wl = 0; wl < 4 && afterL && beforeL && afterL.length === beforeL.length; wl++) { await sleep(150); afterL = mailSelectedList(root); }
+        var addL = mailListAdded(beforeL, afterL);
+        if (addL.length) nmC = addL.join(' ');
+        else if (afterL && beforeL && afterL.length <= beforeL.length && !mailWant(nmC)) nmC = '';
         cellAt(c);
         // Chan doan (moi thu chi kem 1 mon): sau khi da chon 1 mon, ghi chu "Dang chon" truoc/sau 4 o dau de biet game hien ten the nao
         if (picked.length >= 1 && selDiag.length < 4) selDiag.push('o' + (c + 1) + ': "' + before.slice(0, 50) + '" -> "' + after.slice(0, 70) + '" => doc "' + nmC.slice(0, 40) + '"' + (mailCellSelected(cells[c]) ? ' [dang tich]' : ''));
