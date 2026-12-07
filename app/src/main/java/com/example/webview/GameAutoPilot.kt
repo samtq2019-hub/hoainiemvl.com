@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-189"
+        const val SCRIPT_VER = "vlmauto-190"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -8684,7 +8684,7 @@ class GameAutoPilot(
           }
         }
       } catch (eGs) {}
-      var picked = [], pickedCells = [], pickedQty = [], iconMemo = {}, skippedSame = 0, noSample = [], qtyNoInput = 0;
+      var picked = [], pickedCells = [], pickedQty = [], iconMemo = {}, skippedSame = 0, noSample = [], qtyNoInput = 0, sawSel = false;
       var cellKey = function (el) {
         try {
           // Khoa nhan dien bieu tuong: toan bo HTML o (bo chu so luong) + style day du. Truoc day chi lay 80 ky tu
@@ -8696,6 +8696,9 @@ class GameAutoPilot(
         } catch (eK) { return ''; }
       };
       var pickedIdx = [];
+      // Bam o do DUNG 1 LAN (el.click). uiClick gui nhieu su kien + bam ca o cha (data-id/onclick) -> o co the bat/tat lien tuc,
+      // chon mon sau lam bo chon mon truoc (video 07/12: moi thu chi kem 1 mon). Mon can gui ma chua thay dau chon -> moi thu uiClick.
+      var selClick = function (el) { try { el.click(); } catch (eC) { uiClick(el); } };
       // Game co the VE LAI luoi sau moi lan chon -> o cu bi tach khoi trang, bam vao khong co tac dung (chi chon duoc 1 mon/thu).
       // Moi lan: neu o da bi tach -> lay lai luoi moi theo dung vi tri.
       var cellAt = function (ix) {
@@ -8712,15 +8715,17 @@ class GameAutoPilot(
         var before = mailSelectedName(root);
         try { cells[c].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eSv) {}
         await sleep(60);
-        uiClick(cells[c]);
+        selClick(cells[c]);
         await sleep(110);
         var after = mailSelectedName(root);
         // Game co the cap nhat o "Dang chon" cham (may lag): cho toi da ~1s cho den khi thay doi roi moi doc ten
         for (var wt = 0; wt < 6 && after === before; wt++) { await sleep(150); after = mailSelectedName(root); }
+        if (!sawSel && mailCellSelected(cellAt(c) || cells[c])) sawSel = true;
         var fresh = (before && after.indexOf(before) === 0) ? after.slice(before.length).trim() : after;
         var nmC = (fresh || after);
         cellAt(c);
         if (mailWant(nmC)) {
+          if (sawSel && !mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(150); cellAt(c); }
           var qC = mailCellQty(cells[c]);
           picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]); pickedQty.push(qC); pickedIdx.push(c);
           if (qC > 1) {
@@ -8737,7 +8742,7 @@ class GameAutoPilot(
           continue;
         }
         if (noSample.length < 6 && nmC && noSample.indexOf(nmC.slice(0, 30)) < 0) noSample.push(nmC.slice(0, 30));
-        if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
+        if (mailCellSelected(cells[c])) { selClick(cells[c]); await sleep(90); }
       }
       // Kiem tra lai: o da chon bi bo chon (luoi ve lai / game bo chon o truoc) -> bam chon lai (chi khi game co dau hieu da chon)
       try {
@@ -8746,7 +8751,7 @@ class GameAutoPilot(
         if (canSee) {
           for (var pi = 0; pi < pickedIdx.length; pi++) {
             var pcEl = cellAt(pickedIdx[pi]);
-            if (pcEl && !mailCellSelected(pcEl)) { try { pcEl.scrollIntoView({ block: 'nearest' }); } catch (eSv2) {} uiClick(pcEl); reSel++; await sleep(160); }
+            if (pcEl && !mailCellSelected(pcEl)) { try { pcEl.scrollIntoView({ block: 'nearest' }); } catch (eSv2) {} selClick(pcEl); reSel++; await sleep(160); }
             pickedCells[pi] = cellAt(pickedIdx[pi]) || pickedCells[pi];
           }
           var nSelNow = 0;

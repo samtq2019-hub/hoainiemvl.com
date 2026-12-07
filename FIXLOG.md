@@ -172,3 +172,6 @@
 ## 1.0.63 (vlmauto-189)
 - User: gui thu kem goi manh / do An Bang chi tich 1 mon moi thu -> ton thoi gian. Logic da la chon toi da 10 mon/thu (it hon = het do thi gui luon). Nghi van: game ve lai luoi sau moi lan chon -> o cu bi tach, bam vao khong an. Sua: cellAt(ix) lay lai luoi moi theo vi tri khi o bi tach; sau khi chon xong kiem tra lai o da chon (khi game co dau tich/class sel): o bi bo chon -> bam chon lai; log '[Thu] Kiem tra o da chon: game dang tich X/N'.
 - Test mock luoi ve lai moi lan chon (13 An Bang + 2 do khac): thu 1 = 10 mon, thu 2 = 3 mon (ban cu thu 2 gui 5, lan ca do khong can). CHUA co log that -> doi dong [Thu] cua user.
+## 1.0.64 (vlmauto-190)
+- Video user 19:31 (gui thu, moi thu chi kem 1 goi manh / 1 do An Bang). Them vao 1.0.63: bam o trong khung 'Kem mon do' DUNG 1 LAN bang el.click() (selClick) thay uiClick (uiClick gui nhieu su kien va bam ca o cha co data-id/onclick -> o co the bat/tat, chon mon sau lam bo chon mon truoc). Mon can gui ma game co dau chon nhung o chua duoc chon -> moi bam them bang uiClick. Bo chon / chon lai cung dung selClick.
+- Test mock (13 An Bang + 2 do khac): thu 1 = 10 mon, thu 2 = 3 mon. Can log [Thu] that ('Kiem tra o da chon: game dang tich X/N').
