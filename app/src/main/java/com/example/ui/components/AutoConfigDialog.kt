@@ -86,6 +86,7 @@ fun AutoConfigDialog(
 
     var k2kText by remember(tabIndex) { mutableStateOf(currentConfig.k2k.toString()) }
     var lbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.lbMua.toString()) }
+    var stMinLvText by remember(tabIndex) { mutableStateOf(currentConfig.stMinLv.toString()) }
     var knbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.knbMua.toString()) }
     var knbGiuText by remember(tabIndex) { mutableStateOf(currentConfig.knbGiu.toString()) }
     var mailHourText by remember(tabIndex) { mutableStateOf(currentConfig.mailHour.toString()) }
@@ -105,6 +106,7 @@ fun AutoConfigDialog(
     fun buildDraftConfig(): AutoConfig = draft.copy(
         k2k = parseClamped(k2kText, AutoConfig.K2K_MAX),
         lbMua = parseClamped(lbMuaText, AutoConfig.LB_MUA_MAX),
+        stMinLv = parseClamped(stMinLvText, 300),
         knbMua = parseClamped(knbMuaText, AutoConfig.KNB_MUA_MAX),
         knbGiu = parseClamped(knbGiuText, AutoConfig.KNB_GIU_MAX),
         mailHour = parseClamped(mailHourText, 23),
@@ -873,6 +875,14 @@ fun AutoConfigDialog(
                         max = AutoConfig.LB_MUA_MAX,
                         testTag = "auto_num_lbMua"
                     ) { lbMuaText = it }
+
+                    AutoNumberRow(
+                        label = "Săn Sát Thủ từ cấp",
+                        value = stMinLvText,
+                        suffix = "(0 = mọi cấp; dưới cấp này auto tắt \"Tự gọi Sát Thủ\" của game)",
+                        max = 300,
+                        testTag = "auto_num_stMinLv"
+                    ) { stMinLvText = it }
 
                     AutoNumberRow(
                         label = "Mua Kim Nguyên Bảo ở Kỳ Trân Các",

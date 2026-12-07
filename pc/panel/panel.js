@@ -235,6 +235,7 @@
     c = card('Mua / đổi mỗi ngày');
     c.appendChild(grid([mkNum('Đổi KNB → KNB khóa tối đa', 'k2k', 'KNB/ngày (0 = không đổi)', 100000),
       mkNum('Mua Lệnh Bài Sát Thủ', 'lbMua', 'cái/ngày (0 = không mua)', 100),
+      mkNum('Săn Sát Thủ từ cấp', 'stMinLv', '0 = mọi cấp; dưới cấp này tắt Tự gọi Sát Thủ', 300),
       mkNum('Mua Kim Nguyên Bảo ở Kỳ Trân Các', 'knbMua', 'KNB/ngày (tối đa 1000)', 1000),
       mkNum('Giữ lại ít nhất', 'knbGiu', 'lượng', 10000000)]));
     p.appendChild(c);
