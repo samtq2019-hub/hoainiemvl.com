@@ -2,7 +2,7 @@
 ## On dinh - da chay tot tren mobile
 - Mua do Bang (muaVatPhamBangHoi) + Cong hien: mobile OK (user xac nhan 07/12). Chi moi noi thoi gian cho (4s) + fallback; KHONG doi logic doc the/nut.
 - Gui thu / mo goi / hong bao / party invite / Discord / CS-phai: da duyet, khong dong.
-- MO GOI MANH (goiMoRun: mo Hanh trang tab inv, 'Mo rong' ruong, trang da mo khoa, nhan dien anh o, chi bam 'Mo goi'): user XAC NHAN TEST OK tren MOBILE 08/12 00:45 (ban 1.0.62-1.0.75). DONG LAI - KHONG SUA nua. PC chua test.
+- MO GOI MANH (goiMoRun: mo Hanh trang tab inv, 'Mo rong' ruong, trang da mo khoa, nhan dien anh o, chi bam 'Mo goi'): user XAC NHAN TEST OK tren MOBILE 08/12 00:45 (ban 1.0.62-1.0.75); XAC NHAN LAI 08/12 06:22 voi ban 1.0.84 (quet du 240 o: ruong chinh + 3 trang mo rong). DONG LAI - KHONG SUA nua. PC: dang cho test (1.0.83 luoi theo hinh dang + cua so Mo rong ruong rieng).
 - LAY GOI MANH TRONG LO REN (mailPackFragments: Lo Hoang Kim -> dong goi manh truoc khi gui thu): user XAC NHAN TEST OK tren MOBILE 08/12 01:38 (ban 1.0.80). DONG LAI - KHONG SUA nua. PC chua test.
 - GUI THU (chon toi 10 mon/thu theo danh sach 'Dang chon', bam xac nhan hop dai, KNB): user XAC NHAN TEST OK tren MOBILE 08/12 01:53 (ban 1.0.80). DONG LAI - KHONG SUA nua. PC chua test.
 ## Da sua 1.0.32 (vlmauto-158) - can theo doi log
