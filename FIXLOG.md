@@ -204,3 +204,5 @@
 - Mobile: BO che do thu nho '4 Doc' / '2x2' (mac dinh khi mo app la 4 Doc -> 4 cot hep, game khong vao duoc, loan man hinh). MainViewModel mac dinh + luon SINGLE_TAB; go nut 4 Doc/2x2 trong Dieu khien nhanh va menu VIEW; nut VIEW chi con 1 Tab.
 ## 1.0.72
 - User: 'thu nho' KHONG phai che do 4 Doc / 2x2 -> GO thay doi giao dien cua 1.0.71 (tra MainViewModel, ControlSheet, HeaderBar ve nhu 1.0.70: mac dinh 4 Doc, giu nut 4 Doc/2x2/1 Tab). Script giu nguyen (vlmauto-197).
+## 1.0.73 (vlmauto-198)
+- User chon: bo 'Auto tu dong bang' (ThuGon=60s: closeStaleModalIfNeeded dong bang game dang mo sau 60s khong thao tac -> loan man hinh). getIdleCollapseMs() luon 0; cfg idleCollapseSec ep 0 (JS DEF + setCfg); Kotlin IDLE_COLLAPSE_DEFAULT_SEC = 0. Log 'Luu & quet ngay' se ghi ThuGon=Tat. Cac buoc auto tu mo bang (thu, tui, KTC...) van tu dong lai bang cua chinh no.

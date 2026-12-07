@@ -260,7 +260,7 @@ data class AutoConfig(
         const val THAP_MODE_ORBIT = "ORBIT"
         const val THAP_MODE_NORMAL = "NORMAL"
 
-        const val IDLE_COLLAPSE_DEFAULT_SEC = 60
+        const val IDLE_COLLAPSE_DEFAULT_SEC = 0   // user 07/12: bo tu dong dong bang game (gay loan man hinh)
         val IDLE_COLLAPSE_OPTIONS: List<Pair<Int, String>> = listOf(
             0 to "Tắt",
             30 to "30s",
@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-197"
+        const val SCRIPT_VER = "vlmauto-198"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1105,7 +1105,7 @@ class GameAutoPilot(
 
   var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, bossTuan: false, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, stMinLv: 0, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
-    ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 60 };
+    ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 0 };
 
   var A = {
     cfg: Object.assign({}, DEF, CFG0 || {}),
@@ -1551,7 +1551,7 @@ class GameAutoPilot(
       A.cfg.thapMainSkill = String(A.cfg.thapMainSkill || '').trim();
       A.cfgInited = true;
       var rawIdle = (c && typeof c.idleCollapseSec === 'number') ? (c.idleCollapseSec | 0) : (typeof A.cfg.idleCollapseSec === 'number' ? (A.cfg.idleCollapseSec | 0) : 60);
-      A.cfg.idleCollapseSec = (rawIdle === 0 || rawIdle === 30 || rawIdle === 60 || rawIdle === 120 || rawIdle === 300) ? rawIdle : 60;
+      A.cfg.idleCollapseSec = 0;   // da bo tinh nang tu dong dong bang
     } catch (e) {}
     if (!imm && typeof t === 'number' && t > A.touchK) A.touchK = t;
     if (!A.cfg.on || A.cfg.thapAfterMode !== 'ORBIT' || (!A.cfg.thapNeDon && !(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm))) {
@@ -1957,6 +1957,7 @@ class GameAutoPilot(
   }
 
   function getIdleCollapseMs() {
+    return 0;   // user 07/12: TAT han 'tu dong dong bang ton dong' (ThuGon) - nguoi dung tu dong bang
     var sec = (A.cfg && typeof A.cfg.idleCollapseSec === 'number') ? (A.cfg.idleCollapseSec | 0) : 60;
     if (sec <= 0) return 0;
     if (sec < 15) sec = 15;
