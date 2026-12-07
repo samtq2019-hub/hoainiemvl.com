@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-183"
+        const val SCRIPT_VER = "vlmauto-184"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9209,10 +9209,16 @@ class GameAutoPilot(
       if (!extRoot) {
         var moRong = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
         if (!moRong) break;
-        uiClick(moRong);
+        // Chi bam khi CHUA thay phan "Mo rong ruong" (da mo san thi khong bam -> tranh bam lai lam dong mat).
+        // "Mo rong" la nut bat/tat: bam xong ma van khong thay (vd lan bam vua roi lai dong) -> bam lai 1 lan nua.
+        try { moRong.click(); } catch (eMr) { uiClick(moRong); }
         await sleep(700);
         extRoot = await uiWait(findExtRoot, 2000, 150);
-        if (!extRoot) { note('[MoTui] Da bam "Mo rong" nhung khong thay phan "Mo rong ruong"'); break; }
+        if (!extRoot) {
+          var moRong2 = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
+          if (moRong2) { try { moRong2.click(); } catch (eMr2) { uiClick(moRong2); } await sleep(700); extRoot = await uiWait(findExtRoot, 2000, 150); }
+        }
+        if (!extRoot) { note('[MoTui] Da bam "Mo rong" (2 lan) nhung khong thay phan "Mo rong ruong"'); break; }
       }
       extPages = extPageBtns(extRoot);
       var lockedN = extPages.filter(function (pp) { return pp.locked; }).map(function (pp) { return pp.n; });
