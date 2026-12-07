@@ -295,6 +295,8 @@ let lastRenderSig = '';
 function renderSig() { let s = ''; for (let i = 0; i < nAcc(); i++) s += (alive(i) && needsRender(i)) ? '1' : '0'; return s; }
 function applyLayout() {
   const gb = (gameBounds.width > 10 && gameBounds.height > 10) ? gameBounds : { x: 0, y: 0, width: 1000, height: 700 };
+  let cw = 1280, ch = 820;
+  try { const cb = panel.getContentBounds(); cw = cb.width; ch = cb.height; } catch (e) {}
   lastRenderSig = renderSig();
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) continue;
@@ -303,7 +305,9 @@ function applyLayout() {
     try {
       if (show) { v.setBounds(gameBounds); v.setVisible(true); }
       // Acc khong dang xem van phai "dang hien" (dat ngoai man hinh, giam FPS) de game tiep tuc chay (chuyen map, hoi sinh...) — neu an han thi Chromium dung ve hinh va game dung hinh den khi bam chuot vao
-      else if (needsRender(i) || ((config.hide || {}).keepBgRender !== false)) { v.setBounds({ x: -(gb.width + 400), y: gb.y, width: gb.width, height: gb.height }); v.setVisible(true); }
+      // Acc nen: dat ra ngoai HAN cua so thi vai phut sau Chromium ha con ~1 khung/giay (do duoc) -> nhan vat dung.
+      // Nay de DUNG 1 diem anh cua acc nen nam trong goc duoi-phai cua so (gan nhu khong thay) de van duoc coi la dang hien.
+      else if (needsRender(i) || ((config.hide || {}).keepBgRender !== false)) { v.setBounds({ x: cw - 1, y: ch - 1, width: gb.width, height: gb.height }); v.setVisible(true); }
       else { v.setVisible(false); }
     } catch (e) {}
   }
@@ -601,6 +605,10 @@ function createPanel() {
     setTimeout(() => { try { if (panel && !panel.isDestroyed()) panel.reload(); } catch (e) {} }, 800);
   });
   panel.on('unresponsive', () => addLog(-1, 'Bang dieu khien khong phan hoi (treo)'));
+  // Doi kich thuoc cua so -> dat lai acc nen dung goc duoi-phai (1 diem anh trong cua so)
+  let rzT = null;
+  const relayout = () => { clearTimeout(rzT); rzT = setTimeout(() => { try { applyLayout(); } catch (e) {} }, 150); };
+  panel.on('resize', relayout); panel.on('maximize', relayout); panel.on('unmaximize', relayout);
   panel.on('responsive', () => addLog(-1, 'Bang dieu khien phan hoi lai'));
   // Thu nho: Windows dung ve CA cua so khi thu nho that (do duoc 0-1 khung/giay -> nhan vat dung im).
   // Cach cu "thu nho gia" (build 67-68) lam cua so trang xoa -> BO. Nay: thu nho = chuyen sang che do "An game" san co

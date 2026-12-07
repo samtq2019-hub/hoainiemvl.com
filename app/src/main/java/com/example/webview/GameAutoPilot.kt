@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-174"
+        const val SCRIPT_VER = "vlmauto-175"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -8923,11 +8923,26 @@ class GameAutoPilot(
     if ((A.phaiTry | 0) >= 3) return;
     if (!ranh() || isModalLocked()) return;
     if (!ready('phai_read', 5 * 60000)) return;
+    // PC: bang Nhan vat la cua so noi trong trang (khong phai #modal) -> tim khung nho nhat co "Tiem nang" + "Suc manh"/"Thuoc tinh"
+    var charRoot = function () {
+      var md = uiModalRoot();
+      if (md) return md;
+      var best = null, bestLen = 1e9, ds = document.querySelectorAll('div, section');
+      for (var di = 0; di < Math.min(ds.length, 3000); di++) {
+        var d = ds[di];
+        if (d.closest && d.closest('#chatLines, #u20lines, #logBox, #u20log')) continue;
+        var t = d.textContent || '';
+        if (t.length > 6000 || t.length >= bestLen) continue;
+        var n = uiNorm(t);
+        if (n.indexOf('tiem nang') >= 0 && (n.indexOf('suc manh') >= 0 || n.indexOf('thuoc tinh') >= 0) && isVis(d)) { best = d; bestLen = t.length; }
+      }
+      return best;
+    };
     lockModal(30000);
     stealthObj().enter();
     try {
       if (await uiOpenNav('nhan vat')) {
-        var r = await uiWait(uiModalRoot, 2200, 120);
+        var r = await uiWait(charRoot, 2200, 120);
         var tx = r ? String(r.textContent || '') : '';
         var f2 = phaiDetect(tx);
         var mCs = /(^| )cs (\d+)( |$)/.exec(uiNorm(tx));
@@ -8941,7 +8956,7 @@ class GameAutoPilot(
           if (tbTab) {
             try { tbTab.click(); } catch (eTb) {}
             await sleep(600);
-            var r2 = uiModalRoot() || r;
+            var r2 = charRoot() || r;
             var tx2 = String(r2.textContent || '');
             if (!f2) f2 = phaiDetect(tx2);
             if (!mCs) mCs = /(^| )cs (\d+)( |$)/.exec(uiNorm(tx2));

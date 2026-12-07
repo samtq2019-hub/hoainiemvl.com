@@ -107,3 +107,8 @@
 ## PC: thu nho -> khay he thong (07/12 15:25)
 - User xac nhan: trang xoa xay ra khi thu nho xuong taskbar vai phut roi mo lai (build 67-68, 'thu nho gia'). Da BO han code thu nho gia (pseudoMin/pseudoRestore).
 - Thay bang: panel.on('minimize') -> luu getNormalBounds, opacity 0, restore, setHidden(true, true) = che do 'An game' san co (do 30 khung/giay, on dinh) + bieu tuong khay; ep kieu khay ke ca khi hide.mode='dim' (minTrayMode). Hien lai: bam bieu tuong khay / phim tat (setHidden(false)). Tat bang config.hide.minToTray=false. meterState 'thunho' khi minTrayMode && hidden. setHidden bo qua kiem tra hotkey khi den tu thu nho (da co khay de hien lai).
+
+## 1.0.49 (vlmauto-175) + PC
+- So do (log 15:24-15:33, build 69-70): acc nen luc dau 50 khung/giay roi tut 1; AN GAME cung 1 (ca 2 acc, 6 phut); hien lai van 1. Acc DANG XEM (nam trong cua so) luon du. => Nguyen nhan: acc nen bi dat HOAN TOAN ngoai cua so (x=-(rong+400)) -> Chromium ha con ~1 khung/giay sau vai phut.
+- PC applyLayout: acc nen dat tai (cw-1, ch-1) cua noi dung cua so -> DUNG 1 diem anh nam trong goc duoi-phai (gan nhu khong thay), de van duoc coi la dang hien. An game (cua so -32000, opacity 0) van giu toa do trong cua so. panel resize/maximize/unmaximize -> applyLayout (150ms).
+- [Phai] PC: bang Nhan vat la cua so noi, khong phai #modal -> charRoot(): #modal, hoac div nho nhat co 'Tiem nang' + 'Suc manh'/'Thuoc tinh' (bo qua khung chat). Test mock PC: chon icon thu 1 theo thu tu, doc 'Vo Mon Phai', khong lan ten phai trong chat.
