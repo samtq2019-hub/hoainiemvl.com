@@ -141,3 +141,7 @@
 ## 1.0.55 (vlmauto-181)
 - User bat CHI Leo Thap (thapNeDon) + Sat Thu: chay 1 tran ST roi dang danh do nhay vao Thap. Nguyen nhan: forceOnlyTower -> want luon 'tower', bo qua stCon; ST chi chay nho game tu goi (Tro thu), ke ca giua 2 dot I.sat=false la bi keo ve Thap. Sua: forceOnlyTower && stCon (con Lenh Bai) -> want 'quest' (chay Sat Thu truoc), het Lenh Bai -> 'tower'. Giu tran ST (satDropAt/satKillAt) giu nguyen. Log '[ST] Chi Leo Thap + Sat Thu: con N Lenh Bai -> chay Sat Thu truoc...' 10p/lan.
 - Thu tu khi KHONG chi Leo Thap (khong doi): Da Tau -> Pho Ban -> Phong Lang Do / Sat Thu -> (sau hoat dong) Luyen Cong / Leo Thap.
+
+## 1.0.56 (vlmauto-182)
+- User chot: 'CHI Leo Thap' = chi Thap, bo qua MOI hoat dong (ke ca Sat Thu); bo tich moi lam hoat dong roi vao Thap. GO thay doi 1.0.55 (want luon 'tower' khi forceOnlyTower).
+- Nguyen nhan dang o Thap bi keo di danh Sat Thu: troThu() return som khi thapNeDon nen KHONG tat Tro thu da bat truoc do -> game tu goi Sat Thu / tu lam Da Tau. Nay: thapNeDon + (autoSt || dt.auto || autoLdt) -> api troThu tat het (dt/ldt/st), 2p/lan, log '[Thap] CHI Leo Thap: yeu cau game TAT Tro thu ...'. muaLb bo qua khi thapNeDon. Boss Tuan tu dong bo qua khi thapNeDon (btWantNow + bossTuanTick); bam 'Danh ngay' van danh. Tran Sat Thu dang danh do van giu toi khi ha boss (satDropAt) roi moi ve Thap.

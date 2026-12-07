@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-181"
+        const val SCRIPT_VER = "vlmauto-182"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -2542,8 +2542,17 @@ class GameAutoPilot(
   }
 
   async function troThu(I) {
-    if (A.cfg.thapNeDon) return;
     var dt = I.dt || {};
+    if (A.cfg.thapNeDon) {
+      // CHI Leo Thap: game khong duoc tu goi Sat Thu / tu lam Da Tau (truoc day van bat -> dang o Thap bi keo di danh Sat Thu)
+      if ((I.autoSt || dt.auto || I.autoLdt) && ready('tt_off_thap', 120000)) {
+        var rT = await api('troThu', { dt: false, ldt: false, st: false, off: true, tat: ['dt', 'ldt', 'st'] });
+        var dT = '';
+        try { dT = JSON.stringify(rT || {}).slice(0, 160); } catch (eJ0) {}
+        note('[Thap] CHI Leo Thap: yeu cau game TAT Tro thu (tu goi Sat Thu=' + (I.autoSt ? 1 : 0) + ', Da Tau=' + ((dt.auto || I.autoLdt) ? 1 : 0) + '); phan hoi: ' + dT);
+      }
+      return;
+    }
     // Tat Da Tau trong cai dat auto nhung Tro thu cua game van dang tu lam Da Tau -> yeu cau game TAT di (thu nhieu ten truong, ghi log ket qua de doi chieu)
     if (!A.cfg.dt && (dt.auto || I.autoLdt) && ready('tt_off', 120000)) {
       var rOff = await api('troThu', { dt: false, ldt: false, st: !!A.cfg.st, off: true, tat: ['dt', 'ldt'] });
@@ -4125,6 +4134,7 @@ class GameAutoPilot(
     }
   }
   async function muaLb(I) {
+    if (A.cfg.thapNeDon) return;   // CHI Leo Thap: khong lam Sat Thu nen khong mua Lenh Bai
     var cap = A.cfg.lbMua | 0;
     if (!A.cfg.st || cap <= 0 || (I.lb | 0) > 0 || (I.lvl | 0) < 20 || !ready('lb', 3 * 60000)) return;
     var n = Math.min(10, cap - dayGet('lb'), Math.max(0, (I.lbMax | 0) - (I.lbMua | 0)));
@@ -7698,12 +7708,11 @@ class GameAutoPilot(
 
     // Thu tu: Neu Chi Leo Thap -> 'tower'.
     // Nguoc lai: (1) Da Tau -> (2) Pho Ban -> (3) Phong Lang Do -> (4) Sat Thu; roi  -> (3) Luyen Cong hoac Leo Thap
-    // Chi Leo Thap + co tich Sat Thu: chay Sat Thu TRUOC (con Lenh Bai), het Lenh Bai moi vao Thap.
-    // Truoc day Chi Leo Thap luon ve Thap -> dang danh Sat Thu do (game tu goi) bi keo ve Thap giua tran.
-    var onlyTowerSt = !!(forceOnlyTower && stCon);
-    if (onlyTowerSt && ready('only_tower_st_note', 600000)) note('[ST] Chi Leo Thap + Sat Thu: con ' + (I.lb | 0) + ' Lenh Bai -> chay Sat Thu truoc, het Lenh Bai moi vao Thap');
+    // CHI Leo Thap = chi Thap, bo qua MOI hoat dong (ke ca Sat Thu; Tro thu cua game cung bi tat o troThu()).
+    // Bo tich thi moi lam hoat dong roi vao Thap theo "sau hoat dong".
+    var onlyTowerSt = false;
     var want = forceOnlyTower
-      ? (onlyTowerSt ? 'quest' : 'tower')
+      ? 'tower'
       : (dtCon
           ? 'quest'
           : (pbCon
@@ -9281,6 +9290,7 @@ class GameAutoPilot(
     var nowAtB = Number(A.cfg.bossTuanNowAt) || 0, seenB = 0;
     try { seenB = parseInt(localStorage.getItem('vlm_auto_btNowSeen') || '0', 10) || 0; } catch (e) {}
     if (A.btForce || (nowAtB > 0 && nowAtB > seenB)) return true;
+    if (A.cfg.thapNeDon) return false;   // CHI Leo Thap: bo qua Boss Tuan tu dong (bam "Danh ngay" van danh)
     return !!(A.cfg.bossTuan && dailyDone && !btWeekDone());
   }
   // Loi 3 lan lien tiep -> tam dung 30 phut de acc quay lai lam viec khac (khong ket mai o Luyen Cong)
@@ -9314,6 +9324,7 @@ class GameAutoPilot(
       return;
     }
     if (!A.dailyDoneNow && !A.btForce) return;
+    if (A.cfg.thapNeDon && !A.btForce) return;
     // Chi danh o che do Luyen Cong (Thap/Pho Ban/Nhiem vu khong co nut Khieu chien). Chuyen che do do ham che do lo (btWantNow).
     var dmB = readDomModeFallback();
     if ((I && (I.dg || I.tower)) || isInTowerNow() || (dmB && dmB !== 'farm')) {
