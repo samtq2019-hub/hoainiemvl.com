@@ -20,6 +20,9 @@ let config = null;
 let panel = null;            // cua so chinh (bang dieu khien + cac tab game ben trong)
 const games = {};            // i -> { view, lastInput }
 let gameBounds = { x: 0, y: 0, width: 0, height: 0 };
+// Tab "Nhieu acc" (luoi): danh sach o {i, x, y, width, height, zoom}; null = khong o che do luoi
+let gridCells = null, gridCover = false;
+const zoomed = {};
 let activeGame = -1;         // acc dang hien trong tab Game (-1 = khong hien)
 let lastInputAll = Date.now();
 let savedPanelBounds = null;
@@ -257,10 +260,11 @@ const meterPrev = {}, meter = {}, meterLogAt = {}, meterLastSt = {};
 function meterState(i) {
   if (hidden) return 'an';
   if (minTrayMode && hidden) return 'thunho';
+  if (gridCells && gridCells.some((c) => c.i === i)) return hidden ? 'an' : 'luoi';
   try { if (panel && !panel.isDestroyed() && panel.isMinimized()) return 'thunho'; } catch (e) {}
   return (i === activeGame && gameBounds.width > 10 && gameBounds.height > 10) ? 'xem' : 'nen';
 }
-const METER_ST_TXT = { xem: 'dang xem', nen: 'chay nen (khong xem)', an: 'an game', thunho: 'cua so thu nho xuong taskbar' };
+const METER_ST_TXT = { xem: 'dang xem', nen: 'chay nen (khong xem)', an: 'an game', thunho: 'cua so thu nho (vao khay)', luoi: 'o luoi Nhieu acc' };
 async function sampleMeter() {
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) { delete meter[i]; delete meterPrev[i]; continue; }
@@ -302,7 +306,16 @@ function applyLayout() {
     if (!alive(i)) continue;
     const v = games[i].view;
     const show = i === activeGame && gameBounds.width > 10 && gameBounds.height > 10;
+    const cell = gridCells ? gridCells.find((c) => c.i === i) : null;
     try {
+      if (cell) {
+        v.setBounds({ x: Math.round(cell.x), y: Math.round(cell.y), width: Math.max(10, Math.round(cell.width)), height: Math.max(10, Math.round(cell.height)) });
+        v.setVisible(true);
+        const z = Math.max(0.3, Math.min(1, Number(cell.zoom) || 1));
+        if (zoomed[i] !== z) { zoomed[i] = z; try { v.webContents.setZoomFactor(z); } catch (eZ) {} }
+        continue;
+      }
+      if (zoomed[i] && zoomed[i] !== 1) { zoomed[i] = 1; try { v.webContents.setZoomFactor(1); } catch (eZ1) {} }
       if (show) { v.setBounds(gameBounds); v.setVisible(true); }
       // Acc khong dang xem van phai "dang hien" (dat ngoai man hinh, giam FPS) de game tiep tuc chay (chuyen map, hoi sinh...) — neu an han thi Chromium dung ve hinh va game dung hinh den khi bam chuot vao
       // Acc nen: dat ra ngoai HAN cua so thi vai phut sau Chromium ha con ~1 khung/giay (do duoc) -> nhan vat dung.
@@ -548,7 +561,7 @@ setInterval(() => {
 }, 2000);
 
 // ---------- dinh ky: giu auto + dang nhap + qua ngay moi ----------
-setInterval(() => { for (let i = 0; i < nAcc(); i++) ensureInjected(i); }, 20000);
+setInterval(() => { for (let i = 0; i < nAcc(); i++) { ensureInjected(i); if (gridCells) applyGridCover(i); } }, 20000);
 setInterval(() => { for (let i = 0; i < nAcc(); i++) loginStep(i); }, 5000);
 let lastMid = '', lastNew = '';
 setInterval(() => {
@@ -649,6 +662,23 @@ ipcMain.handle('p:layout', (e, d) => {
   return true;
 });
 ipcMain.handle('p:hide', () => { setHidden(!hidden); return hidden; });
+ipcMain.handle('p:grid', (e, d) => {
+  if (d && Array.isArray(d.cells)) { gridCells = d.cells.map((c) => ({ i: c.i | 0, x: +c.x || 0, y: +c.y || 0, width: +c.width || 0, height: +c.height || 0, zoom: +c.zoom || 1 })); gridCover = !!d.cover; }
+  else { gridCells = null; gridCover = false; }
+  applyLayout();
+  for (let i = 0; i < nAcc(); i++) applyGridCover(i);
+  return true;
+});
+// "Che o": lop den chi de che (khong bat chuot, khong doi cach game chay), re chuot vao trang thi tu an
+const COVER_CSS = '#__vlmCov{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483647;pointer-events:none}html:hover #__vlmCov{display:none}';
+function applyGridCover(i) {
+  if (!alive(i)) return;
+  const on = !!(gridCells && gridCover && gridCells.some((c) => c.i === i));
+  runJs(i, "(function(){try{var s=document.getElementById('__vlmCovS'),d=document.getElementById('__vlmCov');" +
+    (on ? "if(!s){s=document.createElement('style');s.id='__vlmCovS';s.textContent=" + JSON.stringify(COVER_CSS) + ";(document.head||document.documentElement).appendChild(s);}" +
+          "if(!d){d=document.createElement('div');d.id='__vlmCov';(document.body||document.documentElement).appendChild(d);}"
+        : "if(s)s.remove();if(d)d.remove();") + "}catch(e){}})();");
+}
 
 // ---------- khoi dong ----------
 function createPanel() {

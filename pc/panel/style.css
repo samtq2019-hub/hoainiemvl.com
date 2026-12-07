@@ -110,3 +110,16 @@ img.th{width:132px;height:74px;object-fit:cover;border-radius:6px;background:#0b
 .switch{display:inline-flex;align-items:center;gap:8px}
 .nbadge{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;text-align:center}
 .nbadge[hidden]{display:none}
+/* Tab Nhieu acc (luoi) */
+.pane.gridpane.on{display:flex;flex-direction:column}
+.gridbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line,#243041);flex-wrap:wrap}
+.gridbar .btn.sm.on{background:linear-gradient(180deg,#f6c565,var(--ac2,#e0a43a));color:#1b1204}
+.gridbar label{display:flex;gap:6px;align-items:center;cursor:pointer;margin-left:10px}
+.gridbar .hint{margin-left:auto}
+.gridhost{flex:1;position:relative;min-height:0;background:#05080c}
+.gcell{position:absolute;border:1px solid #2a3442;border-radius:8px;overflow:hidden;background:#000}
+.gcell .ghead{height:24px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#121a24;font-size:12px;white-space:nowrap;overflow:hidden}
+.gcell .ghead b{overflow:hidden;text-overflow:ellipsis}
+.gcell .ghead .btn{margin-left:auto;padding:1px 8px;font-size:11px}
+.gcell .gbody{position:absolute;left:0;right:0;top:24px;bottom:0;display:flex;align-items:center;justify-content:center;color:#5b6b7f;font-size:12px}
+.gempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a97a8}

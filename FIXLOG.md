@@ -246,3 +246,9 @@
 ## 1.0.84 (vlmauto-208)
 - User: tui 240 o = ruong chinh 60 + 3 trang ruong mo rong x 60; log mobile 02:14 'Quet 120 o / 3 trang' + 'Ruong mo rong: bo qua trang chua mo khoa 1' -> trang 1 bi coi la KHOA, khong quet. Nguyen nhan: extPageBtns nhan chu bat dau bang so (vd '10', '12' gan khung) la nut trang 1 va 'dai hon 1 ky tu' -> khoa, roi bo qua nut '1' that (seen). Sua: chi nhan nut dang dung '1'..'9' (co the kem 🔒); khoa = co 🔒 hoac class/html co lock/khoa. (Muc mo goi manh dang On dinh: user yeu cau bo sung.)
 - Test: mock co chu '10','12' canh thanh trang -> van quet trang 1; goi5/6/7 7/7; goipc 4/4.
+## 1.0.85 - PC tab "Nhieu acc" (luoi) - y tuong user 07/12 (DOI_CHIEU_MOBILE_PC.md muc 4)
+- panel: tab '🧩 Nhieu acc': chon 2 o / 4 o / 6 o / Doc 4 cot (giong dien thoai), nhieu acc hon so o -> nut ◀ ▶ chuyen trang. Moi o: thanh tieu de (ten acc, cap/phai, nut 'Mo riêng' -> mo acc do o tab Game de choi tay) + game that cua acc (BrowserView dat dung vao o). Bam truc tiep vao o de choi tay. Luu lua chon (localStorage panel vlm_grid_mode / vlm_grid_cover).
+- He so thu nho: o ngang ~ man PC 1100x700, o doc ~ man dien thoai 420x800 (0.3-1). Roi tab / an game -> setGrid(null): tra ve 100%, acc nen nhu cu.
+- 'Che o' (cong tac, mac dinh TAT, nho lua chon): phu lop den trong trang game (pointer-events:none, html:hover thi an) -> re chuot vao o moi hien hinh. KHONG ha FPS, khong doi cach game chay. Muc dich: kin dao o van phong.
+- main.js: p:grid (o + zoom), applyLayout uu tien o luoi, meterState 'luoi', applyGridCover dinh ky 20s. Script auto khong doi (vlmauto-208).
+- Test: panel voi API gia: 5 acc (4 dang mo) -> 4 o dung vi tri; Doc 4 cot zoom 0.59; Che o bat; 2 o -> 2 trang; roi tab -> tat luoi.

@@ -29,6 +29,80 @@
     if (key === lastLay) return; lastLay = key;
     API.setLayout(r);
   }
+  // ===== Tab "Nhieu acc": luoi 2 / 4 / 6 o hoac 4 cot doc (giong dien thoai) =====
+  var GRID_MODES = [['2', '2 ô', 2, 1], ['4', '4 ô', 2, 2], ['6', '6 ô', 3, 2], ['doc', 'Dọc 4 cột', 4, 1]];
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  var GR = { mode: lsGet('vlm_grid_mode', '4'), cover: lsGet('vlm_grid_cover', '0') === '1', page: 0, last: '' };
+  function gridMode() { for (var k = 0; k < GRID_MODES.length; k++) if (GRID_MODES[k][0] === GR.mode) return GRID_MODES[k]; return GRID_MODES[1]; }
+  function gridAccs() { var out = []; if (!S.config) return out; S.config.accounts.forEach(function (a, i) { if (S.running[i]) out.push(i); }); return out; }
+  function renderGrid() {
+    var bar = $('#gridBar'), host = $('#gridHost'); if (!bar || !host || !S.config) return;
+    var md = gridMode(), per = md[2] * md[3], accs = gridAccs(), pages = Math.max(1, Math.ceil(accs.length / per));
+    if (GR.page >= pages) GR.page = pages - 1;
+    bar.innerHTML = '';
+    GRID_MODES.forEach(function (m) {
+      var b = el('button', 'btn sm' + (m[0] === GR.mode ? ' on' : ''), m[1]);
+      b.onclick = function () { GR.mode = m[0]; GR.page = 0; lsSet('vlm_grid_mode', m[0]); renderGrid(); };
+      bar.appendChild(b);
+    });
+    if (pages > 1) {
+      var pv = el('button', 'btn sm', '◀'); pv.onclick = function () { GR.page = (GR.page - 1 + pages) % pages; renderGrid(); };
+      var nx = el('button', 'btn sm', '▶'); nx.onclick = function () { GR.page = (GR.page + 1) % pages; renderGrid(); };
+      bar.appendChild(pv); bar.appendChild(el('span', 'hint', 'Trang ' + (GR.page + 1) + '/' + pages)); bar.appendChild(nx);
+    }
+    var lb = el('label', ''); var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = GR.cover;
+    cb.onchange = function () { GR.cover = cb.checked; lsSet('vlm_grid_cover', GR.cover ? '1' : '0'); GR.last = ''; reportGrid(); toast(GR.cover ? 'Đã bật Che ô: rê chuột vào ô mới hiện hình' : 'Đã tắt Che ô'); };
+    lb.appendChild(cb); lb.appendChild(el('span', '', '🕶 Che ô (rê chuột mới hiện)')); bar.appendChild(lb);
+    bar.appendChild(el('span', 'hint', 'Bấm trực tiếp vào ô để chơi tay · "Mở riêng" = xem to ở tab Game'));
+    host.innerHTML = '';
+    var show = accs.slice(GR.page * per, GR.page * per + per);
+    if (!show.length) {
+      var em = el('div', 'gempty', 'Chưa có acc nào đang mở game. Mở game ở cột trái (▶ Mở game), acc sẽ tự hiện vào lưới.');
+      host.appendChild(em); GR.cells = []; reportGrid(); return;
+    }
+    GR.cells = show;
+    show.forEach(function (i, k) {
+      var a = S.config.accounts[i] || {};
+      var c = el('div', 'gcell'); c.dataset.i = String(i); c.dataset.k = String(k);
+      var hd = el('div', 'ghead');
+      hd.appendChild(el('b', '', esc(a.name || ('Acc ' + (i + 1)))));
+      var sub = ''; try { sub = lvText(i) || ''; } catch (eLv) {}
+      if (sub) hd.appendChild(el('span', 'hint', esc(sub)));
+      var op = el('button', 'btn sm', 'Mở riêng'); op.onclick = function () { S.sel = i; showTab('game'); renderSide(); };
+      hd.appendChild(op);
+      c.appendChild(hd); c.appendChild(el('div', 'gbody', 'Đang tải game…'));
+      host.appendChild(c);
+    });
+    layoutGridCells();
+  }
+  function layoutGridCells() {
+    var host = $('#gridHost'); if (!host) return;
+    var md = gridMode(), cols = md[2], rows = md[3], gap = 6;
+    var W = host.clientWidth, H = host.clientHeight;
+    var cw = (W - gap * (cols + 1)) / cols, ch = (H - gap * (rows + 1)) / rows;
+    Array.prototype.forEach.call(host.querySelectorAll('.gcell'), function (c) {
+      var k = +c.dataset.k, col = k % cols, row = Math.floor(k / cols);
+      c.style.left = (gap + col * (cw + gap)) + 'px'; c.style.top = (gap + row * (ch + gap)) + 'px';
+      c.style.width = cw + 'px'; c.style.height = ch + 'px';
+    });
+    reportGrid();
+  }
+  function reportGrid() {
+    if (!API.setGrid) return;
+    if (S.tab !== 'grid' || S.hidden) { if (GR.last !== 'off') { GR.last = 'off'; API.setGrid(null); } return; }
+    var host = $('#gridHost'), md = gridMode(), out = [];
+    Array.prototype.forEach.call(host ? host.querySelectorAll('.gcell') : [], function (c) {
+      var i = +c.dataset.i, b = c.querySelector('.gbody').getBoundingClientRect();
+      if (b.width < 20 || b.height < 20) return;
+      // He so thu nho: o ngang ~ man PC 1100x700; o doc ~ man dien thoai 420x800
+      var z = md[0] === 'doc' ? Math.min(1, b.width / 420, b.height / 800) : Math.min(1, b.width / 1100, b.height / 700);
+      out.push({ i: i, x: b.left, y: b.top, width: b.width, height: b.height, zoom: Math.max(0.3, Math.round(z * 100) / 100) });
+    });
+    var key = JSON.stringify(out) + (GR.cover ? 'c' : '');
+    if (key === GR.last) return; GR.last = key;
+    API.setGrid({ cells: out, cover: GR.cover });
+  }
   function renderGameMsg() {
     var m = $('#gameMsg'); var run = !!S.running[S.sel]; m.style.display = run ? 'none' : 'flex'; m.innerHTML = '';
     if (run) return;
@@ -556,6 +630,7 @@
     if (t === 'ov') renderOverview();
     try { API.setTab(t); } catch (e) {}
     if (t === 'perf') renderPerf();
+    if (t === 'grid') { GR.last = ''; renderGrid(); } else reportGrid();
     renderGameMsg(); lastLay = ''; reportLayout();
   }
   function refresh() {
@@ -644,9 +719,14 @@
       b.classList.toggle('soon', diff <= 600);
     }
     renderBoss(); setInterval(renderBoss, 1000);
-    API.onState(function (d) { S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout(); });
-    window.addEventListener('resize', function () { reportLayout(); });
+    API.onState(function (d) {
+      var oldRun = JSON.stringify(S.running), oldHid = S.hidden;
+      S.running = d.running; S.hidden = d.hidden; S.hotkeyOk = d.hotkeyOk; renderSide(); renderCtl(); renderGameMsg(); renderOverviewSoon(); reportLayout();
+      if (S.tab === 'grid' && (oldRun !== JSON.stringify(S.running) || oldHid !== S.hidden)) { GR.last = ''; renderGrid(); }
+    });
+    window.addEventListener('resize', function () { reportLayout(); if (S.tab === 'grid') layoutGridCells(); });
     try { new ResizeObserver(function () { reportLayout(); }).observe($('#gameHost')); } catch (e) {}
+    try { new ResizeObserver(function () { if (S.tab === 'grid') layoutGridCells(); }).observe($('#gridHost')); } catch (e) {}
     refresh();
     setTimeout(function () {
       if (!S.config) {
