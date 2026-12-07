@@ -369,7 +369,7 @@ fun AutoConfigDialog(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            listOf(0, 90, 120, 150, 160, 180, 200).forEach { lvOpt ->
+                            listOf(0, 100, 120, 140, 150, 160, 170, 180, 200).forEach { lvOpt ->
                                 CraftChip(
                                     text = if (lvOpt == 0) "Mọi cấp" else "Cấp $lvOpt",
                                     selected = stLvNow == lvOpt,
@@ -900,33 +900,6 @@ fun AutoConfigDialog(
                         max = AutoConfig.LB_MUA_MAX,
                         testTag = "auto_num_lbMua"
                     ) { lbMuaText = it }
-                    // Chon nhanh cap (may ao / ban phim so co the khong go duoc vao o)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(0, 100, 120, 140, 150, 160, 170, 180, 200).forEach { lvPick ->
-                            val picked = (stMinLvText.toIntOrNull() ?: 0) == lvPick
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (picked) Color(0xFF8A6D2B) else Color(0xFF1E293B))
-                                    .border(1.dp, if (picked) Color(0xFFE6C67A) else Color(0xFF475569), RoundedCornerShape(6.dp))
-                                    .clickable { stMinLvText = lvPick.toString() }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    .testTag("auto_pick_stMinLv_$lvPick")
-                            ) {
-                                Text(
-                                    text = if (lvPick == 0) "Mọi cấp" else "Cấp $lvPick",
-                                    color = Color.White,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-                    }
 
                     AutoNumberRow(
                         label = "Mua Kim Nguyên Bảo ở Kỳ Trân Các",

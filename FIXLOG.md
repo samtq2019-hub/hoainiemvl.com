@@ -210,3 +210,5 @@
 - User: o 'San Sat Thu tu cap' khong go duoc so (ban phim may ao). Them hang nut chon nhanh duoi o: Moi cap / 100 / 120 / 140 / 150 / 160 / 170 / 180 / 200 (bam la dien vao o, nut dang chon to vang). Bam Luu de ap dung. Script khong doi (vlmauto-198).
 ## 1.0.74
 - Mobile cai dat Auto: user khong go duoc so o 'San Sat Thu tu cap' (o duoi cung) va de quen. Chuyen len NGAY DUOI o tich 'Sat Thu': khi tich Sat Thu hien hang nut chon cap (Moi cap / 90 / 120 / 150 / 160 / 180 / 200), bam chon khong can go so; go o nhap so cu. Script khong doi (vlmauto-198).
+## 1.0.75
+- 2 phien cung lam 1.0.74 (nut chon cap Sat Thu): gop lai. CHI giu hang nut ngay duoi o tich 'Sat Thu' (Moi cap / 100 / 120 / 140 / 150 / 160 / 170 / 180 / 200); bo hang nut thu 2 nam duoi 'Mua Lenh Bai Sat Thu' va o nhap so cu.
