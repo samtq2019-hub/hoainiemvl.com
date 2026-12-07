@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-176"
+        const val SCRIPT_VER = "vlmauto-177"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1460,7 +1460,7 @@ class GameAutoPilot(
     [/^khan/, ['khan']], [/^qua$/, ['qua']], [/^ldt|^k2k/, ['ldt']], [/^pd$/, ['pd_open']], [/^lb/, ['lb']],
     [/^(ttl|tt2|qht)/, ['tt', 'buff_scan_15m']], [/^knb/, ['knb']], [/^theGiaoDich/, ['theGd']],
     [/^doiNguyenLieu|^ev|^hb/, ['evHongBao']], [/^bang/, ['bang_shop']], [/^pb$/, ['pb_probe']], [/^dt$/, ['dt_stall_skip']],
-    [/^bossTuan/, ['boss_tuan']], [/^(farmMap|afterDaily)/, ['select_map', 'select_map_force']]
+    [/^bossTuan/, ['boss_tuan']], [/^(goiMo|hbMo)$/, ['goi_mo']], [/^(farmMap|afterDaily)/, ['select_map', 'select_map_force']]
   ];
   // Doi cac khoa nay thi phai tinh lai che do (Nhiem vu / Pho Ban / Thap / Luyen Cong) ngay
   var CFG_MODE_KEYS = /^(dt|pb|st|pld|thap|thapNeDon|thapNeDonStyle|thapAfterMode|thapMainSkill|afterDaily|farmMap|ldtMua|lbMua)/;
@@ -9086,6 +9086,9 @@ class GameAutoPilot(
       var hasPopup = md ? (!!uiFindBtn(md, ['khoe', 'cho', 'thu'], { maxLen: 8 }) || (t.indexOf('dang co') >= 0 && !!uiFindBtn(md, ['dong'], { maxLen: 8 }))) : false;
       if (hasPopup) nPopup++;
       var allBtn = (wantGoi && md) ? uiFindBtn(md, ['mo goi'], { maxLen: 14 }) : null;
+      if (wantGoi && md && !allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0 && ready('goi_nobtn', 600000)) {
+        note('[MoTui] O ' + (i + 1) + ' la goi manh nhung khong thay nut "Mo goi". Nut dang thay: ' + uiLabelsDump(md, 14));
+      }
       if (allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0) {
         nGoi++;
         var label = uiNorm(allBtn.textContent || '').slice(0, 30);

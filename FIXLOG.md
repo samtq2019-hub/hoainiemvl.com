@@ -118,3 +118,7 @@
 - Mobile: script giam sat (GameScriptInjector) noi ' · CS n' vao chuoi phai khi co (stp.cs/... hoac window.__vlmCsLv) -> thanh ben hien 'Phai: X · CS n | Cap ...' (khong doi model Kotlin).
 - 'Luu: khong co thay doi' toi da 1 lan/phut (PC nap lai script lien tuc sau khi tai lai game).
 - Boss Tuan mobile bao 'Khong mo duoc bang Nhiem vu' (15:12, 15:44): cau bao nay CHI co o ban 1.0.39-1.0.42 -> may (Redfinger) dang chay ban cu, can cap nhat app; ban moi (1.0.43+) da sua mo bang Nhiem vu dang khung.
+
+## 1.0.51 (vlmauto-177)
+- Mo goi manh 'tich roi nhung khong mo' (chua co log): them log '[MoTui] O N la goi manh nhung khong thay nut "Mo goi". Nut dang thay: ...' (10p/lan) de biet nut that cua game. CFG_COOL_MAP: doi goiMo/hbMo -> xoa cooldown goi_mo (tich la quet tui ngay, khong cho 15p).
+- Boss Tuan mobile bao 'khong mo duoc bang Nhiem vu': cau chu cua ban 1.0.39-1.0.42 -> dien thoai user dang ban cu, 1.0.43+ da sua cach mo bang. Chi can cap nhat.
