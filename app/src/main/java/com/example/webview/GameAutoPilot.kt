@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-203"
+        const val SCRIPT_VER = "vlmauto-204"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -8809,8 +8809,10 @@ class GameAutoPilot(
       var el = list[i];
       if (!isVis(el)) continue;
       var t = uiNorm(el.textContent || '');
-      if (!t || t.length > 300) continue;
-      var looksConfirm = /gui [\d ]*knb cho /.test(t) ||
+      // Anh user 01:28: hop xac nhan liet ke ca 10 mon ('Gui 10 mon (An Bang ..., Goi Manh ... x59, ...) + 470k KNB cho X?') dai > 300 ky tu
+      // -> truoc day bo qua, KHONG bam 'Gui' -> thu khong di, thu lai mai. Nay cho toi 2000 ky tu + nhan mau 'gui N mon'.
+      if (!t || t.length > 2000) continue;
+      var looksConfirm = /gui [\d ]*knb cho /.test(t) || (/^gui \d+ mon/.test(t) && t.indexOf(' cho ') >= 0) ||
         (t.indexOf('cho ' + nTo) >= 0 && t.indexOf('gui') >= 0 && /(xac nhan|dong y|huy|khong)/.test(t));
       if (!looksConfirm) continue;
       if (!el.querySelector('button, [role="button"], a, .btn')) continue;
@@ -8842,7 +8844,7 @@ class GameAutoPilot(
       var txt = uiNorm(box.textContent || '').slice(0, 90);
       if (!b.pos) { note('[Thu] Co hop xac nhan "' + txt + '" nhung khong nhan ra nut dong y (cac nut: ' + b.labels + ')'); break; }
       note('[Thu] Hop xac nhan cua game: "' + txt + '" -> bam dong y');
-      uiClick(b.pos);
+      try { b.pos.click(); } catch (eCy) { uiClick(b.pos); }   // bam 1 lan, tranh gui trung
       handled++;
       await sleep(900);
     }
@@ -8865,7 +8867,8 @@ class GameAutoPilot(
         var raw = String(el.textContent || '').trim();
         if (raw.length < 6 || raw.length > 140) continue;
         var t = uiNorm(raw);
-        if (/(the giao dich|khong the gui|khong du|that bai|het han|khong hop le|khong ton tai|loi )/.test(t) && out.indexOf(raw) < 0) out.push(raw);
+        // KHONG dung 'loi ' (khop nham ten mon 'Goi Manh Loi Khung...') / 'the giao dich' tran (ten the trong giao dien)
+        if (/(chua co the giao dich|can the giao dich|the giao dich (da )?het han|khong the gui|khong du|that bai|het han|khong hop le|khong ton tai|bi loi|loi:)/.test(t) && out.indexOf(raw) < 0) out.push(raw);
       }
     } catch (e) {}
     return out.join(' || ');
