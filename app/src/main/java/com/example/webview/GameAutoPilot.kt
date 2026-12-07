@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-192"
+        const val SCRIPT_VER = "vlmauto-193"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -4797,6 +4797,10 @@ class GameAutoPilot(
     if (I && I.dead) return;
     if (!canRunHiddenConsumable()) return;
     if (!ready('theGd', 35000)) return;
+    // Dem so lan thu trong ngay: thu 2 lan van chua xong thi KHONG giu Leo Thap nua (shopTasksPending), van thu lai ngam moi 35s
+    A.theGdTry = (A.theGdTry && A.theGdTry.d === vnTradeDay()) ? A.theGdTry : { d: vnTradeDay(), n: 0 };
+    A.theGdTry.n++;
+    var gdWhy = 'khong ro';
 
     var knbkBefore = (I && typeof I.knbk === 'number') ? (I.knbk | 0) : null;
     lockModal(28000);
@@ -4806,7 +4810,7 @@ class GameAutoPilot(
     var errMsg = '';
     try {
       var md = await moKtc();
-      if (!md) return;
+      if (!md) { gdWhy = 'khong mo duoc Ky Tran Cac'; return; }
       await sleep(220);
 
       // 1. Kỳ Trân Các -> Bảng KNB khóa -> tab Giao dịch -> Thẻ Giao Dịch -> Mua -> nhập 1 -> Mua
@@ -4836,7 +4840,7 @@ class GameAutoPilot(
           }
         }
       }
-      if (!buyBtn) return;
+      if (!buyBtn) { gdWhy = 'khong thay nut Mua The Giao Dich (tab Giao dich)'; return; }
 
       buyBtn.click();
       var qtyInp = null;
@@ -4851,7 +4855,7 @@ class GameAutoPilot(
         fillInp(qtyInp, '1');
         await sleep(100);
         var confirmBuyBtn = findKtcBuyConfirmButton(qtyInp, buyBtn);
-        if (!confirmBuyBtn) return;
+        if (!confirmBuyBtn) { gdWhy = 'khong thay nut xac nhan Mua'; return; }
         confirmBuyBtn.click();
 
         var postEnd = Date.now() + 5000;
@@ -4890,7 +4894,9 @@ class GameAutoPilot(
       await closeModalCleanly(document.getElementById('modal'));
       stealthObj().leave();
       unlockModal();
+      if (!bought && !alreadyBoughtToday && !errMsg && ready('thegd_why', 600000)) note('[TheGD] Chua mua duoc (lan thu ' + A.theGdTry.n + ' hom nay): ' + gdWhy + (A.theGdTry.n >= 2 ? ' -> khong giu Leo Thap cho viec nay nua' : ''));
     }
+    if (errMsg) A.theGdTry.n = Math.max(A.theGdTry.n, 2);
 
     if (alreadyBoughtToday) {
       daySet('theGd', 1);
@@ -7873,6 +7879,8 @@ class GameAutoPilot(
       for (var i = 0; i < rep.todo.length; i++) {
         var nm = rep.todo[i];
         if (!/^(Khan|TheGD|KNB|SuKien|Bang)/.test(nm)) continue;
+        // The Giao Dich da thu 2 lan ma chua mua duoc (thieu KNB khoa / khong thay nut) -> khong chan Leo Thap (log 22:25-22:27: ket o Nhiem Vu)
+        if (nm === 'TheGD' && A.theGdTry && A.theGdTry.d === vnTradeDay() && A.theGdTry.n >= 2) continue;
         if (nm === 'KNB') {
           // Khong du luong de doi du 1 KNB thi coi nhu khong the lam -> khong chan thap
           var vi = viKnb(I);
