@@ -125,3 +125,8 @@
 
 ## PC: trang xoa sau khi an + mat mang (07/12 16:26)
 - User: an game, PC mat mang vai lan -> hien lai bi trang xoa nhu loi cu. Chua co log nguyen nhan (cho dong 'bi sap' / 'khong phan hoi'). Giam nhe: repaintAll() = invalidate bang dieu khien + moi acc, nhich kich thuoc cua so 1px roi tra lai (khi khong phong to), applyLayout. Goi khi hien lai (setHidden(false), sau 350ms) va 1.5s sau khi tien trinh GPU sap (neu dang hien).
+
+## 1.0.52 (vlmauto-178)
+- Mo goi manh van khong mo (log mobile 16:31: 'Quet 60 o (mo goi manh BAT, hong bao TAT): ... 0 o goi, 9 o co popup', KHONG co dong 'khong thay nut Mo goi') -> khung goi manh khong nam trong #modal (uiModalRoot). Sua: neu khong thay 'Mo goi' trong #modal thi tim 'Mo goi' o ca trang, leo len cha (<=6) xem co chu 'manh'+'goi' -> coi la o goi manh; vong lap bam tiep cung tim ngoai #modal. Khong phai loi cheo voi Hong bao (hbMo TAT van khong mo).
+- Chan doan: neu bat mo goi ma khong nhan ra goi nao -> log '[MoTui] Khong nhan ra goi manh. Khung da gap: oN: <chu> [nut]' (toi da 5 khung).
+- Test mock: khung noi ngoai #modal, bam Mo goi (khong bam Mo tat ca) toi khi het goi.

@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-177"
+        const val SCRIPT_VER = "vlmauto-178"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9072,7 +9072,7 @@ class GameAutoPilot(
     if (!(await uiOpenNav('hanh trang'))) { note('[MoTui] Khong mo duoc Hanh trang'); return 0; }
     var cells = await uiWait(function () { var c = mailGridCells(document.body, 8000); return c.length >= 3 ? c : null; }, 3000, 150);
     if (!cells) { note('[MoTui] Khong thay luoi o trong Hanh trang'); return 0; }
-    var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false;
+    var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false, popSeen = [];
     while (i < cells.length && guard++ < 260) {
       if (!document.contains(cells[i])) {
         cells = mailGridCells(document.body, 8000);
@@ -9085,7 +9085,17 @@ class GameAutoPilot(
       var t = md ? uiNorm(md.textContent || '') : '';
       var hasPopup = md ? (!!uiFindBtn(md, ['khoe', 'cho', 'thu'], { maxLen: 8 }) || (t.indexOf('dang co') >= 0 && !!uiFindBtn(md, ['dong'], { maxLen: 8 }))) : false;
       if (hasPopup) nPopup++;
+      if (md && popSeen.length < 5) popSeen.push('o' + (i + 1) + ': ' + t.slice(0, 45) + ' [' + uiLabelsDump(md, 6) + ']');
       var allBtn = (wantGoi && md) ? uiFindBtn(md, ['mo goi'], { maxLen: 14 }) : null;
+      if (wantGoi && !allBtn) {
+        // Khung goi manh co the KHONG nam trong #modal (khung noi rieng) -> tim nut "Mo goi" o ca trang, kiem tra chu "manh" quanh nut
+        var gAny = uiFindBtn(document, ['mo goi'], { maxLen: 14 });
+        if (gAny) {
+          var box = gAny.parentElement, hop = 0, bt = '';
+          while (box && hop++ < 6) { bt = uiNorm(box.textContent || ''); if (bt.indexOf('manh') >= 0 && bt.indexOf('goi') >= 0) break; box = box.parentElement; }
+          if (bt.indexOf('manh') >= 0 && bt.indexOf('goi') >= 0) { allBtn = gAny; md = box; t = bt; }
+        }
+      }
       if (wantGoi && md && !allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0 && ready('goi_nobtn', 600000)) {
         note('[MoTui] O ' + (i + 1) + ' la goi manh nhung khong thay nut "Mo goi". Nut dang thay: ' + uiLabelsDump(md, 14));
       }
@@ -9102,6 +9112,10 @@ class GameAutoPilot(
           var mdN = uiModalRoot();
           var tN = mdN ? uiNorm(mdN.textContent || '') : '';
           allBtn = (mdN && tN.indexOf('manh') >= 0 && tN.indexOf('goi') >= 0) ? uiFindBtn(mdN, ['mo goi'], { maxLen: 14 }) : null;
+          if (!allBtn) {
+            var gN = uiFindBtn(document, ['mo goi'], { maxLen: 14 });
+            if (gN && gN.parentElement && uiNorm((gN.closest('div') || gN.parentElement).parentElement ? (gN.closest('div') || gN.parentElement).parentElement.textContent : '').indexOf('manh') >= 0) allBtn = gN;
+          }
         }
         note('[MoTui] Da bam "' + label + '" (o ' + (i + 1) + ')');
         var mdA = uiModalRoot();
@@ -9138,6 +9152,7 @@ class GameAutoPilot(
       if (hasPopup) { var cx0 = uiFindBtn(md, ['dong'], { maxLen: 8 }); var x = cx0 || document.getElementById('mClose'); if (x) { uiClick(x); await sleep(220); } }
       i++;
     }
+    if (wantGoi && !nGoi && popSeen.length) note('[MoTui] Khong nhan ra goi manh. Khung da gap: ' + popSeen.join(' || ').slice(0, 420));
     note('[MoTui] Quet ' + cells.length + ' o (' + (wantGoi ? 'mo goi manh BAT' : 'mo goi manh TAT') + ', ' + (wantHb ? 'hong bao BAT' : 'hong bao TAT') + '): mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
     return opened + openedHb;
   }
