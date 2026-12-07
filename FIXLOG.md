@@ -3,6 +3,7 @@
 - Mua do Bang (muaVatPhamBangHoi) + Cong hien: mobile OK (user xac nhan 07/12). Chi moi noi thoi gian cho (4s) + fallback; KHONG doi logic doc the/nut.
 - Gui thu / mo goi / hong bao / party invite / Discord / CS-phai: da duyet, khong dong.
 - MO GOI MANH (goiMoRun: mo Hanh trang tab inv, 'Mo rong' ruong, trang da mo khoa, nhan dien anh o, chi bam 'Mo goi'): user XAC NHAN TEST OK tren MOBILE 08/12 00:45 (ban 1.0.62-1.0.75). DONG LAI - KHONG SUA nua. PC chua test.
+- LAY GOI MANH TRONG LO REN (mailPackFragments: Lo Hoang Kim -> dong goi manh truoc khi gui thu): user XAC NHAN TEST OK tren MOBILE 08/12 01:38 (ban 1.0.80). DONG LAI - KHONG SUA nua. PC chua test.
 ## Da sua 1.0.32 (vlmauto-158) - can theo doi log
 - Mo goi manh: chi bam "Mo goi" (game loi "Mo tat ca").
 - DT 0/40 bi coi "xong": dtConfirmedZero khong chot khi ldt=0 nhung today<max va con mua duoc KTC.
@@ -233,3 +234,6 @@
 - Log mobile 01:24-01:29 (1.0.78): CHON DU 10 MON da chay (gui 10 mon: An Bang + Goi Manh x59, x52...). Nhung thu khong di: hop xac nhan cua game 'Gui 10 mon (... ×33) + 470k KNB cho X?' dai > 300 ky tu -> mailFindConfirm bo qua -> KHONG bam 'Gui' -> coi la that bai, thu lai 7 muc KNB (472000, 471940...) roi 'Bam Gui thu nhung khong thay thu di' (52s). Sua: nhan hop xac nhan dai toi 2000 ky tu + mau '^gui N mon ... cho'; bam nut dong y DUNG 1 lan (el.click).
 - mailGameMsg bao loi nham ('Game bao: Goi Manh Loi Khung...' vi khop 'loi ' trong ten mon). Bo 'loi ' va 'the giao dich' tran; chi khop cum bao loi that (chua co/can/het han the giao dich, khong the gui, khong du, that bai, bi loi, loi:).
 - Test mock hop xac nhan dai: thu 1 10 mon + bam Gui, thu 2 3 mon.
+## 1.0.81 (vlmauto-205)
+- User: khong muon phai tu bam de app hoc icon PC; de nghi doi chieu icon ban mobile sang PC. Lam tu dong: navFindByMobileIcon - lay ANH icon (img src / anh nen) cua nut tab kieu dien thoai (#tabs [data-t], co chu 'Hanh trang', 'Bang hoi'...; tren PC van nam AN trong trang) roi tim icon dang HIEN tren man hinh PC co CUNG anh -> bam icon do. Dung trong uiFindNavIcon (truoc buoc bam tab an) va findBangHoiBtn. Log '[Nav] Nhan dien icon "..." bang ANH giong ban dien thoai (...)' 30p/lan. Van giu hoc tu cu bam tay (1.0.79) lam du phong.
+- Test mock: tab an co anh bag/char/guild (img va anh nen) -> tim dung icon PC p2/p1/p3.

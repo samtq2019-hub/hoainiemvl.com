@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-204"
+        const val SCRIPT_VER = "vlmauto-205"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6746,7 +6746,7 @@ class GameAutoPilot(
     var openedMoreBtn = null;
 
     var findBangHoiBtn = function () {
-      try { installNavLearner(); var lb0 = navFindBySig(navLearnGet()['bang hoi']); if (lb0) return lb0; } catch (eLb) {}
+      try { installNavLearner(); var lb0 = navFindBySig(navLearnGet()['bang hoi']) || navFindByMobileIcon('bang hoi'); if (lb0) return lb0; } catch (eLb) {}
       var vn = document.querySelector('button.vn-n21[data-n="bang"]');
       if (vn && isVis(vn)) return vn;
       var ids = ['guildBtn', 'bangBtn', 'btnBang', 'u20guild', 'u20bang', 'tabGuild', 'tabBang'];
@@ -8273,6 +8273,48 @@ class GameAutoPilot(
       } catch (eC) {}
     }, true);
   }
+  // Anh icon cua 1 phan tu (img src / anh nen, ke ca phan tu con) -> khoa ngan (2 doan cuoi duong dan)
+  function navImgKeys(el) {
+    var out = [];
+    try {
+      var nodes = [el].concat(Array.prototype.slice.call(el.querySelectorAll ? el.querySelectorAll('*') : []).slice(0, 12));
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i], src = '';
+        if (n.tagName === 'IMG') src = n.getAttribute('src') || '';
+        if (!src) { var m = /url\(["']?([^"')]+)/.exec(String(n.getAttribute && n.getAttribute('style') || '') + ' ' + (window.getComputedStyle ? window.getComputedStyle(n).backgroundImage : '')); if (m) src = m[1]; }
+        if (src && !/^data:/.test(src)) { var k = src.split('?')[0].split('#')[0].split('/').slice(-2).join('/'); if (k && out.indexOf(k) < 0) out.push(k); }
+      }
+    } catch (e) {}
+    return out;
+  }
+  // PC: thanh tab kieu dien thoai (#tabs, co chu + anh icon) van nam AN trong trang. Lay ANH icon cua tab do roi tim icon
+  // dang HIEN tren man hinh PC co CUNG anh -> nhan dien bang hinh anh, khong can nguoi choi bam day.
+  function navFindByMobileIcon(name) {
+    try {
+      var dt = UI_NAV_DATA_T[name] || '', tb = document.querySelectorAll('#tabs button, nav#tabs button, [data-t]'), keys = [];
+      for (var i = 0; i < tb.length; i++) {
+        var b = tb[i], th = uiNorm(b.textContent || '');
+        if ((dt && b.getAttribute('data-t') === dt) || (th && th.length < 24 && (th === name || th.indexOf(name) === 0))) { keys = navImgKeys(b); if (keys.length) break; }
+      }
+      if (!keys.length) return null;
+      var all = document.querySelectorAll('img, button, [style*="url("], i, span, div');
+      for (var j = 0; j < all.length && j < 6000; j++) {
+        var e = all[j];
+        if (e.closest && e.closest('#tabs, nav#tabs')) continue;
+        if (!isVis(e)) continue;
+        var ek = navImgKeys(e.tagName === 'IMG' ? e : { tagName: '', getAttribute: function (a) { return e.getAttribute(a); }, querySelectorAll: null });
+        if (e.tagName !== 'IMG') { try { var mm = /url\(["']?([^"')]+)/.exec(String(e.getAttribute('style') || '') + ' ' + window.getComputedStyle(e).backgroundImage); ek = mm ? [mm[1].split('?')[0].split('/').slice(-2).join('/')] : []; } catch (eB) { ek = []; } }
+        for (var q = 0; q < ek.length; q++) {
+          if (keys.indexOf(ek[q]) >= 0) {
+            var btn = e.closest ? (e.closest('button, [data-n], [onclick], [role="button"], a, li') || e) : e;
+            if (ready('nav_img_' + name, 1800000)) note('[Nav] Nhan dien icon "' + name + '" bang ANH giong ban dien thoai (' + ek[q] + ')');
+            return btn;
+          }
+        }
+      }
+    } catch (e2) {}
+    return null;
+  }
   function uiFindNavIcon(name) {
     try { installNavLearner(); var lrn = navFindBySig(navLearnGet()[name]); if (lrn) return lrn; } catch (eLn) {}
     // Giao dien dien thoai (body.mob): thanh duoi la nav#tabs > button[data-t] co chu
@@ -8287,6 +8329,7 @@ class GameAutoPilot(
         if (tt === name || tt.indexOf(name) === 0) return b0;
       }
     } catch (eT) {}
+    try { var byImg = navFindByMobileIcon(name); if (byImg) return byImg; } catch (eBi) {}
     try {
       var tbH = document.querySelectorAll('#tabs button, nav#tabs button, [data-t]');
       var dtH = UI_NAV_DATA_T[name] || '';
