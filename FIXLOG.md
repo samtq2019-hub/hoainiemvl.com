@@ -243,3 +243,6 @@
 - Sua (chi trong goiMoRun, giu nguyen luong mobile): bagGridCells = luoi theo HINH DANG (>=6 o vuong cung kich thuoc 18-130px); gridOf uu tien luoi nay trong khung tui/ruong (mobile tui day o -> cung luoi nhu cu). Bo qua o TRONG (khong anh) khong bam. findExtRoot: neu khong thay luoi thi lay to tien gan nhat co nut trang '1' + 'Dong lai' (cua so PC). Trang ruong trong -> sang trang ke (truoc day dung ca vong).
 - Test: mock mobile goi5/goi6/goi7 van 7/7; mock PC (tui 60 o chi 8 co do + cua so Mo rong ruong rieng, trang 2-3 khoa) -> mo 4/4, bo qua trang khoa, 0 Mo tat ca, 0 mua ruong.
 - Mobile: GUI THU da test ok -> ghi muc On dinh.
+## 1.0.84 (vlmauto-208)
+- User: tui 240 o = ruong chinh 60 + 3 trang ruong mo rong x 60; log mobile 02:14 'Quet 120 o / 3 trang' + 'Ruong mo rong: bo qua trang chua mo khoa 1' -> trang 1 bi coi la KHOA, khong quet. Nguyen nhan: extPageBtns nhan chu bat dau bang so (vd '10', '12' gan khung) la nut trang 1 va 'dai hon 1 ky tu' -> khoa, roi bo qua nut '1' that (seen). Sua: chi nhan nut dang dung '1'..'9' (co the kem 🔒); khoa = co 🔒 hoac class/html co lock/khoa. (Muc mo goi manh dang On dinh: user yeu cau bo sung.)
+- Test: mock co chu '10','12' canh thanh trang -> van quet trang 1; goi5/6/7 7/7; goipc 4/4.

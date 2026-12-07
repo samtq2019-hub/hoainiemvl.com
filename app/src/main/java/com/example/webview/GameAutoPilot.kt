@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-207"
+        const val SCRIPT_VER = "vlmauto-208"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9560,12 +9560,13 @@ class GameAutoPilot(
       for (var k = 0; k < els.length && k < 3000; k++) {
         var e = els[k];
         var raw = String(e.textContent || '').trim();
-        var m = /^([1-9])/.exec(raw);
-        if (!m || raw.length > 4 || !isVis(e) || seen[m[1]]) continue;
+        // CHI nhan nut trang dang '1' / '2🔒' (log 02:14: chu '10', '12'... bi nhan nham la trang 1 'da khoa' -> bo qua ca trang 1)
+        var m = /^([1-9])\s*(🔒|\uD83D\uDD12)?$/.exec(raw);
+        if (!m || !isVis(e) || seen[m[1]]) continue;
         var r = e.getBoundingClientRect();
         if (r.width > 80 || r.height > 60) continue;
         if (gridCells.some(function (c) { return c.contains(e); })) continue;   // so luong tren o do
-        var locked = raw.length > 1 || /lock|khoa|locked/i.test(String(e.className || '') + ' ' + (e.innerHTML || '')) || /🔒/.test(e.textContent || '');
+        var locked = !!m[2] || /lock|khoa|locked/i.test(String(e.className || '') + ' ' + (e.innerHTML || '')) || /🔒/.test(e.textContent || '');
         seen[m[1]] = 1;
         out.push({ n: +m[1], el: e, locked: locked });
       }
