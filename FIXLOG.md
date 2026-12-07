@@ -206,3 +206,5 @@
 - User: 'thu nho' KHONG phai che do 4 Doc / 2x2 -> GO thay doi giao dien cua 1.0.71 (tra MainViewModel, ControlSheet, HeaderBar ve nhu 1.0.70: mac dinh 4 Doc, giu nut 4 Doc/2x2/1 Tab). Script giu nguyen (vlmauto-197).
 ## 1.0.73 (vlmauto-198)
 - User chon: bo 'Auto tu dong bang' (ThuGon=60s: closeStaleModalIfNeeded dong bang game dang mo sau 60s khong thao tac -> loan man hinh). getIdleCollapseMs() luon 0; cfg idleCollapseSec ep 0 (JS DEF + setCfg); Kotlin IDLE_COLLAPSE_DEFAULT_SEC = 0. Log 'Luu & quet ngay' se ghi ThuGon=Tat. Cac buoc auto tu mo bang (thu, tui, KTC...) van tu dong lai bang cua chinh no.
+## 1.0.74
+- User: o 'San Sat Thu tu cap' khong go duoc so (ban phim may ao). Them hang nut chon nhanh duoi o: Moi cap / 100 / 120 / 140 / 150 / 160 / 170 / 180 / 200 (bam la dien vao o, nut dang chon to vang). Bam Luu de ap dung. Script khong doi (vlmauto-198).
