@@ -2,6 +2,7 @@
 ## On dinh - da chay tot tren mobile
 - Mua do Bang (muaVatPhamBangHoi) + Cong hien: mobile OK (user xac nhan 07/12). Chi moi noi thoi gian cho (4s) + fallback; KHONG doi logic doc the/nut.
 - Gui thu / mo goi / hong bao / party invite / Discord / CS-phai: da duyet, khong dong.
+- MO GOI MANH (goiMoRun: mo Hanh trang tab inv, 'Mo rong' ruong, trang da mo khoa, nhan dien anh o, chi bam 'Mo goi'): user XAC NHAN TEST OK tren MOBILE 08/12 00:45 (ban 1.0.62-1.0.75). DONG LAI - KHONG SUA nua. PC chua test.
 ## Da sua 1.0.32 (vlmauto-158) - can theo doi log
 - Mo goi manh: chi bam "Mo goi" (game loi "Mo tat ca").
 - DT 0/40 bi coi "xong": dtConfirmedZero khong chot khi ldt=0 nhung today<max va con mua duoc KTC.
@@ -10,6 +11,7 @@
 - PC main.js: ep visibility/focus + danh thuc nen 20s (chua xac nhan).
 ## Quy tac
 - Moi thay doi: ghi vao day, bump version, node --check.
+- User bao 'test ok' tren mobile/PC cho muc nao -> GHI NGAY vao muc 'On dinh' o tren (ghi ro mobile/PC + ngay + ban) va KHONG dong toi muc do nua.
 
 ## 1.0.33 (vlmauto-159)
 - Thu tu theo user: Da Tau -> Pho Ban -> Phong Lang Do -> Sat Thu -> Thap. Moi hoat dong: mua lenh (KTC/Bang cho DT, muaLb cho ST khi LB=0) roi moi lam.
@@ -212,3 +214,8 @@
 - Mobile cai dat Auto: user khong go duoc so o 'San Sat Thu tu cap' (o duoi cung) va de quen. Chuyen len NGAY DUOI o tich 'Sat Thu': khi tich Sat Thu hien hang nut chon cap (Moi cap / 90 / 120 / 150 / 160 / 180 / 200), bam chon khong can go so; go o nhap so cu. Script khong doi (vlmauto-198).
 ## 1.0.75
 - 2 phien cung lam 1.0.74 (nut chon cap Sat Thu): gop lai. CHI giu hang nut ngay duoi o tich 'Sat Thu' (Moi cap / 100 / 120 / 140 / 150 / 160 / 170 / 180 / 200); bo hang nut thu 2 nam duoi 'Mua Lenh Bai Sat Thu' va o nhap so cu.
+## 1.0.76 (vlmauto-199)
+- User 08/12: nhieu tab khong tu mua het do theo ngay (Lenh Bai Da Tau...), hoac buoc mua bi day ra sau. Tien trinh CO DINH moi lan vao game (A.bootDone, reset khi tai trang):
+  (1) quet het hoat dong (nvScanTick, luu so ghi) -> (2) mua do theo ngay: Lenh Bai Da Tau (KTC, daTau), Lenh Bai Bang (muaVatPhamBangHoi), The Giao Dich, Khan -> (3) moi chay hoat dong (cheDo). Buoc 3 bi giu toi khi mua xong hoac toi da 4 phut (khung Boss HK van uu tien). Log '[Khoi dong] ...'.
+- daTau: CHI Leo Thap truoc day return ngay -> KHONG mua Lenh Bai Da Tau. Nay van mua (neu tich Mua LBDT), chi bo qua phan con lai.
+- PC: chua test.

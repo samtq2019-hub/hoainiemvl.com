@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-198"
+        const val SCRIPT_VER = "vlmauto-199"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -4063,7 +4063,8 @@ class GameAutoPilot(
   }
 
   async function daTau(I) {
-    if (A.cfg.thapNeDon) return;
+    // CHI Leo Thap: van MUA Lenh Bai Da Tau (do theo ngay, user 08/12: nhieu tab khong mua) nhung bo qua phan con lai
+    var onlyBuyLdt = !!A.cfg.thapNeDon;
     if ((I.lvl | 0) < 20) return;
     if ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)) {
       dayAdd('ldtMuaDone', 1);
@@ -4126,6 +4127,7 @@ class GameAutoPilot(
       }
     }
 
+    if (onlyBuyLdt) return;
     // 2. Binh Phuc Duyen Lo + Ruong Phuc Duyen - doc lap voi Da Tau/need(I), co la mo ngay
     if (A.cfg.pd && ready('pd_open', 25000)) {
       var p = I.pdl || {};
@@ -10525,6 +10527,27 @@ class GameAutoPilot(
         return true;
       };
 
+      // BUOC 0 - TIEN TRINH CO DINH SAU KHI VAO GAME (user 08/12): (1) quet het hoat dong (bang Nhiem vu) & luu ->
+      // (2) mua do theo ngay tren shop (Lenh Bai Da Tau KTC, Lenh Bai Bang, The Giao Dich, Khan) -> (3) moi bat dau chay hoat dong.
+      // Giu che do (khong doi hoat dong) toi khi mua xong hoac toi da 4 phut; khung Boss Hoang Kim van uu tien.
+      if (!A.bootDone && A.cfg.on) {
+        if (!A.bootStart) { A.bootStart = Date.now(); note('[Khoi dong] Vao game: quet hoat dong -> mua do theo ngay -> roi moi chay hoat dong'); }
+        if ((A.cfgSeq | 0) === runSeq) await safeStep(nvScanTick, 'nvScan');
+        var bootBuy = [[daTau, 'muaLBDT'], [muaVatPhamBangHoi, 'bangHoi'], [muaTheGiaoDich, 'theGd'], [khan, 'khan']];
+        for (var bi = 0; bi < bootBuy.length; bi++) { if (!await safeStep(bootBuy[bi][0], bootBuy[bi][1])) break; }
+        var Ib = (A.info && A.info.ok) ? A.info : I0;
+        var bp = [];
+        if (A.cfg.ldtMua && (Ib.lvl | 0) >= 20 && dayGet('ldtMuaDone') < 1 && (Ib.ldtMua | 0) < ldtKtcTarget(Ib)) bp.push('Lenh Bai Da Tau ' + (Ib.ldtMua | 0) + '/' + ldtKtcTarget(Ib));
+        if (A.cfg.bangLbdt && dayGet('bangLbdt') < 1) bp.push('Lenh Bai Bang');
+        if (A.cfg.theGiaoDich && dayGet('theGd') < 1 && !(A.theGdTry && A.theGdTry.n >= 2)) bp.push('The Giao Dich');
+        if (A.cfg.khan && dayGet('khanDone') < 1 && !(Ib && Ib.khan)) bp.push('Khan');
+        var bootAge = Date.now() - A.bootStart;
+        if (!bp.length || bootAge > 4 * 60000) {
+          A.bootDone = true;
+          note('[Khoi dong] ' + (bp.length ? ('Het 4 phut, con chua xong: ' + bp.join(', ') + ' -> van bat dau hoat dong (se thu mua lai sau)') : 'Da mua xong do theo ngay') + ' -> bat dau chay hoat dong theo thu tu');
+        } else if (ready('boot_wait', 60000)) note('[Khoi dong] Dang mua do theo ngay: ' + bp.join(', ') + ' (cho toi da 4 phut)');
+      }
+
       // BUOC 1: Viec nhe chay qua API (khong can modal, chay moi luc)
       var apiTasks = [
         [qua, 'qua'],
@@ -10580,7 +10603,8 @@ class GameAutoPilot(
       }
 
       // BUOC 3: Chuyen & duy tri cac hoat dong chinh theo thu tu: Da Tau -> Pho Ban -> Luyen Cong
-      if (A.cfg.on && (A.cfgSeq | 0) === runSeq) {
+      // (chua xong buoc khoi dong -> chua doi hoat dong, tru khung Boss Hoang Kim)
+      if (A.cfg.on && (A.cfgSeq | 0) === runSeq && (A.bootDone || getActiveBossHkSlot())) {
         var Imode = (await info()) || Ipre;
         syncDailyDoneFlags(Imode);
         try { await cheDo(Imode); } catch (eChe) {
