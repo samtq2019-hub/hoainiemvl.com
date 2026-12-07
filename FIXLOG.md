@@ -30,3 +30,6 @@
 
 ## PC main.js (p:save)
 - LOI GOC acc loan tren PC: p:save day lai cfg (setCfg imm=true -> xoa cooldown, cfgSeq++, tick ngay) cho TAT CA acc moi lan luu. Nay chi day cho acc doi cfg. KHONG dua lai pushCfg-all.
+
+## PC panel.js (07/12, sau 1.0.37)
+- LOI: bang dieu khien PC trang, loi 'reading discord' (dong 569) + 'reading accounts' (dong 64). Doan khoi tao o Discord doc S.config TRUOC khi refresh() tai du lieu -> nem loi, dung ca DOMContentLoaded nen khong bao gio tai cau hinh. Sua: chi dien o Discord sau refresh() (window.__dcFill, 1 lan), dcSaveCfg bo qua khi chua co S.config. KHONG doc S.config truc tiep trong DOMContentLoaded.

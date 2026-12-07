@@ -553,6 +553,7 @@
     return API.getState().then(function (st) {
       if (!st) return;
       S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || []; S.tele = st.tele || {}; S.notices = st.notices || []; if (S.noticeSeen == null) S.noticeSeen = Date.now();
+      if (!S.dcFilled) { S.dcFilled = true; try { window.__dcFill && window.__dcFill(); } catch (e) {} }
       renderAll();
     });
   }
@@ -566,9 +567,9 @@
     API.onNotice(function (r) { S.notices = S.notices || []; S.notices.unshift(r); if (S.notices.length > 100) S.notices.length = 100; if (S.tab === 'not') { S.noticeSeen = Date.now(); renderNotices(); } else updNBadge(); });
     $('#notClear').onclick = function () { S.notices = []; API.clearNotices(); renderNotices(); };
     (function () {
-      var dc = S.config.discord || {};
-      $('#dcOn').checked = !!dc.on; $('#dcUrl').value = dc.url || '';
-      function dcSaveCfg() { S.config.discord = { on: $('#dcOn').checked, url: $('#dcUrl').value.trim() }; return API.saveConfig(S.config); }
+      // S.config chi co sau refresh(): dien o Discord khi da co du lieu, khong doc S.config o day
+      window.__dcFill = function () { var dc = (S.config && S.config.discord) || {}; $('#dcOn').checked = !!dc.on; $('#dcUrl').value = dc.url || ''; };
+      function dcSaveCfg() { if (!S.config) return Promise.resolve(); S.config.discord = { on: $('#dcOn').checked, url: $('#dcUrl').value.trim() }; return API.saveConfig(S.config); }
       $('#dcOn').onchange = function () { dcSaveCfg().then(function () { toast($('#dcOn').checked ? 'Đã bật gửi Discord' : 'Đã tắt gửi Discord'); }); };
       $('#dcSave').onclick = function () { dcSaveCfg().then(function () { toast('Đã lưu link Discord'); }); };
       $('#dcTest').onclick = function () { dcSaveCfg().then(function () { return API.discordTest($('#dcUrl').value.trim()); }).then(function (r) { toast(r && r.ok ? 'Đã gửi thử – xem Discord' : 'Lỗi: ' + ((r && r.msg) || '')); }); };
