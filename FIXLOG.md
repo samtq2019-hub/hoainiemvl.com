@@ -122,3 +122,6 @@
 ## 1.0.51 (vlmauto-177)
 - Mo goi manh 'tich roi nhung khong mo' (chua co log): them log '[MoTui] O N la goi manh nhung khong thay nut "Mo goi". Nut dang thay: ...' (10p/lan) de biet nut that cua game. CFG_COOL_MAP: doi goiMo/hbMo -> xoa cooldown goi_mo (tich la quet tui ngay, khong cho 15p).
 - Boss Tuan mobile bao 'khong mo duoc bang Nhiem vu': cau chu cua ban 1.0.39-1.0.42 -> dien thoai user dang ban cu, 1.0.43+ da sua cach mo bang. Chi can cap nhat.
+
+## PC: trang xoa sau khi an + mat mang (07/12 16:26)
+- User: an game, PC mat mang vai lan -> hien lai bi trang xoa nhu loi cu. Chua co log nguyen nhan (cho dong 'bi sap' / 'khong phan hoi'). Giam nhe: repaintAll() = invalidate bang dieu khien + moi acc, nhich kich thuoc cua so 1px roi tra lai (khi khong phong to), applyLayout. Goi khi hien lai (setHidden(false), sau 350ms) va 1.5s sau khi tien trinh GPU sap (neu dang hien).

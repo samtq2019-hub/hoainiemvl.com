@@ -456,6 +456,22 @@ function applyHiddenWindow(on) {
     }
   } catch (e) {}
 }
+// Ve lai toan bo cua so (sau khi hien lai tu che do an / sau khi tien trinh ve hinh GPU sap): tranh trang xoa
+function repaintAll(why) {
+  try {
+    if (panel && !panel.isDestroyed()) {
+      panel.webContents.invalidate();
+      if (!panel.isMaximized() && !panel.isFullScreen() && !hidden) {
+        const b = panel.getBounds();
+        panel.setBounds({ x: b.x, y: b.y, width: b.width + 1, height: b.height });
+        setTimeout(() => { try { if (panel && !panel.isDestroyed()) panel.setBounds(b); } catch (e) {} }, 80);
+      }
+    }
+  } catch (e) {}
+  for (let i = 0; i < nAcc(); i++) { try { if (alive(i)) games[i].view.webContents.invalidate(); } catch (e) {} }
+  try { applyLayout(); } catch (e) {}
+  if (why) addLog(-1, 'Ve lai cua so (' + why + ')');
+}
 function setHidden(on, fromMinimize) {
   if (!on) minTrayMode = false;
   if (on && !hotkeyOk && !fromMinimize) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
@@ -468,6 +484,7 @@ function setHidden(on, fromMinimize) {
   applyPerfAll();
   applyHiddenWindow(hidden);
   pushState();
+  if (!hidden) setTimeout(() => repaintAll(''), 350);   // hien lai: ep ve lai (tranh trang xoa sau khi an + mat mang)
 }
 function registerHotkey() {
   try { globalShortcut.unregisterAll(); } catch (e) {}
@@ -795,4 +812,8 @@ app.on('second-instance', () => { if (hidden) setHidden(false); if (panel) { if 
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); if (psbId >= 0) powerSaveBlocker.stop(psbId); } catch (e) {} });
 app.on('window-all-closed', () => app.quit());
 // Tien trinh ve hinh (GPU) / tien trinh khac bi sap -> ghi log de biet nguyen nhan cua so trang
-app.on('child-process-gone', (_e, d) => { try { addLog(-1, 'Tien trinh ' + ((d && d.type) || '?') + ' bi sap (' + ((d && d.reason) || '?') + ', ma ' + ((d && d.exitCode) || 0) + ')'); } catch (e) {} });
+app.on('child-process-gone', (_e, d) => {
+  try { addLog(-1, 'Tien trinh ' + ((d && d.type) || '?') + ' bi sap (' + ((d && d.reason) || '?') + ', ma ' + ((d && d.exitCode) || 0) + ')'); } catch (e) {}
+  // GPU sap -> Chromium tu dung lai GPU nhung cua so co the giu man trang -> ep ve lai (neu dang an thi ve lai khi hien)
+  if (d && d.type === 'GPU') setTimeout(() => { if (!hidden) repaintAll('sau khi GPU sap'); }, 1500);
+});
