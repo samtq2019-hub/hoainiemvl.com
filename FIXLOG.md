@@ -67,3 +67,8 @@
 - LOI CU doc so lieu: uiNorm xoa '/' nen regex 'luot con N/M' KHONG BAO GIO khop; va 'Hang tuan —' (chua co hang) bi doc nham chu S cua o phan thuong -> coi la dat S. Nay doc tren noAccent(textContent) giu '/' va '—'.
 - Khieu chien / Nhan ruong tuan: bam DUNG 1 lan bang el.click() (uiClick/dispatchRealUiClick gui ~3 su kien click, test mock dem duoc 3).
 - Test Playwright mock khung Nhiem vu: 3/3 chua hang -> Khieu chien 1 lan + quay lai tab; 1/3 hang A -> dung, khong nhan ruong.
+
+## 1.0.44 (vlmauto-170)
+- Doc so luot tu bang Nhiem vu (nvScanTick, goi ngay sau bossTuanTick, 20p/lan, khong khi chet/Sat Thu/dang di thuyen/danh Boss Tuan/nguoi dung dang thao tac). Game chi hien chi tiet khi BAM vao ten muc, nen bam lan luot: Da Tau ('Hom nay A/B', 'Het nhiem vu hom nay', 'Lenh Bai Da Tau: co X · da dung Y/Z'), Pho ban (dem nut 'Het luot' / nut Vao), Di thuyen ('Chuyen con hom nay N/M'), Sat Thu (chi log doan co so, chua biet mau). Xong quay lai tab cu. Luu A.nvUi; log '[NV] Bang Nhiem vu: ...' khi doi.
+- Dung ket qua: Di thuyen -> A.pldUi (nguon chinh san co). Pho ban: tat ca 'Het luot' va khong co nut Vao -> dayAdd pbx (chi chieu xong). Da Tau: neu A.nvUi con moi (<25p) thi dtConfirmedZero = (Het nhiem vu hom nay && khong con Lenh Bai && khong mua them duoc); con nhiem vu -> khong coi xong du API bao du (log '[DT] Theo bang Nhiem vu: ...').
+- textContent dinh lien chu so ('1348Hom nay'): regex khong dung \b. Test Playwright mock theo anh user: het/con cho DT, PB, thuyen; test Boss Tuan 1.0.43 van dat.
