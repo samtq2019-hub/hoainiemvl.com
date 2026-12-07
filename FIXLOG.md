@@ -45,3 +45,9 @@
 ## 1.0.39 (vlmauto-165)
 - Boss Tuan CHI danh duoc o che do Luyen Cong (user xac nhan: Thap/hoat dong khac khong hien nut Khieu chien; log 'Khong mo duoc bang Nhiem vu' khi o Thap). Ham che do: btWantNow(dailyDone) (bam Danh ngay chua xu ly / A.btForce, hoac bossTuan + xong hoat dong ngay + tuan chua xong) -> switchMode('farm') va giu o Luyen Cong (dat truoc khoi Boss Hoang Kim, nhuong khi dang khung Boss HK). bossTuanTick chi danh khi da o Luyen Cong (log 'Cho ve Luyen Cong'), cho khi chet/Sat Thu.
 - btFail: loi 3 lan lien tiep (khong mo bang, khong thay muc/nut, khong doc luot) -> tam dung 30 phut + bao chuong, de acc khong ket o Luyen Cong. Bam Danh ngay xoa tam dung.
+
+## 1.0.40 (vlmauto-166)
+- Luu cau hinh KHONG quet lai tat ca nua: setCfg(j,t,imm,full). Khi auto dang BAT va nguoi dung Luu (imm, full!==true): so sanh cfg cu/moi, chi xoa cooldown cua muc doi (CFG_COOL_MAP), giu A.cool cua viec khac. Chi tang cfgSeq (ngat vong, tinh lai che do) khi doi khoa che do (CFG_MODE_KEYS: dt,pb,st,pld,thap*,afterDaily*,farmMap,ldtMua,lbMua). Log '[Auto] Luu thay doi: ...' / 'Luu: khong co thay doi'.
+- Van quet day du (A.cool={}, cfgSeq++, 'Luu & quet ngay'): bat auto lan dau / tu tat->bat, onMidnight000000, onNewVnDay (full=true).
+- onSweep7Min (mobile, 7p): setCfg(...,'sweep') = ap dung phan doi, im lang; cac cooldown can doi chieu (mode_*, select_map, ldt, lb, qua) van xoa rieng nhu cu. Truoc day moi 7p xoa sach cooldown.
+- Da test Playwright voi script that: khong doi / doi bossTuan / doi khan / doi thap / sweep / bat lai.

@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-165"
+        const val SCRIPT_VER = "vlmauto-166"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1455,8 +1455,19 @@ class GameAutoPilot(
     return 'AUTO';
   }
 
-  function setCfg(j, t, imm) {
+  // Khoa cau hinh -> cac cooldown/co ngay lien quan. Khi nguoi dung Luu: chi xoa cooldown cua muc DOI, giu tien trinh cac viec khac.
+  var CFG_COOL_MAP = [
+    [/^khan/, ['khan']], [/^qua$/, ['qua']], [/^ldt|^k2k/, ['ldt']], [/^pd$/, ['pd_open']], [/^lb/, ['lb']],
+    [/^(ttl|tt2|qht)/, ['tt', 'buff_scan_15m']], [/^knb/, ['knb']], [/^theGiaoDich/, ['theGd']],
+    [/^doiNguyenLieu|^ev|^hb/, ['evHongBao']], [/^bang/, ['bang_shop']], [/^pb$/, ['pb_probe']], [/^dt$/, ['dt_stall_skip']],
+    [/^bossTuan/, ['boss_tuan']], [/^(farmMap|afterDaily)/, ['select_map', 'select_map_force']]
+  ];
+  // Doi cac khoa nay thi phai tinh lai che do (Nhiem vu / Pho Ban / Thap / Luyen Cong) ngay
+  var CFG_MODE_KEYS = /^(dt|pb|st|pld|thap|thapNeDon|thapNeDonStyle|thapAfterMode|thapMainSkill|afterDaily|farmMap|ldtMua|lbMua)/;
+  function setCfg(j, t, imm, full) {
     var prevOn = !!A.cfg.on;
+    var __oldCfg = A.cfg || {};
+    var __partial = false, __changed = [];
     var prevSt = !!A.cfg.st;
     var prevDt = !!A.cfg.dt;
     var prevTtl = !!A.cfg.ttl;
@@ -1496,21 +1507,36 @@ class GameAutoPilot(
       A.cfg.bangPd = !!A.cfg.bangPd;
       A.cfg.bangCh = !!A.cfg.bangCh;
       A.cfg.bangChKnb = !!A.cfg.bangChKnb;
+      // Luu khi auto dang chay (khong phai bat lan dau / qua ngay): chi ap dung phan thay doi
+      if (imm && full !== true && prevOn && A.cfg.on) {
+        __partial = true;
+        var __ks = {}; Object.keys(__oldCfg).forEach(function (k) { __ks[k] = 1; }); Object.keys(A.cfg).forEach(function (k) { __ks[k] = 1; });
+        Object.keys(__ks).forEach(function (k) { if (JSON.stringify(__oldCfg[k]) !== JSON.stringify(A.cfg[k])) __changed.push(k); });
+      }
       if (JSON.stringify(A.cfg.doiNguyenLieu || []) !== __prevEvJson) dayClear('evAllDone');
       if ((A.cfg.knbMua | 0) > demKnb()) dayClear('knbDone');
       if ((A.cfg.lbMua | 0) > dayGet('lb')) dayClear('lbDone');
-      delete A.cool.khan;
-      delete A.cool.qua;
-      delete A.cool.ldt;
-      delete A.cool.pd_open;
-      delete A.cool.lb;
-      delete A.cool.tt;
-      delete A.cool.knb;
-      delete A.cool.theGd;
-      delete A.cool.evHongBao;
-      delete A.cool.bang_shop;
-      A._lastDailyScanSig = '';
-      delete A.cool.pb_probe;
+      if (!__partial) {
+        delete A.cool.khan;
+        delete A.cool.qua;
+        delete A.cool.ldt;
+        delete A.cool.pd_open;
+        delete A.cool.lb;
+        delete A.cool.tt;
+        delete A.cool.knb;
+        delete A.cool.theGd;
+        delete A.cool.evHongBao;
+        delete A.cool.bang_shop;
+        A._lastDailyScanSig = '';
+        delete A.cool.pb_probe;
+      } else {
+        __changed.forEach(function (k) {
+          for (var cm = 0; cm < CFG_COOL_MAP.length; cm++) {
+            if (CFG_COOL_MAP[cm][0].test(k)) CFG_COOL_MAP[cm][1].forEach(function (ck) { delete A.cool[ck]; });
+          }
+        });
+        if (__changed.length) A._lastDailyScanSig = '';
+      }
       if (A.cfg.st && !prevSt) dayClear('stx');
       if (A.cfg.dt && !prevDt) delete A.cool.dt_stall_skip;
       A.cfg.thapAfterMode = (String(A.cfg.thapAfterMode || '').toUpperCase().trim() === 'ORBIT') ? 'ORBIT' : 'NORMAL';
@@ -1531,6 +1557,23 @@ class GameAutoPilot(
       A.immUntil = 0;
       A.saveGraceUntil = 0;
       A.pendingTick = false;
+    } else if (__partial) {
+      var nowP = Date.now();
+      if (!__changed.length) {
+        if (full !== 'sweep') note('[Auto ' + VER + '] Luu: khong co thay doi -> giu nguyen tien trinh');
+      } else {
+        var __modeCh = __changed.some(function (k) { return CFG_MODE_KEYS.test(k); });
+        note('[Auto ' + VER + '] Luu thay doi: ' + __changed.slice(0, 8).join(', ') + (__changed.length > 8 ? '…' : '') + ' -> chi ap dung muc doi, giu tien trinh viec khac');
+        A.immediate = true;
+        A.immUntil = Math.max(A.immUntil || 0, nowP + 30000);
+        A.saveTriggeredAt = nowP;
+        if (__modeCh) {
+          // Doi hoat dong/che do: ngat vong hien tai de tinh lai che do ngay (KHONG xoa cooldown cac viec khac)
+          A.cfgSeq = (A.cfgSeq | 0) + 1;
+          if (A.busy) A.pendingTick = true;
+        }
+        publishLiveTelemetry('Ap dung thay doi: ' + __changed.slice(0, 4).join(', '));
+      }
     } else if (imm || !prevOn) {
       var nowCfg = Date.now();
       A.immediate = true;
@@ -1605,7 +1648,7 @@ class GameAutoPilot(
   }
 
   function onMidnight000000(c) {
-    if (c) setCfg(c, A.touchK, true);
+    if (c) setCfg(c, A.touchK, true, true);
     A.lastTradeDay = vnTradeDay();
     delete A.cool.theGd;
     A.immediate = true;
@@ -1629,7 +1672,7 @@ class GameAutoPilot(
   }
 
   function onNewVnDay(c) {
-    if (c) setCfg(c, A.touchK, true);
+    if (c) setCfg(c, A.touchK, true, true);
     A.lastDay = vnDay();
     resetDay(true);
     A.immediate = true;
@@ -1643,7 +1686,7 @@ class GameAutoPilot(
 
   function onSweep7Min(c) {
     if (!A.cfg.on) return;
-    if (c) setCfg(c, A.touchK, true);
+    if (c) setCfg(c, A.touchK, true, 'sweep');   // quet 7p: chi ap dung neu cau hinh doi (khong xoa het cooldown); cac cooldown can doi chieu xoa rieng ben duoi
     A.lastSweep7mAt = Date.now();
     A.immediate = true;
     A.immUntil = Math.max(A.immUntil || 0, Date.now() + 120000);
