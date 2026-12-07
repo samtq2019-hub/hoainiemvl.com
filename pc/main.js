@@ -256,7 +256,7 @@ const METER_JS = "(function(){try{if(window.__vlmMeter)return;var m=window.__vlm
 const meterPrev = {}, meter = {}, meterLogAt = {}, meterLastSt = {};
 function meterState(i) {
   if (hidden) return 'an';
-  if (pseudoMin) return 'thunho';
+  if (minTrayMode && hidden) return 'thunho';
   try { if (panel && !panel.isDestroyed() && panel.isMinimized()) return 'thunho'; } catch (e) {}
   return (i === activeGame && gameBounds.width > 10 && gameBounds.height > 10) ? 'xem' : 'nen';
 }
@@ -410,7 +410,7 @@ function applyLowGpu(i) {
 let tray = null;
 function updateTray(on) {
   try {
-    if (on && config.hide.mode !== 'dim') {
+    if (on && (config.hide.mode !== 'dim' || minTrayMode)) {
       if (!tray) {
         let img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
         try { img = img.resize({ width: 16, height: 16 }); } catch (e) {}
@@ -434,7 +434,7 @@ function applyHiddenWindow(on) {
   try {
     if (on) {
       if (!savedPanelBounds) savedPanelBounds = panel.getBounds();
-      if (config.hide.mode === 'dim') {
+      if (config.hide.mode === 'dim' && !minTrayMode) {
         panel.setOpacity(Math.max(0.03, Math.min(0.9, Number(config.hide.dim) || 0.12)));
         panel.setSkipTaskbar(false);
       } else {
@@ -452,9 +452,9 @@ function applyHiddenWindow(on) {
     }
   } catch (e) {}
 }
-function setHidden(on) {
-  if (pseudoMin) pseudoRestore();   // dang thu nho gia -> tra cua so ve cho cu truoc khi an/hien
-  if (on && !hotkeyOk) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
+function setHidden(on, fromMinimize) {
+  if (!on) minTrayMode = false;
+  if (on && !hotkeyOk && !fromMinimize) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
   hidden = !!on;
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) continue;
@@ -602,39 +602,18 @@ function createPanel() {
   });
   panel.on('unresponsive', () => addLog(-1, 'Bang dieu khien khong phan hoi (treo)'));
   panel.on('responsive', () => addLog(-1, 'Bang dieu khien phan hoi lai'));
-  // Thu nho xuong taskbar: Windows dung ve CA cua so khi thu nho that (do duoc: 0-1 khung/giay -> nhan vat dung im).
-  // Thay bang "thu nho gia": cua so trong suot, dat ra xa, van giu nut tren taskbar -> game van duoc ve va chay.
-  // Bam lai nut tren taskbar (hoac Alt+Tab) de hien lai.
+  // Thu nho: Windows dung ve CA cua so khi thu nho that (do duoc 0-1 khung/giay -> nhan vat dung im).
+  // Cach cu "thu nho gia" (build 67-68) lam cua so trang xoa -> BO. Nay: thu nho = chuyen sang che do "An game" san co
+  // (da do 30 khung/giay, chay on), cua so vao KHAY HE THONG; bam bieu tuong HN o khay hoac phim tat de hien lai.
   panel.on('minimize', () => {
-    // TAM TAT mac dinh (build 67-68 trang xoa cua so): chi chay khi bat tay config.hide.minKeepRun = true
-    if (!panel || panel.isDestroyed() || hidden || (config.hide || {}).minKeepRun !== true) return;
-    if (pseudoMin) { pseudoRestore(); return; }   // dang thu nho gia ma Windows lai thu nho (bam taskbar khi cua so dang duoc chon) -> hien lai
-    try {
-      pseudoNormal = panel.getNormalBounds();
-      pseudoMin = true; pseudoAt = Date.now();
-      panel.setOpacity(0);
-      panel.restore();
-      panel.setBounds({ x: -32000, y: -32000, width: pseudoNormal.width, height: pseudoNormal.height });
-      panel.setIgnoreMouseEvents(true);
-      setTimeout(() => { try { if (pseudoMin && panel && !panel.isDestroyed()) panel.blur(); } catch (e) {} }, 120);
-      if (!pseudoNoted) { pseudoNoted = true; addLog(-1, 'Thu nho xuong taskbar: game VAN CHAY nen. Bam bieu tuong tren taskbar de hien lai.'); }
-    } catch (e) { pseudoMin = false; }
-    applyPerfAll();
+    if (!panel || panel.isDestroyed() || hidden || (config.hide || {}).minToTray === false) return;
+    try { savedPanelBounds = panel.getNormalBounds(); panel.setOpacity(0); panel.restore(); } catch (e) {}
+    minTrayMode = true;
+    setHidden(true, true);
+    if (!minTrayNoted) { minTrayNoted = true; addLog(-1, 'Thu nho: app vao khay he thong (canh dong ho) va VAN CHAY game. Bam bieu tuong HN o khay hoac ' + (config.hide.key || 'Ctrl+Q') + ' de hien lai.'); }
   });
-  panel.on('focus', () => { if (pseudoMin && Date.now() - pseudoAt > 800) pseudoRestore(); });
 }
-let pseudoMin = false, pseudoAt = 0, pseudoNormal = null, pseudoNoted = false;
-function pseudoRestore() {
-  if (!pseudoMin || !panel || panel.isDestroyed()) return;
-  pseudoMin = false;
-  try {
-    if (pseudoNormal) panel.setBounds(pseudoNormal);
-    panel.setIgnoreMouseEvents(false);
-    panel.setOpacity(1);
-    panel.show(); panel.focus();
-  } catch (e) {}
-  applyPerfAll();
-}
+let minTrayMode = false, minTrayNoted = false;
 
 const os = require('os');
 

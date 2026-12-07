@@ -103,3 +103,7 @@
 - User: build 68 chay duoc mot luc roi CA CUA SO TRANG XOA (ca bang dieu khien lan game). Build 66 on. Khac biet PC 66->68: thu nho gia + disable-features=CalculateNativeWinOcclusion. Go ca hai ve nhu build 66: bo switch; thu nho gia chi chay khi config.hide.minKeepRun === true (mac dinh TAT).
 - Them chan doan: panel render-process-gone -> log + tu reload; unresponsive/responsive -> log; app child-process-gone (GPU...) -> log. Lan sau trang xoa se co dong log nguyen nhan.
 - Script 1.0.48 giu nguyen (khong lien quan cua so PC).
+
+## PC: thu nho -> khay he thong (07/12 15:25)
+- User xac nhan: trang xoa xay ra khi thu nho xuong taskbar vai phut roi mo lai (build 67-68, 'thu nho gia'). Da BO han code thu nho gia (pseudoMin/pseudoRestore).
+- Thay bang: panel.on('minimize') -> luu getNormalBounds, opacity 0, restore, setHidden(true, true) = che do 'An game' san co (do 30 khung/giay, on dinh) + bieu tuong khay; ep kieu khay ke ca khi hide.mode='dim' (minTrayMode). Hien lai: bam bieu tuong khay / phim tat (setHidden(false)). Tat bang config.hide.minToTray=false. meterState 'thunho' khi minTrayMode && hidden. setHidden bo qua kiem tra hotkey khi den tu thu nho (da co khay de hien lai).
