@@ -252,3 +252,4 @@
 - 'Che o' (cong tac, mac dinh TAT, nho lua chon): phu lop den trong trang game (pointer-events:none, html:hover thi an) -> re chuot vao o moi hien hinh. KHONG ha FPS, khong doi cach game chay. Muc dich: kin dao o van phong.
 - main.js: p:grid (o + zoom), applyLayout uu tien o luoi, meterState 'luoi', applyGridCover dinh ky 20s. Script auto khong doi (vlmauto-208).
 - Test: panel voi API gia: 5 acc (4 dang mo) -> 4 o dung vi tri; Doc 4 cot zoom 0.59; Che o bat; 2 o -> 2 trang; roi tab -> tat luoi.
+- (bo sung 08/12 06:45, user: nhieu hon 6 acc) Them bo cuc 8 o (4x2), 9 o (3x3), 12 o (4x3), Doc 6 cot. Nhieu acc hon so o -> nut 'Nhom 1 / Nhom 2 / ...' (nhom 1 = N acc dang mo dau tien, nhom 2 = N acc tiep theo; re chuot vao nut hien ten acc dau -> cuoi), nho nhom dang chon (vlm_grid_page). Test: 13 acc dang mo, 6 o -> 3 nhom, Nhom 2 = acc 8-13; 12 o zoom 0.3.

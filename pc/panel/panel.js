@@ -30,10 +30,10 @@
     API.setLayout(r);
   }
   // ===== Tab "Nhieu acc": luoi 2 / 4 / 6 o hoac 4 cot doc (giong dien thoai) =====
-  var GRID_MODES = [['2', '2 ô', 2, 1], ['4', '4 ô', 2, 2], ['6', '6 ô', 3, 2], ['doc', 'Dọc 4 cột', 4, 1]];
+  var GRID_MODES = [['2', '2 ô', 2, 1], ['4', '4 ô', 2, 2], ['6', '6 ô', 3, 2], ['8', '8 ô', 4, 2], ['9', '9 ô', 3, 3], ['12', '12 ô', 4, 3], ['doc', 'Dọc 4 cột', 4, 1], ['doc6', 'Dọc 6 cột', 6, 1]];
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
-  var GR = { mode: lsGet('vlm_grid_mode', '4'), cover: lsGet('vlm_grid_cover', '0') === '1', page: 0, last: '' };
+  var GR = { mode: lsGet('vlm_grid_mode', '4'), cover: lsGet('vlm_grid_cover', '0') === '1', page: +lsGet('vlm_grid_page', '0') || 0, last: '' };
   function gridMode() { for (var k = 0; k < GRID_MODES.length; k++) if (GRID_MODES[k][0] === GR.mode) return GRID_MODES[k]; return GRID_MODES[1]; }
   function gridAccs() { var out = []; if (!S.config) return out; S.config.accounts.forEach(function (a, i) { if (S.running[i]) out.push(i); }); return out; }
   function renderGrid() {
@@ -43,13 +43,23 @@
     bar.innerHTML = '';
     GRID_MODES.forEach(function (m) {
       var b = el('button', 'btn sm' + (m[0] === GR.mode ? ' on' : ''), m[1]);
-      b.onclick = function () { GR.mode = m[0]; GR.page = 0; lsSet('vlm_grid_mode', m[0]); renderGrid(); };
+      b.onclick = function () { GR.mode = m[0]; GR.page = 0; lsSet('vlm_grid_mode', m[0]); lsSet('vlm_grid_page', 0); renderGrid(); };
       bar.appendChild(b);
     });
     if (pages > 1) {
-      var pv = el('button', 'btn sm', '◀'); pv.onclick = function () { GR.page = (GR.page - 1 + pages) % pages; renderGrid(); };
-      var nx = el('button', 'btn sm', '▶'); nx.onclick = function () { GR.page = (GR.page + 1) % pages; renderGrid(); };
-      bar.appendChild(pv); bar.appendChild(el('span', 'hint', 'Trang ' + (GR.page + 1) + '/' + pages)); bar.appendChild(nx);
+      // Chia NHOM: nhom 1 = acc 1..N, nhom 2 = acc N+1..2N ... (N = so o cua bo cuc)
+      var gw = el('span', 'gridgroups');
+      for (var pg = 0; pg < pages; pg++) {
+        (function (pg) {
+          var a0 = accs[pg * per], a1 = accs[Math.min(accs.length, (pg + 1) * per) - 1];
+          var nm0 = (S.config.accounts[a0] || {}).name || ('#' + (a0 + 1)), nm1 = (S.config.accounts[a1] || {}).name || ('#' + (a1 + 1));
+          var gb = el('button', 'btn sm' + (pg === GR.page ? ' on' : ''), 'Nhóm ' + (pg + 1));
+          gb.title = nm0 + (a1 !== a0 ? ' → ' + nm1 : '');
+          gb.onclick = function () { GR.page = pg; lsSet('vlm_grid_page', pg); renderGrid(); };
+          gw.appendChild(gb);
+        })(pg);
+      }
+      bar.appendChild(gw);
     }
     var lb = el('label', ''); var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = GR.cover;
     cb.onchange = function () { GR.cover = cb.checked; lsSet('vlm_grid_cover', GR.cover ? '1' : '0'); GR.last = ''; reportGrid(); toast(GR.cover ? 'Đã bật Che ô: rê chuột vào ô mới hiện hình' : 'Đã tắt Che ô'); };
@@ -96,7 +106,7 @@
       var i = +c.dataset.i, b = c.querySelector('.gbody').getBoundingClientRect();
       if (b.width < 20 || b.height < 20) return;
       // He so thu nho: o ngang ~ man PC 1100x700; o doc ~ man dien thoai 420x800
-      var z = md[0] === 'doc' ? Math.min(1, b.width / 420, b.height / 800) : Math.min(1, b.width / 1100, b.height / 700);
+      var z = /^doc/.test(md[0]) ? Math.min(1, b.width / 420, b.height / 800) : Math.min(1, b.width / 1100, b.height / 700);
       out.push({ i: i, x: b.left, y: b.top, width: b.width, height: b.height, zoom: Math.max(0.3, Math.round(z * 100) / 100) });
     });
     var key = JSON.stringify(out) + (GR.cover ? 'c' : '');
