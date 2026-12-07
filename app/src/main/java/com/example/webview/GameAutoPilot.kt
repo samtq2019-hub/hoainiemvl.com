@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-202"
+        const val SCRIPT_VER = "vlmauto-203"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6746,6 +6746,7 @@ class GameAutoPilot(
     var openedMoreBtn = null;
 
     var findBangHoiBtn = function () {
+      try { installNavLearner(); var lb0 = navFindBySig(navLearnGet()['bang hoi']); if (lb0) return lb0; } catch (eLb) {}
       var vn = document.querySelector('button.vn-n21[data-n="bang"]');
       if (vn && isVis(vn)) return vn;
       var ids = ['guildBtn', 'bangBtn', 'btnBang', 'u20guild', 'u20bang', 'tabGuild', 'tabBang'];
@@ -7602,6 +7603,7 @@ class GameAutoPilot(
     var stCon = stOn() && lv >= 20 && (I.lb | 0) > 0 && !stXong();
 
     try { installSysLogWatcher(); } catch (eSw) {}
+    try { installNavLearner(); } catch (eNl) {}
     var onBoatNow = !!(stFresh && A.st.noi === 'thuyen');
     var pldSkipped = !!(A.cool.pld_skip && now < A.cool.pld_skip);
     // Phong Lang Do (Di thuyen) mo bat cu luc nao, toi da 3 chuyen/ngay. Neu server KHONG bao pldCon trong info thi tu quyet dinh:
@@ -8194,7 +8196,85 @@ class GameAutoPilot(
   var UI_NAV_DATA_N = { 'lo ren': 'lr', 'bang hoi': 'bang' };
   var UI_NAV_ORDER = ['nhan vat', 'hanh trang', 'vo cong', 'lo ren', 'nhiem vu', 'to doi', 'bang hoi', 'he thong'];
   var UI_NAV_DATA_T = { 'lo ren': 'forge', 'hanh trang': 'inv', 'nhan vat': 'char', 'vo cong': 'skill', 'nhiem vu': 'quest' };
+  // ===== HOC ICON THANH DUOI TU CU BAM CUA NGUOI CHOI (PC: icon khong chu, data-n khac nhau) =====
+  // Nguoi choi bam 1 icon o nua duoi man hinh -> 0.9s sau xem bang nao vua hien (theo chu dac trung) -> nho chu ky icon do.
+  var NAV_SIGS = [
+    ['bang hoi', ['cong hien', 'cua hang']],
+    ['hanh trang', ['mo rong', 'moi nhat']],
+    ['nhan vat', ['tiem nang']],
+    ['to doi', ['moi vao doi', 'roi doi', 'tao doi', 'doi truong']],
+    ['nhiem vu', ['da tau', 'pho ban']],
+    ['lo ren', ['lo hoang kim']]
+  ];
+  function navLearnGet() {
+    if (A.navLearn) return A.navLearn;
+    try { A.navLearn = JSON.parse(localStorage.getItem('vlm_nav_learn') || '{}') || {}; } catch (e) { A.navLearn = {}; }
+    return A.navLearn;
+  }
+  function navSigOf(el) {
+    try {
+      var b = el.closest ? (el.closest('button, [data-n], [data-t], [onclick], [role="button"], a, li') || el) : el;
+      var im = b.querySelector ? b.querySelector('img') : null;
+      var src = im ? String(im.getAttribute('src') || '').split('?')[0].split('/').slice(-2).join('/') : '';
+      var bg = '';
+      try { var m = /url\(["']?([^"')]+)/.exec(String(b.getAttribute('style') || '') + ' ' + (window.getComputedStyle(b).backgroundImage || '')); if (m) bg = m[1].split('?')[0].split('/').slice(-2).join('/'); } catch (eBg) {}
+      return { dn: b.getAttribute('data-n') || '', dt: b.getAttribute('data-t') || '', id: b.id || '', tip: b.getAttribute('data-tip') || b.getAttribute('title') || '', src: src, bg: bg, cls: String(b.className || '').split(/\s+/).slice(0, 2).join('.') };
+    } catch (e) { return null; }
+  }
+  function navFindBySig(sg) {
+    if (!sg) return null;
+    try {
+      var q = null;
+      if (sg.id) q = document.getElementById(sg.id);
+      if (!q && sg.dn) q = document.querySelector('[data-n="' + sg.dn + '"]');
+      if (!q && sg.dt) q = document.querySelector('[data-t="' + sg.dt + '"]');
+      if (!q && sg.src) { var ims = document.querySelectorAll('img'); for (var i = 0; i < ims.length; i++) { if (String(ims[i].getAttribute('src') || '').split('?')[0].indexOf(sg.src) >= 0) { q = ims[i].closest('button, [data-n], [onclick], [role="button"], a, li') || ims[i]; break; } } }
+      if (!q && sg.bg) { var all = document.querySelectorAll(sg.cls ? '.' + sg.cls.split('.')[0] : 'button'); for (var j = 0; j < all.length && j < 400; j++) { var st = String(all[j].getAttribute('style') || '') + ' ' + (window.getComputedStyle(all[j]).backgroundImage || ''); if (st.indexOf(sg.bg) >= 0) { q = all[j]; break; } } }
+      return (q && isVis(q)) ? q : null;
+    } catch (e) { return null; }
+  }
+  function installNavLearner() {
+    if (window.__vlmNavLearn) return;
+    window.__vlmNavLearn = true;
+    var openedNow = function () {
+      var t = '';
+      try { var md = document.getElementById('modal'); if (md && !md.classList.contains('hidden')) t += ' ' + md.textContent; } catch (e0) {}
+      try { var ds = document.querySelectorAll('[role="dialog"], .win, .window, .panel, .popup, .dlg'); for (var i = 0; i < ds.length && i < 30; i++) if (isVis(ds[i])) t += ' ' + ds[i].textContent; } catch (e1) {}
+      if (t.length < 20) { try { t = String(document.body.innerText || '').slice(0, 20000); } catch (e2) {} }
+      return uiNorm(t);
+    };
+    document.addEventListener('click', function (ev) {
+      try {
+        if (!ev.isTrusted) return;   // chi hoc tu cu bam THAT cua nguoi choi
+        var y = ev.clientY | 0;
+        if (y < window.innerHeight * 0.6) return;   // chi icon o nua duoi
+        var tgt = ev.target;
+        if (tgt && tgt.closest && tgt.closest('#chatLines, #u20lines, #logBox, #u20log, input, textarea')) return;
+        var sg = navSigOf(tgt);
+        if (!sg) return;
+        var before = openedNow();
+        setTimeout(function () {
+          try {
+            var after = openedNow();
+            for (var k = 0; k < NAV_SIGS.length; k++) {
+              var nm = NAV_SIGS[k][0], kws = NAV_SIGS[k][1], hit = 0, newHit = 0;
+              for (var w = 0; w < kws.length; w++) { if (after.indexOf(kws[w]) >= 0) { hit++; if (before.indexOf(kws[w]) < 0) newHit++; } }
+              if (hit >= Math.min(2, kws.length) && newHit >= 1) {
+                var L = navLearnGet();
+                var old = JSON.stringify(L[nm] || {});
+                L[nm] = sg;
+                try { localStorage.setItem('vlm_nav_learn', JSON.stringify(L)); } catch (eS) {}
+                if (old !== JSON.stringify(sg)) note('[Nav] Da hoc icon "' + nm + '" tu cu bam cua ban (' + (sg.dn ? 'data-n=' + sg.dn : (sg.src || sg.bg || sg.cls)) + ') -> tu nay auto bam dung icon nay');
+                break;
+              }
+            }
+          } catch (eL) {}
+        }, 900);
+      } catch (eC) {}
+    }, true);
+  }
   function uiFindNavIcon(name) {
+    try { installNavLearner(); var lrn = navFindBySig(navLearnGet()[name]); if (lrn) return lrn; } catch (eLn) {}
     // Giao dien dien thoai (body.mob): thanh duoi la nav#tabs > button[data-t] co chu
     try {
       var tb = document.querySelectorAll('#tabs button, nav#tabs button');
