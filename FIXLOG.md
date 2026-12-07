@@ -56,3 +56,8 @@
 - Chan doan loi PC: Tong quan bao 'Lam nhiem vu Da Tau 0/40' (x.mode = du lieu game I.mode) nhung trong game van Luyen Cong. Them log [CheDo]: 'Lech: du lieu game=X | nut tren man hinh=Y' (info(), khi doi), 'Khong doc duoc nut Che do' (10p/lan), va sau moi lan doi qua API: 'Doi sang X qua API: ok | nut tren man hinh sau khi doi: ...'. CHUA sua logic doi che do - cho log.
 - PC: hien so phien ban 'v<versionName> · build <run> · auto <SCRIPT_VER>' duoi ten app + tieu de cua so (extract.js ghi appVer vao gen/meta.json tu app/build.gradle.kts; p:state tra appVer, build).
 - PC cap nhat: truoc khi thoat ghi userData/reopen-after-update.json (acc dang mo); mo lai app thi restoreReopen tu mo lai cac acc do (cach 3s, chi neu file < 15 phut). File .bat: thay file loi van mo lai ban cu.
+
+## 1.0.42 (vlmauto-168)
+- SUA LOI 1.0.40: A.cfg khoi tao san bang CFG0 (on=true) nen lan setCfg dau tien khi nap script bi coi la 'Luu' -> chi ap dung partial, bo qua khoi dong day du (log 'Luu thay doi: bangPd, bangCh, bangChKnb' tu xuat hien). Nay partial chi khi A.cfgInited (dat o cuoi lan setCfg dau). So sanh cfg sau khi chuan hoa (thapAfterMode, thapNeDonStyle) va coi undefined/false/0/'' nhu nhau.
+- Game bao 'chua vao game' (info that bai, A.infoWhy): tick dung o dau (log '[Auto] Game bao chua vao game... tam cho', 1p/lan), khong mua KTC/quet viec theo so lieu gia DT 0/200 lenh 0 (log PC 09:56 khi game lag).
+- Da test Playwright: khoi dong = 'Luu & quet ngay'; luu y nguyen = khong doi; doi khan; doi thap (cfgSeq+1).

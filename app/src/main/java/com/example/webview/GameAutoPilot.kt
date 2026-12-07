@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-167"
+        const val SCRIPT_VER = "vlmauto-168"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1507,12 +1507,8 @@ class GameAutoPilot(
       A.cfg.bangPd = !!A.cfg.bangPd;
       A.cfg.bangCh = !!A.cfg.bangCh;
       A.cfg.bangChKnb = !!A.cfg.bangChKnb;
-      // Luu khi auto dang chay (khong phai bat lan dau / qua ngay): chi ap dung phan thay doi
-      if (imm && full !== true && prevOn && A.cfg.on) {
-        __partial = true;
-        var __ks = {}; Object.keys(__oldCfg).forEach(function (k) { __ks[k] = 1; }); Object.keys(A.cfg).forEach(function (k) { __ks[k] = 1; });
-        Object.keys(__ks).forEach(function (k) { if (JSON.stringify(__oldCfg[k]) !== JSON.stringify(A.cfg[k])) __changed.push(k); });
-      }
+      // Luu khi auto dang chay (da khoi tao xong, khong phai bat lan dau / qua ngay): chi ap dung phan thay doi
+      if (imm && full !== true && prevOn && A.cfg.on && A.cfgInited) __partial = true;
       if (JSON.stringify(A.cfg.doiNguyenLieu || []) !== __prevEvJson) dayClear('evAllDone');
       if ((A.cfg.knbMua | 0) > demKnb()) dayClear('knbDone');
       if ((A.cfg.lbMua | 0) > dayGet('lb')) dayClear('lbDone');
@@ -1529,7 +1525,14 @@ class GameAutoPilot(
         delete A.cool.bang_shop;
         A._lastDailyScanSig = '';
         delete A.cool.pb_probe;
-      } else {
+      }
+      A.cfg.thapAfterMode = (String(A.cfg.thapAfterMode || '').toUpperCase().trim() === 'ORBIT') ? 'ORBIT' : 'NORMAL';
+      A.cfg.thapNeDonStyle = normalizeOrbitStyleJs(A.cfg.thapNeDonStyle);
+      if (__partial) {
+        // So sanh sau khi chuan hoa; coi undefined/false/0/'' la nhu nhau (tranh bao 'doi' cac o chua tung luu)
+        var __nv = function (v) { return (v === undefined || v === null || v === false || v === 0 || v === '') ? '' : JSON.stringify(v); };
+        var __ks = {}; Object.keys(__oldCfg).forEach(function (k) { __ks[k] = 1; }); Object.keys(A.cfg).forEach(function (k) { __ks[k] = 1; });
+        Object.keys(__ks).forEach(function (k) { if (__nv(__oldCfg[k]) !== __nv(A.cfg[k])) __changed.push(k); });
         __changed.forEach(function (k) {
           for (var cm = 0; cm < CFG_COOL_MAP.length; cm++) {
             if (CFG_COOL_MAP[cm][0].test(k)) CFG_COOL_MAP[cm][1].forEach(function (ck) { delete A.cool[ck]; });
@@ -1543,6 +1546,7 @@ class GameAutoPilot(
       A.cfg.thapNeDon = !!A.cfg.thapNeDon;
       A.cfg.thapNeDonStyle = normalizeOrbitStyleJs(A.cfg.thapNeDonStyle);
       A.cfg.thapMainSkill = String(A.cfg.thapMainSkill || '').trim();
+      A.cfgInited = true;
       var rawIdle = (c && typeof c.idleCollapseSec === 'number') ? (c.idleCollapseSec | 0) : (typeof A.cfg.idleCollapseSec === 'number' ? (A.cfg.idleCollapseSec | 0) : 60);
       A.cfg.idleCollapseSec = (rawIdle === 0 || rawIdle === 30 || rawIdle === 60 || rawIdle === 120 || rawIdle === 300) ? rawIdle : 60;
     } catch (e) {}
@@ -2520,11 +2524,13 @@ class GameAutoPilot(
         if (dm) i.mode = dm;
       }
       A.info = i;
+      A.infoWhy = '';
       A.infoAt = Date.now();
       A.lastGoodInfo = i;
       return i;
     }
     A.infoFailStreak = (A.infoFailStreak | 0) + 1;
+    A.infoWhy = (i && i.why) ? String(i.why) : '';
     var fb = buildFallbackInfoFromState();
     A.info = fb;
     return fb;
@@ -9840,6 +9846,11 @@ class GameAutoPilot(
     try {
       var I0 = await info();
       if (!I0) return;
+      // Game bao "chua vao game" (dang tai / lag / mat thong tin nhan vat): cho, KHONG lam viec theo so lieu gia (DT 0/200, lenh 0)
+      if (I0._fallback && /chua vao game/.test(noAccent(A.infoWhy || ''))) {
+        if (ready('wait_ingame', 60000)) note('[Auto] Game bao "chua vao game" (dang tai/lag) -> tam cho, khong lam viec');
+        return;
+      }
       if (A.cfg.on && (A.infoFailStreak | 0) >= 5 && !isUserControlling(15000)) {
         A.infoFailStreak = 0;
         note('[Auto] Phat hien tab ngam mat phan hoi cau game 5 nhip -> tu dong tai lai tab de khoi phuc');
