@@ -156,3 +156,7 @@
 - Mo goi manh: nut "Mo rong" o tui do co the la div/span (khong phai <button>) -> findMoRongBtn tim moi phan tu co chu dung "mo rong"; khong thay thi ghi log "[MoTui] Khong thay nut Mo rong".
 - Sat Thu: dong "ha boss" trong chat he thong bi doc lai khi khung chat ve lai -> bo qua dong trung trong 90s (A.stKillSeen).
 - Ghi chu PC (log 07/12 17:4x, vlmauto-183): khi an app (khay) game chi ve 1 khung/giay -> DT bao "khong tinh ket". Phan PC do phien song song xu ly.
+## 1.0.60 (vlmauto-186)
+- Log mobile 17:58 (1.0.59): van 'Khong thay nut Mo rong'. Tim rong hon: moi phan tu (ke ca icon co title/data-tip) co chu BAT DAU 'mo rong' (<=20 ky tu, vd '+ Mo rong', 'Mo rong ▾'), phan tu an thi cuon toi. Khong thay -> log kem chan doan: moi cho co chu 'rong' (the, kich thuoc, an/hien) + cac nhan quanh luoi tui.
+- Nhan dien bang ANH o (y user): nho anh cua o goi manh / ruong ngua (cung anh) va hong bao vao localStorage vlm_tui_img (+ A.tuiImg). Da biet anh va da quet day du hom nay -> chi bam o co anh do (bo qua o khac). Moi ngay (GMT+7) quet day du 1 lan de bat anh moi. Log cuoi: 'nhan anh: bo qua N o khac anh' / 'quet day du, anh goi/ruong: ...'.
+- Test mock: nut 'Mo rong' dang div co icon '+' -> mo 7/7; lan 2 bo qua 12 o khac anh, van mo 7/7, 0 lan Mo tat ca, 0 lan mua ruong.

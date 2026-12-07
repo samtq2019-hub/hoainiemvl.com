@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-185"
+        const val SCRIPT_VER = "vlmauto-186"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9090,7 +9090,25 @@ class GameAutoPilot(
     var cells = await uiWait(function () { var c = mailGridCells(document.body, 8000); return c.length >= 3 ? c : null; }, 3000, 150);
     if (!cells) { note('[MoTui] Khong thay luoi o trong Hanh trang'); return 0; }
     var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false, popSeen = [];
-    var page = 1, nCellsAll = 0;
+    var page = 1, nCellsAll = 0, nSkipImg = 0, imgSeenGoi = {};
+    // Nhan dien bang ANH o: nho anh cua o goi manh (va ruong ngua - cung anh) + hong bao. Da biet anh -> chi bam o co anh do (nhanh, khong bam lung tung).
+    // Moi ngay quet day du 1 lan (bat ca anh moi).
+    var imgKeyOf = function (c) {
+      try {
+        var im = c.querySelector('img'), src = im ? (im.getAttribute('src') || '') : '';
+        if (!src) { var st = c.querySelector('[style*="url("]') || c; var mU = /url\(["']?([^"')]+)/.exec(String(st.getAttribute && st.getAttribute('style') || '')); src = mU ? mU[1] : ''; }
+        if (!src) return '';
+        if (/^data:/.test(src)) return 'data' + src.length + ':' + src.slice(-24);
+        return src.split('?')[0].split('#')[0].split('/').slice(-2).join('/');
+      } catch (eK) { return ''; }
+    };
+    var vnDayKey = function () { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); };
+    var imgMem = A.tuiImg || {}; try { if (!A.tuiImg) imgMem = JSON.parse(localStorage.getItem('vlm_tui_img') || '{}') || {}; } catch (eIm) { imgMem = {}; }
+    A.tuiImg = imgMem;
+    imgMem.goi = imgMem.goi || {}; imgMem.hb = imgMem.hb || {};
+    var memSave = function () { try { localStorage.setItem('vlm_tui_img', JSON.stringify(imgMem)); } catch (eS) {} };
+    var fullToday = imgMem.full === vnDayKey();
+    var useImg = fullToday && (!wantGoi || Object.keys(imgMem.goi).length > 0) && (!wantHb || Object.keys(imgMem.hb).length > 0);
     // Tui: (1) luoi chinh (vd 210/240) -> (2) bam "Mo rong" -> phan "Mo rong ruong" co trang 1/2/3 va luoi rieng.
     // Trang CHUA MUA co icon khoa (bam vao se hien "Mo voi 200 KNB") -> BO QUA, chi quet trang da mo khoa. KHONG bao gio bam "Mo voi ... KNB".
     var scanRoot = document.body, extRoot = null, extPages = null, extIdx = -1, label = 'tui chinh';
@@ -9108,16 +9126,36 @@ class GameAutoPilot(
     };
     // Nut "Mo rong" (canh so o, vd 210/240) co the la div/span gan su kien, khong phai <button> -> tim rong hon uiFindBtn
     var findMoRongBtn = function () {
-      var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
+      var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 16 });
       if (b0) return b0;
-      var els = document.querySelectorAll('div, span, a, li, p, b');
-      for (var k = 0; k < els.length && k < 6000; k++) {
+      // Rong hon: moi phan tu (ke ca icon co title/data-tip) co chu BAT DAU bang "mo rong" (vd "Mo rong ▾", "+ Mo rong", "Mo rong (3)")
+      var els = document.querySelectorAll('*'), hidden = null;
+      for (var k = 0; k < els.length && k < 20000; k++) {
         var e = els[k];
-        if (e.children && e.children.length > 2) continue;
-        if (uiNorm(e.textContent || '') !== 'mo rong' || !isVis(e)) continue;
-        return e;
+        if (e.children && e.children.length > 3) continue;
+        var tx = uiNorm((e.textContent || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('data-tip') || ''));
+        tx = tx.replace(/^[^a-z0-9]+/, '');
+        if (tx.indexOf('mo rong') !== 0 || tx.length > 20 || tx.indexOf('mo rong ruong') === 0) continue;
+        if (isVis(e)) return e;
+        if (!hidden) hidden = e;
       }
+      if (hidden) { try { hidden.scrollIntoView({ block: 'center' }); } catch (eSc) {} if (isVis(hidden)) return hidden; }
       return null;
+    };
+    // Chan doan khi khong thay "Mo rong": liet ke moi cho co chu "rong" + cac nhan ngan quanh luoi tui
+    var moRongDiag = function () {
+      var out = [], els = document.querySelectorAll('*');
+      for (var k = 0; k < els.length && k < 20000 && out.length < 8; k++) {
+        var e = els[k];
+        if (e.children && e.children.length > 3) continue;
+        var tx = uiNorm((e.textContent || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('data-tip') || ''));
+        if (tx.indexOf('rong') < 0 || tx.length > 40) continue;
+        var r = e.getBoundingClientRect();
+        out.push(e.tagName.toLowerCase() + '"' + tx + '"' + (isVis(e) ? '' : '(an)') + Math.round(r.width) + 'x' + Math.round(r.height));
+      }
+      var g = mailGridCells(document.body, 8000), around = '';
+      if (g.length) { var gp = g[0].parentElement; for (var h = 0; h < 3 && gp && gp.parentElement; h++) gp = gp.parentElement; around = uiLabelsDump(gp, 14); }
+      return 'chu co "rong": ' + (out.join(' | ') || 'khong co') + ' || nhan quanh luoi: ' + (around || '-');
     };
     var extPageBtns = function (root) {
       var out = [], seen = {}, gridCells = mailGridCells(root, 2000);
@@ -9144,6 +9182,8 @@ class GameAutoPilot(
         if (i >= cells.length) break;
       }
       if (i === lastI) { if (++sameI > 40) { i++; sameI = 0; continue; } } else { lastI = i; sameI = 0; }
+      var ik = imgKeyOf(cells[i]);
+      if (useImg && !((wantGoi && imgMem.goi[ik]) || (wantHb && imgMem.hb[ik]))) { nSkipImg++; i++; continue; }
       uiClick(cells[i]);
       await sleep(320);
       var md = uiModalRoot();
@@ -9164,6 +9204,8 @@ class GameAutoPilot(
       if (wantGoi && md && !allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0 && ready('goi_nobtn', 600000)) {
         note('[MoTui] O ' + (i + 1) + ' la goi manh nhung khong thay nut "Mo goi". Nut dang thay: ' + uiLabelsDump(md, 14));
       }
+      if (ik && md && (t.indexOf('ruong ngua') >= 0 || (t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0 && allBtn))) { if (!imgMem.goi[ik]) { imgMem.goi[ik] = 1; memSave(); } imgSeenGoi[ik] = 1; }
+      if (ik && md && t.indexOf('hong bao') >= 0 && t.indexOf('dang co') >= 0 && !imgMem.hb[ik]) { imgMem.hb[ik] = 1; memSave(); }
       if (allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0) {
         nGoi++;
         var label = uiNorm(allBtn.textContent || '').slice(0, 30);
@@ -9225,7 +9267,7 @@ class GameAutoPilot(
       extRoot = findExtRoot();
       if (!extRoot) {
         var moRong = findMoRongBtn();
-        if (!moRong) { note('[MoTui] Khong thay nut "Mo rong" o tui do -> chi quet duoc tui chinh'); break; }
+        if (!moRong) { note('[MoTui] Khong thay nut "Mo rong" o tui do -> chi quet duoc tui chinh. ' + moRongDiag().slice(0, 500)); break; }
         // Chi bam khi CHUA thay phan "Mo rong ruong" (da mo san thi khong bam -> tranh bam lai lam dong mat).
         // "Mo rong" la nut bat/tat: bam xong ma van khong thay (vd lan bam vua roi lai dong) -> bam lai 1 lan nua.
         try { moRong.click(); } catch (eMr) { uiClick(moRong); }
@@ -9259,8 +9301,9 @@ class GameAutoPilot(
     i = 0; lastI = -1; sameI = 0;
     if (cells.length < 3) break;
     }
+    if (!useImg && guard < 600) { imgMem.full = vnDayKey(); memSave(); }
     if (wantGoi && !nGoi && popSeen.length) note('[MoTui] Khong nhan ra goi manh. Khung da gap: ' + popSeen.join(' || ').slice(0, 420));
-    note('[MoTui] Quet ' + nCellsAll + ' o / ' + page + ' trang (' + (wantGoi ? 'mo goi manh BAT' : 'mo goi manh TAT') + ', ' + (wantHb ? 'hong bao BAT' : 'hong bao TAT') + '): mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
+    note('[MoTui] Quet ' + nCellsAll + ' o / ' + page + ' trang (' + (wantGoi ? 'mo goi manh BAT' : 'mo goi manh TAT') + ', ' + (wantHb ? 'hong bao BAT' : 'hong bao TAT') + '): mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)' + (useImg ? ' | nhan anh: bo qua ' + nSkipImg + ' o khac anh' : ' | quet day du, anh goi/ruong: ' + (Object.keys(imgSeenGoi).join(', ') || 'chua gap')));
     return opened + openedHb;
   }
   async function goiMoTick(I) {
