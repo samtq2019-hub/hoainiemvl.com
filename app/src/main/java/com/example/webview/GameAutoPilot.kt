@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-182"
+        const val SCRIPT_VER = "vlmauto-183"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9087,29 +9087,43 @@ class GameAutoPilot(
     if (!cells) { note('[MoTui] Khong thay luoi o trong Hanh trang'); return 0; }
     var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false, popSeen = [];
     var page = 1, nCellsAll = 0;
-    // Tui co nhieu trang (nut 1 / 2 / 3 phia tren luoi): quet het trang nay roi bam sang trang ke tiep
-    var findPageBtn = function (num) {
-      try {
-        var g = cells && cells[0] && cells[0].parentElement;
-        var gr = g ? g.getBoundingClientRect() : null;
-        var els = document.querySelectorAll('button, [role="button"], li, a, div, span');
-        for (var k = 0; k < els.length && k < 4000; k++) {
-          var e = els[k];
-          if (e.children && e.children.length > 0) continue;
-          if (String(e.textContent || '').trim() !== String(num) || !isVis(e)) continue;
-          var r = e.getBoundingClientRect();
-          if (r.width > 70 || r.height > 60) continue;
-          if (gr && (r.bottom < gr.top - 160 || r.top > gr.bottom + 40)) continue;
-          if (g && g.contains(e)) continue;   // so luong tren o do, khong phai nut trang
-          return e;
-        }
-      } catch (eP) {}
+    // Tui: (1) luoi chinh (vd 210/240) -> (2) bam "Mo rong" -> phan "Mo rong ruong" co trang 1/2/3 va luoi rieng.
+    // Trang CHUA MUA co icon khoa (bam vao se hien "Mo voi 200 KNB") -> BO QUA, chi quet trang da mo khoa. KHONG bao gio bam "Mo voi ... KNB".
+    var scanRoot = document.body, extRoot = null, extPages = null, extIdx = -1, label = 'tui chinh';
+    var findExtRoot = function () {
+      var els = document.querySelectorAll('div, span, p, h3, h4, b');
+      for (var k = 0; k < els.length && k < 5000; k++) {
+        var e = els[k];
+        if (e.children && e.children.length > 2) continue;
+        if (uiNorm(e.textContent || '') !== 'mo rong ruong' || !isVis(e)) continue;
+        var box = e.parentElement, hop = 0;
+        while (box && hop++ < 4 && mailGridCells(box, 2000).length < 3) box = box.parentElement;
+        return box || e.parentElement;
+      }
       return null;
+    };
+    var extPageBtns = function (root) {
+      var out = [], seen = {}, gridCells = mailGridCells(root, 2000);
+      var els = root.querySelectorAll('button, [role="button"], li, a, div, span');
+      for (var k = 0; k < els.length && k < 3000; k++) {
+        var e = els[k];
+        var raw = String(e.textContent || '').trim();
+        var m = /^([1-9])/.exec(raw);
+        if (!m || raw.length > 4 || !isVis(e) || seen[m[1]]) continue;
+        var r = e.getBoundingClientRect();
+        if (r.width > 80 || r.height > 60) continue;
+        if (gridCells.some(function (c) { return c.contains(e); })) continue;   // so luong tren o do
+        var locked = raw.length > 1 || /lock|khoa|locked/i.test(String(e.className || '') + ' ' + (e.innerHTML || '')) || /🔒/.test(e.textContent || '');
+        seen[m[1]] = 1;
+        out.push({ n: +m[1], el: e, locked: locked });
+      }
+      out.sort(function (x, y) { return x.n - y.n; });
+      return out;
     };
     for (;;) {
     while (i < cells.length && guard++ < 600) {
       if (!document.contains(cells[i])) {
-        cells = mailGridCells(document.body, 8000);
+        cells = mailGridCells(scanRoot, 8000);
         if (i >= cells.length) break;
       }
       if (i === lastI) { if (++sameI > 40) { i++; sameI = 0; continue; } } else { lastI = i; sameI = 0; }
@@ -9155,7 +9169,7 @@ class GameAutoPilot(
         var mdA = uiModalRoot();
         if (mdA && uiFindBtn(mdA, ['khoe'], { maxLen: 8 })) { var xA = document.getElementById('mClose'); if (xA) { uiClick(xA); await sleep(300); } }
         await sleep(400);
-        cells = mailGridCells(document.body, 8000);   // tui doi cho -> quet lai, giu nguyen vi tri i
+        cells = mailGridCells(scanRoot, 8000);   // tui doi cho -> quet lai, giu nguyen vi tri i
         continue;
       }
       // Hong bao / Dai hong bao: popup do co nut "Dung" -> mo bang "Hong Bao" (Mo 1 / Mo x10) -> bam het
@@ -9179,7 +9193,7 @@ class GameAutoPilot(
           var mdH = uiModalRoot();
           if (mdH && !hbDlgBtns(mdH).length && uiFindBtn(mdH, ['dong'], { maxLen: 8 }) && mdH.textContent.indexOf('Đang có') >= 0) { var cH = uiFindBtn(mdH, ['dong'], { maxLen: 8 }); if (cH) { uiClick(cH); await sleep(300); } }
           await sleep(400);
-          cells = mailGridCells(document.body, 8000);
+          cells = mailGridCells(scanRoot, 8000);
           continue;
         }
       }
@@ -9187,14 +9201,38 @@ class GameAutoPilot(
       i++;
     }
     nCellsAll += cells.length;
-    if (page >= 6 || guard >= 600) break;
-    var nextBtn = findPageBtn(page + 1);
-    if (!nextBtn) break;
+    if (guard >= 600) break;
     try { var mdP = uiModalEl(); if (mdP) await closeModalCleanly(mdP); } catch (eMp) {}
-    uiClick(nextBtn);
+    if (!extRoot) {
+      // Xong tui chinh -> bam "Mo rong" de hien cac trang ruong mo rong
+      extRoot = findExtRoot();
+      if (!extRoot) {
+        var moRong = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
+        if (!moRong) break;
+        uiClick(moRong);
+        await sleep(700);
+        extRoot = await uiWait(findExtRoot, 2000, 150);
+        if (!extRoot) { note('[MoTui] Da bam "Mo rong" nhung khong thay phan "Mo rong ruong"'); break; }
+      }
+      extPages = extPageBtns(extRoot);
+      var lockedN = extPages.filter(function (pp) { return pp.locked; }).map(function (pp) { return pp.n; });
+      extPages = extPages.filter(function (pp) { return !pp.locked; });
+      if (lockedN.length) note('[MoTui] Ruong mo rong: bo qua trang chua mo khoa ' + lockedN.join(', '));
+      extIdx = -1;
+    }
+    extIdx++;
+    if (!extPages || extIdx >= extPages.length) break;
+    var pgB = extPages[extIdx];
+    if (!pgB.el.isConnected) { var again = extPageBtns(findExtRoot() || extRoot).filter(function (pp) { return pp.n === pgB.n && !pp.locked; }); if (!again.length) break; pgB = again[0]; }
+    uiClick(pgB.el);
     await sleep(700);
+    extRoot = findExtRoot() || extRoot;
+    // An toan: neu lo hien nut "Mo voi ... KNB" (trang chua mua) thi dung, khong bam gi
+    if (uiFindBtn(extRoot, ['mo voi'], { maxLen: 24 })) { note('[MoTui] Trang ' + pgB.n + ' chua mo khoa (hien nut Mo voi KNB) -> bo qua'); break; }
     page++;
-    cells = mailGridCells(document.body, 8000);
+    label = 'ruong mo rong trang ' + pgB.n;
+    scanRoot = extRoot;
+    cells = mailGridCells(scanRoot, 8000);
     i = 0; lastI = -1; sameI = 0;
     if (cells.length < 3) break;
     }

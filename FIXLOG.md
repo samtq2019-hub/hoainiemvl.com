@@ -145,3 +145,7 @@
 ## 1.0.56 (vlmauto-182)
 - User chot: 'CHI Leo Thap' = chi Thap, bo qua MOI hoat dong (ke ca Sat Thu); bo tich moi lam hoat dong roi vao Thap. GO thay doi 1.0.55 (want luon 'tower' khi forceOnlyTower).
 - Nguyen nhan dang o Thap bi keo di danh Sat Thu: troThu() return som khi thapNeDon nen KHONG tat Tro thu da bat truoc do -> game tu goi Sat Thu / tu lam Da Tau. Nay: thapNeDon + (autoSt || dt.auto || autoLdt) -> api troThu tat het (dt/ldt/st), 2p/lan, log '[Thap] CHI Leo Thap: yeu cau game TAT Tro thu ...'. muaLb bo qua khi thapNeDon. Boss Tuan tu dong bo qua khi thapNeDon (btWantNow + bossTuanTick); bam 'Danh ngay' van danh. Tran Sat Thu dang danh do van giu toi khi ha boss (satDropAt) roi moi ve Thap.
+
+## 1.0.57 (vlmauto-183)
+- Tui do (anh user): luoi chinh (vd 210/240) + nut 'Mo rong' -> hien phan 'Mo rong ruong' voi trang 1/2/3 va luoi rieng (goi manh hay nam o day). Trang CHUA MUA co icon khoa; bam vao hien 'Ruong N: +60 o / Mo voi 200 KNB'. Thay cach chuyen trang cua 1.0.53: quet luoi chinh -> bam 'Mo rong' -> findExtRoot (khung co chu 'Mo rong ruong') -> extPageBtns: nut chu so, bo qua trang khoa (chu dai hon 1 ky tu / co 🔒 / class|html co lock) -> lan luot bam tung trang da mo khoa, quet luoi trong khung do (scanRoot). An toan: neu thay nut 'Mo voi' thi dung, KHONG bao gio bam mua ruong. Log '[MoTui] Ruong mo rong: bo qua trang chua mo khoa N'.
+- Test mock: tui chinh 1 goi + ruong trang 1-2 co 6 goi + trang 3 khoa -> mo 7/7, 0 lan 'Mo tat ca', 0 lan mua ruong.
