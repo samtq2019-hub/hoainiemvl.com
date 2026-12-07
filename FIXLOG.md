@@ -98,3 +98,8 @@
 ## 1.0.48 (vlmauto-174)
 - PC (man hinh ngang): thanh icon duoi (button.vn-n21) KHONG co chu. findGameNavButton (Nhiem vu / Bang hoi / Hanh trang, dung boi nvScan, Boss Tuan, Di thuyen...) truoc day khong dung uiFindNavIcon -> nay thu uiFindNavIcon truoc. uiFindNavIcon: data-n -> data-tip/title/aria-label -> neu van khong co: xep icon theo vi tri trai->phai, chon theo THU TU ban dien thoai UI_NAV_ORDER (Nhan vat, Hanh trang, Vo cong, Lo ren, Nhiem vu, To doi, Bang hoi, He thong), canh theo icon Lo ren (data-n=lr) neu co. Log '[Nav] ... chon icon thu N' 30p/lan. '[NV] Khong thay icon' kem uiNavBarDiag (data-n:tip cac icon).
 - Test mock: PC khong chu (co/khong lr), co data-tip -> dung icon; mobile nv/bt van dat.
+
+## PC hotfix sau build 68 (07/12 15:19)
+- User: build 68 chay duoc mot luc roi CA CUA SO TRANG XOA (ca bang dieu khien lan game). Build 66 on. Khac biet PC 66->68: thu nho gia + disable-features=CalculateNativeWinOcclusion. Go ca hai ve nhu build 66: bo switch; thu nho gia chi chay khi config.hide.minKeepRun === true (mac dinh TAT).
+- Them chan doan: panel render-process-gone -> log + tu reload; unresponsive/responsive -> log; app child-process-gone (GPU...) -> log. Lan sau trang xoa se co dong log nguyen nhan.
+- Script 1.0.48 giu nguyen (khong lien quan cua so PC).

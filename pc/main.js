@@ -7,8 +7,7 @@ const fs = require('fs');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-// Windows: tat tinh nang tinh "cua so bi che" (lam acc nen tut con ~1 khung/giay du da tat giam toc o tren)
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// (Build 67-68 tung them disable-features=CalculateNativeWinOcclusion -> nghi gay trang xoa cua so; da go, tam giu nhu build 66)
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -41,7 +40,7 @@ let psbId = -1;
   } catch (e) {}
   if (!lowRam) return;
   app.commandLine.appendSwitch('enable-low-end-device-mode');            // cache nho hon, it luong hon
-  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,IsolateOrigins,site-per-process');   // giu CalculateNativeWinOcclusion (dong sau ghi de dong tren)   // gop tien trinh khung nhung -> it RAM
+  app.commandLine.appendSwitch('disable-features', 'IsolateOrigins,site-per-process');   // gop tien trinh khung nhung -> it RAM   // gop tien trinh khung nhung -> it RAM
   app.commandLine.appendSwitch('js-flags', '--expose-gc');               // cho phep don rac JS dinh ky
   app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024));
 })();
@@ -595,11 +594,20 @@ function createPanel() {
   panel.loadFile(path.join(__dirname, 'panel', 'index.html'));
   panel.webContents.on('before-input-event', () => noteInput());
   panel.on('closed', () => { panel = null; app.quit(); });
+  // Bang dieu khien bi sap / treo -> ghi log + tu tai lai (tranh cua so trang xoa)
+  panel.webContents.on('render-process-gone', (_e, d) => {
+    const why = (d && d.reason) || '?';
+    addLog(-1, 'Bang dieu khien bi sap (' + why + ') -> tu tai lai');
+    setTimeout(() => { try { if (panel && !panel.isDestroyed()) panel.reload(); } catch (e) {} }, 800);
+  });
+  panel.on('unresponsive', () => addLog(-1, 'Bang dieu khien khong phan hoi (treo)'));
+  panel.on('responsive', () => addLog(-1, 'Bang dieu khien phan hoi lai'));
   // Thu nho xuong taskbar: Windows dung ve CA cua so khi thu nho that (do duoc: 0-1 khung/giay -> nhan vat dung im).
   // Thay bang "thu nho gia": cua so trong suot, dat ra xa, van giu nut tren taskbar -> game van duoc ve va chay.
   // Bam lai nut tren taskbar (hoac Alt+Tab) de hien lai.
   panel.on('minimize', () => {
-    if (!panel || panel.isDestroyed() || hidden || (config.hide || {}).minKeepRun === false) return;
+    // TAM TAT mac dinh (build 67-68 trang xoa cua so): chi chay khi bat tay config.hide.minKeepRun = true
+    if (!panel || panel.isDestroyed() || hidden || (config.hide || {}).minKeepRun !== true) return;
     if (pseudoMin) { pseudoRestore(); return; }   // dang thu nho gia ma Windows lai thu nho (bam taskbar khi cua so dang duoc chon) -> hien lai
     try {
       pseudoNormal = panel.getNormalBounds();
@@ -799,3 +807,5 @@ app.whenReady().then(() => {
 app.on('second-instance', () => { if (hidden) setHidden(false); if (panel) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); if (psbId >= 0) powerSaveBlocker.stop(psbId); } catch (e) {} });
 app.on('window-all-closed', () => app.quit());
+// Tien trinh ve hinh (GPU) / tien trinh khac bi sap -> ghi log de biet nguyen nhan cua so trang
+app.on('child-process-gone', (_e, d) => { try { addLog(-1, 'Tien trinh ' + ((d && d.type) || '?') + ' bi sap (' + ((d && d.reason) || '?') + ', ma ' + ((d && d.exitCode) || 0) + ')'); } catch (e) {} });
