@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-168"
+        const val SCRIPT_VER = "vlmauto-169"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9029,24 +9029,66 @@ class GameAutoPilot(
     if (!ranh() || isModalLocked() || isUserControlling(5000)) return;
     if (typeof getActiveBossHkSlot === 'function' && getActiveBossHkSlot()) return;
     if (!ready('boss_tuan', 45000)) return;
+    // Bang Nhiem vu tren mobile la KHUNG trong trang (thanh duoi), khong phai cua so bat len -> tim nhu startBoatTrip
+    var btPaneRoot = function () {
+      var md = document.getElementById('modal');
+      if (md && !md.classList.contains('hidden')) return document.getElementById('mBody') || md;
+      var pIds = ['t-quest', 'p-quest', 'questPane', 'questTab', 'nvPane'];
+      for (var pi = 0; pi < pIds.length; pi++) { var pe = document.getElementById(pIds[pi]); if (pe && isDomUsable(pe)) return pe; }
+      return null;
+    };
+    // Muc "Boss tuan · Boss HK": nut/the bat ky (ca div gan su kien), bo qua thanh dieu huong
+    var btFindSub = function (r) {
+      var b0 = uiFindBtn(r || document, ['boss tuan'], { loose: true, maxLen: 40 });
+      if (b0) return b0;
+      var els = (r || document).querySelectorAll('div, span, li, a, button');
+      var cap = Math.min(els.length, 1500);
+      for (var i = 0; i < cap; i++) {
+        var el = els[i];
+        if (!el || !isDomUsable(el) || el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
+        if (el.closest && el.closest('#tabs, #u20bar, #modeSw, #mswMenu, #logBox, #chatLines')) continue;
+        if (el.children && el.children.length > 4) continue;
+        var tx = uiNorm(el.textContent || '');
+        if (tx.length <= 40 && tx.indexOf('boss tuan') === 0) return el;
+      }
+      return null;
+    };
+    // Khung chua thong tin Boss tuan: leo len tu nut Khieu chien / muc Boss tuan toi khi gap "luot con"
+    var btInfoRoot = function (from, fallback) {
+      var n = from, k = 0;
+      while (n && n !== document.body && k++ < 14) { if (/luot con/.test(uiNorm(n.textContent || ''))) return n; n = n.parentElement; }
+      return fallback;
+    };
+    var prevTabBt = document.querySelector('#tabs .on, #tabs .active, #tabs [aria-selected="true"], #u20bar .on, #u20bar .active');
+    var qBtnBt = null, openedMoreBt = null;
     lockModal(60000);
     stealthObj().enter();
     try {
-      var opened = await uiOpenNav('nhiem vu');
-      if (!opened) {
-        var qb = findGameNavButton('quest');
-        if (qb) { uiClick(qb); await sleep(650); opened = true; }
+      var root = btPaneRoot();
+      var sub = root ? btFindSub(root) : null;
+      if (!sub) {
+        qBtnBt = findGameNavButton('quest');
+        if (!qBtnBt) {
+          var mbBt = findMoreNavButton();
+          if (mbBt) { openedMoreBt = mbBt; try { mbBt.click(); } catch (eMb) {} await sleep(240); qBtnBt = findGameNavButton('quest'); }
+        }
+        if (qBtnBt) { try { qBtnBt.click(); } catch (eQ0) { uiClick(qBtnBt); } }
+        else { await uiOpenNav('nhiem vu'); }
+        sub = await uiWait(function () { var r0 = btPaneRoot(); return (r0 && btFindSub(r0)) || btFindSub(null); }, 2500, 120);
+        root = btPaneRoot() || (sub ? sub.parentElement : null);
       }
-      var root = opened ? await uiWait(uiModalRoot, 2500, 120) : null;
-      if (!root) { note('[BossTuan] Khong mo duoc bang Nhiem vu'); btFail('không mở được bảng Nhiệm vụ'); return; }
-      var sub = uiFindBtn(root, ['boss tuan'], { loose: true, maxLen: 40 });
-      if (!sub) { note('[BossTuan] Khong thay muc Boss tuan. Nut dang thay: ' + uiLabelsDump(root, 16)); btFail('không thấy mục Boss tuần'); return; }
+      if (!sub) { note('[BossTuan] Khong mo duoc bang Nhiem vu / khong thay muc Boss tuan' + (root ? '. Nut dang thay: ' + uiLabelsDump(root, 16) : '')); btFail('không thấy mục Boss tuần trong bảng Nhiệm vụ'); return; }
+      try { stealthObj().hideNode(root || sub); } catch (eH) {}
       uiClick(sub);
-      await sleep(700);
-      root = uiModalRoot() || root;
+      await sleep(800);
+      var fb0 = await uiWait(function () { return uiFindBtn(btPaneRoot() || document, ['khieu chien'], { maxLen: 16 }); }, 2500, 120);
+      root = btInfoRoot(fb0 || sub, btPaneRoot() || root || document.body);
       var t = uiNorm(root.textContent || '').replace(/\s+/g, ' ');
-      var mL = /luot con\s*(\d+)\s*\/\s*(\d+)/.exec(t);
-      var mH = /hang tuan\s*([sabc])(?![a-z])/.exec(t);
+      // Doc tren chu GIU dau '/' va '—' (uiNorm xoa mat '/' nen truoc day khong bao gio doc duoc "Luot con 3/3";
+      // va "Hang tuan —" chua co hang thi KHONG duoc lay nham chu S cua o phan thuong ben duoi)
+      var tRaw = noAccent(root.textContent || '').replace(/\s+/g, ' ');
+      var mL = /luot con\s*:?\s*(\d+)\s*\/\s*(\d+)/.exec(tRaw);
+      var mH = /hang tuan\s*:?\s*([sabc])(?![a-z0-9])/.exec(tRaw);
       var luot = mL ? parseInt(mL[1], 10) : -1;
       var hang = mH ? mH[1].toUpperCase() : '';
       var tileInfo = btRankFromTiles(root);
@@ -9065,7 +9107,8 @@ class GameAutoPilot(
       var stop = (hang === 'S') || luot === 0;
       if (stop) {
         if (claim && claim.enabled) {
-          uiClick(claim.el);
+          await uiScrollTo(claim.el);
+          try { claim.el.click(); } catch (eCl0) { uiClick(claim.el); }
           await sleep(900);
           var cf = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
           if (cf) { uiClick(cf); await sleep(600); }
@@ -9077,9 +9120,11 @@ class GameAutoPilot(
         btSetDone(); A.btForce = false;
         return;
       }
-      var fb = uiFindBtn(root, ['khieu chien'], { maxLen: 16 });
+      var fb = fb0 || uiFindBtn(root, ['khieu chien'], { maxLen: 16 });
       if (!fb) { note('[BossTuan] Khong thay nut Khieu chien. Nut dang thay: ' + uiLabelsDump(root, 16)); btFail('không thấy nút Khiêu chiến'); return; }
-      uiClick(fb);
+      await uiScrollTo(fb);   // nut Khieu chien nam cuoi bang, phai keo xuong
+      // Bam DUNG 1 lan (uiClick gui nhieu su kien click -> co the ton nhieu luot)
+      try { fb.click(); } catch (eFb) { uiClick(fb); }
       await sleep(900);
       var cf2 = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
       if (cf2) { uiClick(cf2); await sleep(500); }
@@ -9088,7 +9133,15 @@ class GameAutoPilot(
     } catch (eBt) {
       note('[BossTuan] Loi: ' + (eBt && eBt.message ? eBt.message : eBt));
     } finally {
-      try { var mdc = uiModalEl(); if (mdc) await closeModalCleanly(mdc); } catch (eC) {}
+      try {
+        var mdc = uiModalEl();
+        if (mdc) await closeModalCleanly(mdc);
+        else if (prevTabBt && prevTabBt.isConnected && prevTabBt !== qBtnBt) { try { prevTabBt.click(); } catch (ePr) {} }
+        if (openedMoreBt && openedMoreBt.isConnected) {
+          var popBt = document.querySelector('#u20pop, .u20-pop, .u20-more, .more-menu, [data-more-pop]');
+          if (popBt && isDomUsable(popBt)) { try { openedMoreBt.click(); } catch (eMp) {} }
+        }
+      } catch (eC) {}
       stealthObj().leave();
       unlockModal();
     }

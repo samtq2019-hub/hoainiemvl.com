@@ -61,3 +61,9 @@
 - SUA LOI 1.0.40: A.cfg khoi tao san bang CFG0 (on=true) nen lan setCfg dau tien khi nap script bi coi la 'Luu' -> chi ap dung partial, bo qua khoi dong day du (log 'Luu thay doi: bangPd, bangCh, bangChKnb' tu xuat hien). Nay partial chi khi A.cfgInited (dat o cuoi lan setCfg dau). So sanh cfg sau khi chuan hoa (thapAfterMode, thapNeDonStyle) va coi undefined/false/0/'' nhu nhau.
 - Game bao 'chua vao game' (info that bai, A.infoWhy): tick dung o dau (log '[Auto] Game bao chua vao game... tam cho', 1p/lan), khong mua KTC/quet viec theo so lieu gia DT 0/200 lenh 0 (log PC 09:56 khi game lag).
 - Da test Playwright: khoi dong = 'Luu & quet ngay'; luu y nguyen = khong doi; doi khan; doi thap (cfgSeq+1).
+
+## 1.0.43 (vlmauto-169)
+- Boss Tuan mobile 'Khong mo duoc bang Nhiem vu': bang Nhiem vu la KHUNG trong trang (thanh duoi), khong phai #modal. Nay mo nhu startBoatTrip: findGameNavButton('quest') (+ nut '...' neu can), tim khung t-quest/p-quest/... hoac muc 'Boss tuan · Boss HK' bat ky (ca div gan su kien), bam muc, cho nut Khieu chien, cuon toi (uiScrollTo) roi bam; xong quay lai tab cu (prevTabBt).
+- LOI CU doc so lieu: uiNorm xoa '/' nen regex 'luot con N/M' KHONG BAO GIO khop; va 'Hang tuan —' (chua co hang) bi doc nham chu S cua o phan thuong -> coi la dat S. Nay doc tren noAccent(textContent) giu '/' va '—'.
+- Khieu chien / Nhan ruong tuan: bam DUNG 1 lan bang el.click() (uiClick/dispatchRealUiClick gui ~3 su kien click, test mock dem duoc 3).
+- Test Playwright mock khung Nhiem vu: 3/3 chua hang -> Khieu chien 1 lan + quay lai tab; 1/3 hang A -> dung, khong nhan ruong.
