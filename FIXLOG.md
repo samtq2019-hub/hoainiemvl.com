@@ -182,3 +182,7 @@
 - Sat Thu: khung chat ve lai doc lai ca dong ha boss CU (3 ten khac nhau cung 1 giay) -> chong trung cung ten 10 phut (truoc 90s).
 - Boss HK: sau khi ha boss cho 3 phut (truoc 2) roi ket thuc khung uu tien, quay lai tien trinh cu (y user).
 - Video xac nhan mo goi manh da chay: 'Quet 60 o / 3 trang ... mo goi manh 4 lan', 'nhan anh: bo qua 62 o khac anh'.
+## 1.0.66 (vlmauto-192)
+- User: do KHONG xep chong (chi goi manh moi co xN trong 1 o); bam them = BO CHON. GO phan 'bam them o xep chong' cua 1.0.65. Moi o chi tich 1 lan.
+- Van chi kem 1 mon/thu: them chan doan. cellAt giu luoi goc (o cha cua cac o), luoi ve lai thi lay lai tu chinh no; mat o -> ghi ly do. Log 'Quet X/Y o ... | dung som: ...' (X = so o da bam that). '[Thu] Chan doan chu Dang chon: oN: "truoc" -> "sau" => doc "ten" [dang tich]' cho 4 o dau sau khi da chon 1 mon, de biet game hien chu Dang chon the nao khi chon mon thu 2.
+- Boss HK: cho 1 phut 15 giay sau khi ha boss (user chot) roi quay lai tien trinh cu.
