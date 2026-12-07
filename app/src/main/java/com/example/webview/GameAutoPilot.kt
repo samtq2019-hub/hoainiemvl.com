@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-173"
+        const val SCRIPT_VER = "vlmauto-174"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1895,6 +1895,11 @@ class GameAutoPilot(
     };
     var spec = cfgMap[kind];
     if (!spec) return null;
+    try {
+      var navName = { quest: 'nhiem vu', guild: 'bang hoi', bag: 'hanh trang' }[kind];
+      var viaIcon = navName ? uiFindNavIcon(navName) : null;
+      if (viaIcon && !viaIcon.disabled) return viaIcon;
+    } catch (eNi) {}
     for (var ii = 0; ii < spec.ids.length; ii++) {
       var q = document.getElementById(spec.ids[ii]);
       if (q && isDomUsable(q) && !q.disabled) return q;
@@ -6034,7 +6039,7 @@ class GameAutoPilot(
       var root = getRoot();
       if (!root) {
         if (!qBtn) { var mb = findMoreNavButton(); if (mb) { openedMore = mb; try { mb.click(); } catch (e0) {} await sleep(240); qBtn = findGameNavButton('quest'); } }
-        if (!qBtn) { if (ready('nv_noicon', 1800000)) note('[NV] Khong thay icon Nhiem vu (30p bao 1 lan)'); return; }
+        if (!qBtn) { if (ready('nv_noicon', 1800000)) note('[NV] Khong thay icon Nhiem vu (30p bao 1 lan) | ' + uiNavBarDiag()); return; }
         try { qBtn.click(); } catch (e1) { try { dispatchRealUiClick(qBtn); } catch (e2) {} }
         var wEnd = Date.now() + 2000;
         while (Date.now() < wEnd && !(root = getRoot())) await sleep(100);
@@ -8064,6 +8069,7 @@ class GameAutoPilot(
   }
   // Bam nut tren thanh menu duoi (Hanh trang, Lo ren, To doi, He thong, Nhan vat). Bang mo ra co the la modal HOAC bang ben duoi.
   var UI_NAV_DATA_N = { 'lo ren': 'lr', 'bang hoi': 'bang' };
+  var UI_NAV_ORDER = ['nhan vat', 'hanh trang', 'vo cong', 'lo ren', 'nhiem vu', 'to doi', 'bang hoi', 'he thong'];
   var UI_NAV_DATA_T = { 'lo ren': 'forge', 'hanh trang': 'inv', 'nhan vat': 'char', 'vo cong': 'skill', 'nhiem vu': 'quest' };
   function uiFindNavIcon(name) {
     // Giao dien dien thoai (body.mob): thanh duoi la nav#tabs > button[data-t] co chu
@@ -8080,15 +8086,36 @@ class GameAutoPilot(
     } catch (eT) {}
     var list = document.querySelectorAll('button.vn-n21, .vn-n21[data-n]');
     var dn = UI_NAV_DATA_N[name] || '';
-    var byTip = null;
+    var byTip = null, vis = [];
     for (var i = 0; i < list.length; i++) {
       var el = list[i];
       if (!isVis(el)) continue;
+      vis.push(el);
       if (dn && el.getAttribute('data-n') === dn) return el;
-      var tip = uiNorm(el.getAttribute('data-tip') || '');
+      var tip = uiNorm((el.getAttribute('data-tip') || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || ''));
       if (!byTip && tip && tip.indexOf(name) === 0) byTip = el;
     }
-    return byTip;
+    if (byTip) return byTip;
+    // PC (man hinh ngang): thanh icon duoi KHONG co chu -> nhan theo THU TU giong ban dien thoai
+    // Nhan vat, Hanh trang, Vo cong, Lo ren, Nhiem vu, To doi, Bang hoi, He thong
+    var oi = UI_NAV_ORDER.indexOf(name);
+    if (oi < 0 || vis.length < 8) return null;
+    vis.sort(function (a, b) { return a.getBoundingClientRect().left - b.getBoundingClientRect().left; });
+    var off = 0;
+    for (var j = 0; j < vis.length; j++) { if (vis[j].getAttribute('data-n') === 'lr') { off = j - UI_NAV_ORDER.indexOf('lo ren'); break; } }
+    var pick = vis[oi + off] || null;
+    if (pick && ready('nav_order_' + name, 1800000)) note('[Nav] Khong co chu tren icon -> chon icon thu ' + (oi + off + 1) + '/' + vis.length + ' cho "' + name + '" (data-n=' + (pick.getAttribute('data-n') || '?') + ')');
+    return pick;
+  }
+  function uiNavBarDiag() {
+    try {
+      var nv = document.querySelectorAll('.vn-n21'), ns = [];
+      for (var i = 0; i < nv.length && ns.length < 14; i++) {
+        if (isVis(nv[i])) ns.push((nv[i].getAttribute('data-n') || '?') + ':' + uiNorm(nv[i].getAttribute('data-tip') || '').slice(0, 12));
+      }
+      var tb = document.querySelectorAll('#tabs button');
+      return 'vn-n21=[' + ns.join(', ') + '] tabs=' + tb.length;
+    } catch (e) { return 'loi ' + e; }
   }
   function forgeDiag() {
     var out = [];

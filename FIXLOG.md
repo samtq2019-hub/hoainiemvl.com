@@ -94,3 +94,7 @@
 ## 1.0.47 (vlmauto-173)
 - Acc cap 17 (log PC 14:41-14:50): 'Xong hoat dong -> Chuyen Leo Thap' lap 15-30s/lan, '[CheDo] Lech: du lieu game=farm | nut tren man hinh=tower' -> game khong cho vao Thap (chua du cap?) nhung nut doi chu. Sua: dem A.towerTries; 3 lan/5p ma I.mode van khong la tower -> A.towerBlockUntil 30p, o Luyen Cong (log '[Thap] Da chuyen Leo Thap 3 lan...'). Vao Thap that (inTowerRightNow / I.mode=tower) thi xoa dem. Khong ap dung Chi Leo Thap (forceOnlyTower).
 - [Phai] Khong thay mon phai: them ten ngan (Thien Vuong, Ngu Doc, Thuy Yen, Thien Nhan, Nga Mi...) + 'Vo Mon Phai' (chua vao phai). Doc tab Thuoc Tinh chua du thi BAM tab 'Trang Bi' roi doc them (user: phai bam tab moi hien).
+
+## 1.0.48 (vlmauto-174)
+- PC (man hinh ngang): thanh icon duoi (button.vn-n21) KHONG co chu. findGameNavButton (Nhiem vu / Bang hoi / Hanh trang, dung boi nvScan, Boss Tuan, Di thuyen...) truoc day khong dung uiFindNavIcon -> nay thu uiFindNavIcon truoc. uiFindNavIcon: data-n -> data-tip/title/aria-label -> neu van khong co: xep icon theo vi tri trai->phai, chon theo THU TU ban dien thoai UI_NAV_ORDER (Nhan vat, Hanh trang, Vo cong, Lo ren, Nhiem vu, To doi, Bang hoi, He thong), canh theo icon Lo ren (data-n=lr) neu co. Log '[Nav] ... chon icon thu N' 30p/lan. '[NV] Khong thay icon' kem uiNavBarDiag (data-n:tip cac icon).
+- Test mock: PC khong chu (co/khong lr), co data-tip -> dung icon; mobile nv/bt van dat.
