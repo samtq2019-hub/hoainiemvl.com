@@ -41,3 +41,7 @@
 ## PC: nut cap nhat (07/12, sau 1.0.38)
 - main.js: checkUpdate (15s sau khi mo, roi moi 15 phut) chi BAO co ban moi (state available + 1 thong bao chuong i=-1, khong gui Discord), KHONG tu tai ngam nua. Bam 'Cap nhat ngay' -> downloadAndApply: tai co % tien do -> tu khoi dong lai (applyUpdate giu nguyen file .bat). p:updApply = downloadAndApply.
 - panel.js renderUpd: o #updBox luon hien 'Ban PC build N' + nut 'Kiem tra cap nhat'; co ban moi thi o xanh nhap nhay + nut 'Cap nhat ngay'. Thong bao i<0 hien ten 'Ung dung'. style.css: .updbox.idle/.new.
+
+## 1.0.39 (vlmauto-165)
+- Boss Tuan CHI danh duoc o che do Luyen Cong (user xac nhan: Thap/hoat dong khac khong hien nut Khieu chien; log 'Khong mo duoc bang Nhiem vu' khi o Thap). Ham che do: btWantNow(dailyDone) (bam Danh ngay chua xu ly / A.btForce, hoac bossTuan + xong hoat dong ngay + tuan chua xong) -> switchMode('farm') va giu o Luyen Cong (dat truoc khoi Boss Hoang Kim, nhuong khi dang khung Boss HK). bossTuanTick chi danh khi da o Luyen Cong (log 'Cho ve Luyen Cong'), cho khi chet/Sat Thu.
+- btFail: loi 3 lan lien tiep (khong mo bang, khong thay muc/nut, khong doc luot) -> tam dung 30 phut + bao chuong, de acc khong ket o Luyen Cong. Bam Danh ngay xoa tam dung.

@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-164"
+        const val SCRIPT_VER = "vlmauto-165"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7366,6 +7366,16 @@ class GameAutoPilot(
     var activeBossSlot = getActiveBossHkSlot();
     var savedBossPrev = bossHkPrevGet();
     var effectiveMode = inTowerRightNow ? 'tower' : (inPbNow ? 'dg' : mode);
+    // Boss Tuan: nut Khieu chien chi hien o che do Luyen Cong -> ve Luyen Cong roi bossTuanTick moi danh (vong sau)
+    if (!activeBossSlot && btWantNow(dailyDone)) {
+      if (effectiveMode !== 'farm' || inTowerRightNow || inPbNow) {
+        if (I.dead || I.sat || isUserControlling(3500) || !ready('mode_bosstuan', 6000)) return;
+        if (await switchMode('farm')) note('[BossTuan] Chuyen ve Luyen Cong de danh Boss Tuan');
+      } else {
+        ensureGameAutoOn(false);
+      }
+      return;
+    }
     if (activeBossSlot) {
       if (!savedBossPrev) {
         var wantTowerAfter = !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm);
@@ -8912,6 +8922,23 @@ class GameAutoPilot(
     }
     return null;
   }
+  // Co can danh Boss Tuan bay gio khong (bam "Danh ngay" chua xu ly, hoac da bat + xong hoat dong ngay + tuan nay chua xong)
+  function btWantNow(dailyDone) {
+    if (A.btBlockUntil && Date.now() < A.btBlockUntil) return false;
+    var nowAtB = Number(A.cfg.bossTuanNowAt) || 0, seenB = 0;
+    try { seenB = parseInt(localStorage.getItem('vlm_auto_btNowSeen') || '0', 10) || 0; } catch (e) {}
+    if (A.btForce || (nowAtB > 0 && nowAtB > seenB)) return true;
+    return !!(A.cfg.bossTuan && dailyDone && !btWeekDone());
+  }
+  // Loi 3 lan lien tiep -> tam dung 30 phut de acc quay lai lam viec khac (khong ket mai o Luyen Cong)
+  function btFail(why) {
+    A.btFail = (A.btFail | 0) + 1;
+    if (A.btFail >= 3) {
+      A.btFail = 0; A.btForce = false; A.btBlockUntil = Date.now() + 30 * 60000;
+      note('[BossTuan] Loi 3 lan (' + why + ') -> tam dung 30 phut');
+      sysAlert('Boss Tuần', 'Không đánh được Boss Tuần (' + why + '). Tạm dừng 30 phút, bấm "Đánh ngay" để thử lại.');
+    }
+  }
   async function bossTuanTick(I) {
     var nowAtB = Number(A.cfg.bossTuanNowAt) || 0, seenB = 0;
     try { seenB = parseInt(localStorage.getItem('vlm_auto_btNowSeen') || '0', 10) || 0; } catch (eSb) {}
@@ -8919,7 +8946,7 @@ class GameAutoPilot(
       A.btForce = true;
       try { localStorage.setItem('vlm_auto_btNowSeen', String(nowAtB)); } catch (eSb2) {}
       try { localStorage.removeItem(btStoreKey()); } catch (eSb3) {}
-      A.btDoneWk = 0; A.cool.boss_tuan = 0;
+      A.btDoneWk = 0; A.cool.boss_tuan = 0; A.btBlockUntil = 0; A.btFail = 0;
       note('[BossTuan] Bam "Danh ngay": uu tien danh Boss Tuan truoc moi viec');
     }
     if (!A.cfg.bossTuan && !A.btForce) return;
@@ -8927,13 +8954,19 @@ class GameAutoPilot(
     if (A.btFightUntil && now < A.btFightUntil) return;
     if (btWeekDone()) { A.btForce = false; return; }
     if (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20) return;
-    // Chet / dang danh Sat Thu: cho. Trong Thap van danh duoc (xong hoat dong ngay thi acc ngoi o Thap).
-    // Trong Pho Ban/Da Tau chi chen ngang khi bam "Danh ngay".
-    if (I && (I.dead || I.sat || (I.dg && !A.btForce))) {
+    if (A.btBlockUntil && now < A.btBlockUntil && !A.btForce) return;
+    // Chet / dang danh Sat Thu: cho
+    if (I && (I.dead || I.sat)) {
       if (A.btForce && ready('bt_wait', 60000)) note('[BossTuan] Cho danh ngay: acc dang ' + (I.dead ? 'chet' : 'danh Sat Thu') + ', se danh khi xong');
       return;
     }
     if (!A.dailyDoneNow && !A.btForce) return;
+    // Chi danh o che do Luyen Cong (Thap/Pho Ban/Nhiem vu khong co nut Khieu chien). Chuyen che do do ham che do lo (btWantNow).
+    var dmB = readDomModeFallback();
+    if ((I && (I.dg || I.tower)) || isInTowerNow() || (dmB && dmB !== 'farm')) {
+      if (ready('bt_wait_farm', 60000)) note('[BossTuan] Cho ve Luyen Cong roi moi danh');
+      return;
+    }
     if (!ranh() || isModalLocked() || isUserControlling(5000)) return;
     if (typeof getActiveBossHkSlot === 'function' && getActiveBossHkSlot()) return;
     if (!ready('boss_tuan', 45000)) return;
@@ -8946,9 +8979,9 @@ class GameAutoPilot(
         if (qb) { uiClick(qb); await sleep(650); opened = true; }
       }
       var root = opened ? await uiWait(uiModalRoot, 2500, 120) : null;
-      if (!root) { note('[BossTuan] Khong mo duoc bang Nhiem vu'); return; }
+      if (!root) { note('[BossTuan] Khong mo duoc bang Nhiem vu'); btFail('không mở được bảng Nhiệm vụ'); return; }
       var sub = uiFindBtn(root, ['boss tuan'], { loose: true, maxLen: 40 });
-      if (!sub) { note('[BossTuan] Khong thay muc Boss tuan. Nut dang thay: ' + uiLabelsDump(root, 16)); return; }
+      if (!sub) { note('[BossTuan] Khong thay muc Boss tuan. Nut dang thay: ' + uiLabelsDump(root, 16)); btFail('không thấy mục Boss tuần'); return; }
       uiClick(sub);
       await sleep(700);
       root = uiModalRoot() || root;
@@ -8962,7 +8995,7 @@ class GameAutoPilot(
       if (A.btLastDump !== tileInfo.dump) { A.btLastDump = tileInfo.dump; note('[BossTuan] The hang: ' + (tileInfo.dump || 'khong thay the S/A/B/C') + ' => ' + (tileInfo.letter || '-')); }
       var claim = btClaimBtn(root);
       if (A.btLastLuot !== luot || A.btLastHang !== hang) { A.btLastLuot = luot; A.btLastHang = hang; note('[BossTuan] Luot con ' + (luot >= 0 ? luot : '?') + '/3 | hang tuan: ' + (hang || '-') + ' | nut nhan ruong: ' + (claim ? (claim.enabled ? 'sang' : 'toi') : 'khong thay')); }
-      if (luot < 0) { note('[BossTuan] Khong doc duoc "Luot con" - bo qua lan nay: ' + t.slice(0, 80)); return; }
+      if (luot < 0) { note('[BossTuan] Khong doc duoc "Luot con" - bo qua lan nay: ' + t.slice(0, 80)); btFail('không đọc được số lượt'); return; }
       // Chi danh toi da 2 luot (de lai luot cuoi cho nguoi choi tu set do): dat S thi nhan ruong; con <=1 luot ma chua S thi dung, KHONG nhan ruong
       if (hang !== 'S' && luot === 1) {
         note('[BossTuan] Da danh 2 luot, hang ' + (hang || '?') + ' chua dat S -> dung, de lai 1 luot cho ban tu danh');
@@ -8986,12 +9019,12 @@ class GameAutoPilot(
         return;
       }
       var fb = uiFindBtn(root, ['khieu chien'], { maxLen: 16 });
-      if (!fb) { note('[BossTuan] Khong thay nut Khieu chien. Nut dang thay: ' + uiLabelsDump(root, 16)); return; }
+      if (!fb) { note('[BossTuan] Khong thay nut Khieu chien. Nut dang thay: ' + uiLabelsDump(root, 16)); btFail('không thấy nút Khiêu chiến'); return; }
       uiClick(fb);
       await sleep(900);
       var cf2 = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
       if (cf2) { uiClick(cf2); await sleep(500); }
-      A.btFightUntil = Date.now() + 110000;   // mot luot toi da ~75s + thoi gian hien ket qua
+      A.btFightUntil = Date.now() + 110000; A.btFail = 0;   // mot luot toi da ~75s + thoi gian hien ket qua
       note('Khieu chien Boss Tuan (luot con ' + luot + '/3, danh toi da 2 luot, hang hien tai ' + (hang || '-') + ')');
     } catch (eBt) {
       note('[BossTuan] Loi: ' + (eBt && eBt.message ? eBt.message : eBt));
