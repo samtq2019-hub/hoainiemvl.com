@@ -90,3 +90,7 @@
 - Script: installRafCounter boc requestAnimationFrame cua game (KHONG tu xin them khung) + renderFpsNow(); dang Da Tau ma game < 4 khung/giay -> KHONG tinh la ket (reset dtQuestSince), log '[DT] Game gan nhu khong duoc ve'. Game khong dung rAF -> -1, bo qua.
 - [NV] Khong thay icon Nhiem vu: 30p bao 1 lan (PC chua tim duoc icon, can anh giao dien PC). [BossLog]: moi dong chi ghi 1 lan (A.bossDiagSeen).
 - PC main.js: them disable-features=CalculateNativeWinOcclusion (ca nhanh lowRam vi dong sau ghi de). Thu nho gia: panel.on('minimize') -> trong suot + dat ra -32000 + giu nut taskbar + blur; bam taskbar (focus sau 800ms, hoac minimize lan nua) -> pseudoRestore. config.hide.minKeepRun=false de tat. meterState 'thunho' theo pseudoMin. setHidden tra cua so ve truoc.
+
+## 1.0.47 (vlmauto-173)
+- Acc cap 17 (log PC 14:41-14:50): 'Xong hoat dong -> Chuyen Leo Thap' lap 15-30s/lan, '[CheDo] Lech: du lieu game=farm | nut tren man hinh=tower' -> game khong cho vao Thap (chua du cap?) nhung nut doi chu. Sua: dem A.towerTries; 3 lan/5p ma I.mode van khong la tower -> A.towerBlockUntil 30p, o Luyen Cong (log '[Thap] Da chuyen Leo Thap 3 lan...'). Vao Thap that (inTowerRightNow / I.mode=tower) thi xoa dem. Khong ap dung Chi Leo Thap (forceOnlyTower).
+- [Phai] Khong thay mon phai: them ten ngan (Thien Vuong, Ngu Doc, Thuy Yen, Thien Nhan, Nga Mi...) + 'Vo Mon Phai' (chua vao phai). Doc tab Thuoc Tinh chua du thi BAM tab 'Trang Bi' roi doc them (user: phai bam tab moi hien).

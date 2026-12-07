@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-172"
+        const val SCRIPT_VER = "vlmauto-173"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7716,6 +7716,17 @@ class GameAutoPilot(
       return;
     }
 
+    // Game khong cho vao Thap (vd acc cap thap): da thu 3 lan ma du lieu game van khong o Thap -> tam o Luyen Cong 30p
+    if (inTowerRightNow || I.mode === 'tower') A.towerTries = [];
+    if (want === 'tower' && !forceOnlyTower && A.towerBlockUntil && now < A.towerBlockUntil) {
+      if (I.dead || I.sat || I.dg) return;
+      if (I.mode !== 'farm' || (domMode && domMode !== 'farm')) {
+        if (!isUserControlling(3500) && ready('mode_farm_tblock', 15000) && await switchMode('farm')) note('[Thap] Dang tam khong vao Thap -> o Luyen Cong');
+      } else {
+        ensureGameAutoOn(false);
+      }
+      return;
+    }
     if (want === 'tower' && (inTowerRightNow || mode === 'tower')) {
       towerLockSet(true);
     } else {
@@ -7735,6 +7746,13 @@ class GameAutoPilot(
         if (await switchMode('tower')) {
           note((forceOnlyTower ? 'Chi Leo Thap: ' : 'Xong hoat dong -> ') + 'Chuyen Leo Thap (' + towerModeLabel + ')');
           logTowerCombatProfileOnce();
+          A.towerTries = (A.towerTries || []).filter(function (tt) { return now - tt < 300000; });
+          A.towerTries.push(now);
+          if (!forceOnlyTower && A.towerTries.length >= 3) {
+            A.towerTries = [];
+            A.towerBlockUntil = now + 30 * 60000;
+            note('[Thap] Da chuyen Leo Thap 3 lan trong 5p nhung du lieu game van la "' + (I.mode || '?') + '" (cap ' + (I.lvl | 0) + ', co the chua du cap / Thap chua mo) -> tam o Luyen Cong 30p');
+          }
         }
       }
     } else if (want && (mode !== want || (domMode && domMode !== want))) {
@@ -8837,13 +8855,19 @@ class GameAutoPilot(
 
   // ---------------- DOC MON PHAI (hien duoi ten acc o ban PC) ----------------
   var PHAI_LIST = ['Thiếu Lâm', 'Thiên Vương Bang', 'Đường Môn', 'Ngũ Độc Giáo', 'Nga My', 'Thúy Yên Môn', 'Cái Bang', 'Thiên Nhẫn Giáo', 'Võ Đang', 'Côn Lôn'];
+  // Game co the ghi ten ngan ("Thien Vuong", "Ngu Doc", "Thuy Yen", "Thien Nhan") hoac "Vo Mon Phai" (chua gia nhap mon phai)
+  var PHAI_KEYS = [['vo mon phai', 'Vô Môn Phái'], ['thieu lam', 'Thiếu Lâm'], ['thien vuong', 'Thiên Vương Bang'], ['duong mon', 'Đường Môn'],
+    ['ngu doc', 'Ngũ Độc Giáo'], ['nga my', 'Nga My'], ['nga mi', 'Nga My'], ['thuy yen', 'Thúy Yên Môn'], ['cai bang', 'Cái Bang'],
+    ['thien nhan', 'Thiên Nhẫn Giáo'], ['vo dang', 'Võ Đang'], ['con lon', 'Côn Lôn']];
   function phaiDetect(txt) {
     var na = uiNorm(txt || '');
     if (!na) return '';
     for (var i = 0; i < PHAI_LIST.length; i++) {
       if (na.indexOf(uiNorm(PHAI_LIST[i])) >= 0) return PHAI_LIST[i];
     }
-    if (na.indexOf('nga mi') >= 0) return 'Nga My';
+    for (var k = 0; k < PHAI_KEYS.length; k++) {
+      if (na.indexOf(PHAI_KEYS[k][0]) >= 0) return PHAI_KEYS[k][1];
+    }
     return '';
   }
   // Doc mon phai + cap chuyen sinh (CS) tu bang "Nhan vat": CHI doc 1 lan khi mo app, va khi phat hien vua chuyen sinh
@@ -8880,6 +8904,22 @@ class GameAutoPilot(
         var tx = r ? String(r.textContent || '') : '';
         var f2 = phaiDetect(tx);
         var mCs = /(^| )cs (\d+)( |$)/.exec(uiNorm(tx));
+        if (r && (!f2 || !mCs)) {
+          // Chua thay du: bam tab "Trang Bi" trong bang Nhan vat roi doc them (game chi hien noi dung khi bam vao tab)
+          var tbTab = null, cands = r.querySelectorAll('button, [role="tab"], .tab, li, a, div, span');
+          for (var ci = 0; ci < Math.min(cands.length, 300); ci++) {
+            var ce = cands[ci];
+            if (ce && ce.children && ce.children.length <= 2 && uiNorm(ce.textContent || '') === 'trang bi' && isDomUsable(ce)) { tbTab = ce; break; }
+          }
+          if (tbTab) {
+            try { tbTab.click(); } catch (eTb) {}
+            await sleep(600);
+            var r2 = uiModalRoot() || r;
+            var tx2 = String(r2.textContent || '');
+            if (!f2) f2 = phaiDetect(tx2);
+            if (!mCs) mCs = /(^| )cs (\d+)( |$)/.exec(uiNorm(tx2));
+          }
+        }
         if (f2) A.phaiName = f2;
         if (mCs) A.csLv = parseInt(mCs[2], 10) || 0;
         if (f2 || mCs) {
