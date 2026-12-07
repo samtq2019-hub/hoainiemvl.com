@@ -163,3 +163,7 @@
 ## 1.0.61 (vlmauto-187)
 - Log mobile 18:10 + anh user: nut 'Mo rong' nam tren cung tui canh so o (237/240), chu 'Mo rong' + title 'Mo rong ruong'. Chan doan cho thay nut CO nhung AN (0x0) va khong thay luoi -> tui da bi dong sau khi quet tui chinh. Sua: khong thay nut hien -> mo lai Hanh trang (uiOpenNav) roi cho nut toi 2.5s; uiFindBtn maxLen 26 (chu + title dai 21).
 - Hoc anh: anh Ruong ngua = ep/box2.png (log). Test mock: tui bi dong truoc buoc Mo rong -> mo lai, mo 7/7, 0 Mo tat ca, 0 mua ruong.
+## PC: an lau -> trang xoa + 1 khung/giay (07/12 18:20)
+- Log build 83: an game (khay) ca 2 acc 1 khung/giay; an lau hien lai trang xoa. GOC: applyHiddenWindow dua cua so ra -32000 -> Windows/Chromium coi cua so bi che, ha toc do ve roi bo be mat GPU.
+- Sua: an game / thu nho vao khay GIU cua so tai cho, trong suot 100% + chuot xuyen qua + bo focus (khong dua ra ngoai man hinh). config.hide.offscreen=true de dung lai cach cu. Che do 'dim' khong doi.
+- Tu chua trang xoa: whiteCheck chup bang dieu khien + o game dang hien (>50px, da tai >60s); >97% diem anh trang -> lan 1 ve lai (repaintAll), lan sau van trang -> tai lai phan do (game tu dang nhap lai), log 'bi TRANG XOA ... tu tai lai'. Chay 2.5s + 6s sau khi hien lai va moi 45s khi dang hien.

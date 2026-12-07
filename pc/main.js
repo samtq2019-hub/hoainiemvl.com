@@ -352,7 +352,7 @@ function openGame(i) {
     g.retryT = setTimeout(() => { try { if (alive(i) && games[i] === g) w.loadURL(config.accounts[i].url || GAME_URL); } catch (e) {} }, delay);
     addLog(i, 'Tai game that bai (' + desc + ') -> thu lai sau ' + Math.round(delay / 1000) + 's');
   });
-  w.on('did-finish-load', () => { try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
+  w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
   w.on('before-input-event', () => noteInput());
   // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
   const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return false}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return 'visible'}});d.hasFocus=function(){return true};var stop=function(e){e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);}catch(e){}})();";
@@ -445,7 +445,11 @@ function applyHiddenWindow(on) {
         panel.setOpacity(0);
         panel.setSkipTaskbar(true);
         panel.setIgnoreMouseEvents(true);
-        panel.setPosition(-32000, -32000);
+        // GOC LOI an lau -> trang xoa + 1 khung/giay: dua cua so ra -32000 (ngoai man hinh) thi Windows/Chromium coi la bi che,
+        // ha con 1 khung/giay va lau dan bo luon be mat ve (GPU) -> hien lai trang. Nay GIU cua so tai cho, chi trong suot 100%
+        // + chuot xuyen qua + bo focus: van "dang hien" voi he dieu hanh nen game ve binh thuong. config.hide.offscreen=true de dung lai cach cu.
+        if (config.hide.offscreen === true) panel.setPosition(-32000, -32000);
+        else { try { panel.blur(); } catch (eB) {} }
       }
     } else {
       panel.setIgnoreMouseEvents(false);
@@ -472,6 +476,43 @@ function repaintAll(why) {
   try { applyLayout(); } catch (e) {}
   if (why) addLog(-1, 'Ve lai cua so (' + why + ')');
 }
+// Tu phat hien man TRANG XOA (bang dieu khien hoac o game dang hien) -> ve lai; van trang -> tai lai phan do (game tu dang nhap lai)
+const whiteHit = {};
+async function isWhite(w) {
+  try {
+    const img = await w.capturePage();
+    if (!img || img.isEmpty()) return false;
+    const sz = img.getSize();
+    if (sz.width < 50 || sz.height < 50) return false;
+    const bm = img.resize({ width: 48, height: Math.max(8, Math.round(48 * sz.height / sz.width)) }).toBitmap();
+    let n = 0, wh = 0;
+    for (let k = 0; k + 3 < bm.length; k += 4) { n++; if (bm[k] > 232 && bm[k + 1] > 232 && bm[k + 2] > 232) wh++; }
+    return n > 0 && wh / n > 0.97;
+  } catch (e) { return false; }
+}
+let whiteBusy = false;
+async function whiteCheck(why) {
+  if (whiteBusy || hidden || !panel || panel.isDestroyed() || panel.isMinimized()) return;
+  whiteBusy = true;
+  try {
+    const targets = [];
+    targets.push({ key: 'p', w: panel.webContents, name: 'Bang dieu khien' });
+    for (let i = 0; i < nAcc(); i++) {
+      if (!alive(i)) continue;
+      let b = null; try { b = games[i].view.getBounds(); } catch (e) {}
+      if (b && b.width > 50 && b.height > 50 && Date.now() - (games[i].loadAt || 0) > 60000) targets.push({ key: 'g' + i, w: wc(i), name: 'Game acc ' + (i + 1), i });
+    }
+    for (const t of targets) {
+      if (!(await isWhite(t.w))) { whiteHit[t.key] = 0; continue; }
+      whiteHit[t.key] = (whiteHit[t.key] || 0) + 1;
+      if (whiteHit[t.key] === 1) { try { t.w.invalidate(); } catch (e) {} repaintAll(''); continue; }   // lan 1: ve lai, kiem tra lai lan sau
+      whiteHit[t.key] = 0;
+      addLog(t.i == null ? -1 : t.i, t.name + ' bi TRANG XOA (' + why + ') -> tu tai lai');
+      try { if (t.i == null) panel.reload(); else { games[t.i].loadAt = Date.now(); t.w.reload(); } } catch (e) {}
+    }
+  } finally { whiteBusy = false; }
+}
+setInterval(() => whiteCheck('kiem tra dinh ky'), 45000);
 function setHidden(on, fromMinimize) {
   if (!on) minTrayMode = false;
   if (on && !hotkeyOk && !fromMinimize) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
@@ -484,7 +525,11 @@ function setHidden(on, fromMinimize) {
   applyPerfAll();
   applyHiddenWindow(hidden);
   pushState();
-  if (!hidden) setTimeout(() => repaintAll(''), 350);   // hien lai: ep ve lai (tranh trang xoa sau khi an + mat mang)
+  if (!hidden) {
+    setTimeout(() => repaintAll(''), 350);
+    setTimeout(() => whiteCheck('sau khi hien lai'), 2500);
+    setTimeout(() => whiteCheck('sau khi hien lai'), 6000);
+  }   // hien lai: ep ve lai (tranh trang xoa sau khi an + mat mang)
 }
 function registerHotkey() {
   try { globalShortcut.unregisterAll(); } catch (e) {}
