@@ -192,3 +192,8 @@
 ## 1.0.68 (vlmauto-194)
 - User: tat 'Tu goi Sat Thu' trong game thi auto tu bat lai (troThu bat theo cfg.st). Them tuy chon cfg.stMinLv 'San Sat Thu tu cap' (0 = moi cap): mobile AutoConfigDialog (canh Mua Lenh Bai Sat Thu) + PC panel. stOn() = cfg.st && cap >= stMinLv; thay cho A.cfg.st o: stXong, troThu, muaLb, stCon/stIdle, dem LB, checklist, after. Duoi cap ma game dang bat Tu goi Sat Thu -> api troThu tat 'st' (2p/lan), log '[ST] Chua du cap N ... tat Tu goi Sat Thu'. Giu tran Sat Thu dang danh (satDropAt) van dung cfg.st. stMinLv trong CFG_MODE_KEYS.
 - Muon tat han Sat Thu: bo tich Sat Thu trong cai dat auto (auto se khong bat lai).
+## 1.0.69 (vlmauto-195)
+- Anh log 22:20-22:21: Da Tau 200/200 nhung con 25 Lenh Bai -> dtLenhCon (ldt>0) coi la CON luot: 'quet 10p: phat hien con luot Da Tau' + 'Chuyen Nhiem Vu' lap lai, khong vao Thap. User yeu cau: quet 1 luot sau khi vao game, xac dinh con/het, LUU lai, khong quet thuong xuyen; chi lap lai khi dang nhap lai.
+- So ghi ngay 'dtx' (dayAdd, luu localStorage theo nhan vat/ngay): Da Tau xong khi server bao du / bang NV het / hom nay >= toi da va (Lenh Bai = 0 hoac da dung du LB/ngay (bang NV 'dung X/Y') hoac toi da >= 200). Da ghi -> dtDoneByApi=true, checklist 'DaTau' xong, quet 10p khong keo ve Nhiem Vu. Log '[DT] Da Tau XONG hom nay (...) -> luu lai'.
+- nvScanTick: quet 1 lan ngay sau khi tai trang (= dang nhap), log '[NV] Quet hoat dong sau khi vao game: DaTau XONG/con | PhoBan ... | Thuyen ...'. Lan dau nay neu bang bao Da Tau con (done<max, chua het) ma so ghi la xong -> xoa so ghi (tranh ghi nham). Sau do chi quet lai (20p) khi con DT/PB/Thuyen chua ghi xong.
+- Test mock NV: 171/171 HET; 12/40 con -> log quet sau vao game dung.

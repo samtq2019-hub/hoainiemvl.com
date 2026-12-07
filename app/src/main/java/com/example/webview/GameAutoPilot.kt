@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-194"
+        const val SCRIPT_VER = "vlmauto-195"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6040,7 +6040,9 @@ class GameAutoPilot(
     if (I && (I.dead || I.sat || I._fallback)) return;
     if (A.boatBusy || (A.btFightUntil && Date.now() < A.btFightUntil)) return;
     if (!canRunHiddenConsumable() || isModalLocked() || isUserControlling(8000)) return;
-    var due = !nvUiFresh(20 * 60000) || A.nvScanNow;
+    // Quet bang Nhiem vu: 1 lan ngay sau khi vao game (moi lan tai trang = dang nhap lai), sau do CHI quet lai khi con hoat dong chua ghi xong
+    var nvNeed = (A.cfg.dt && dayGet('dtx') <= 0) || (A.cfg.pb && !pbXong()) || (A.cfg.pld && dayGet('pldx') <= 0);
+    var due = !A.nvLoadChecked || A.nvScanNow || (nvNeed && !nvUiFresh(20 * 60000));
     if (!due || !ready('nv_scan', 90000)) return;
     A.nvScanNow = false;
     var isShown = function (el) { return isDomUsable(el); };
@@ -6115,6 +6117,16 @@ class GameAutoPilot(
       t = await click('sat thu');
       if (t) { var mS = /(luot|lenh bai|con)[^0-9]{0,24}(\d+)\s*\/\s*(\d+)/.exec(t); res.st = { raw: mS ? mS[0] : t.slice(0, 90) }; }
       A.nvUi = res;
+      if (!A.nvLoadChecked) {
+        A.nvLoadChecked = true;
+        // Lan quet dau sau dang nhap: doi chieu so ghi ngay. Bang bao CON nhiem vu Da Tau ma so ghi la xong -> xoa so ghi (tranh ghi nham)
+        if (res.dt && !res.dt.het && res.dt.max > 0 && res.dt.done < res.dt.max && dayGet('dtx') > 0) { dayClear('dtx'); note('[NV] Sau dang nhap: bang Nhiem vu bao Da Tau con ' + res.dt.done + '/' + res.dt.max + ' -> bo danh dau xong, lam tiep'); }
+        var led = [];
+        if (A.cfg.dt) led.push('DaTau ' + (dayGet('dtx') > 0 ? 'XONG' : 'con'));
+        if (A.cfg.pb) led.push('PhoBan ' + (pbXong() || (res.pb && res.pb.xong) ? 'XONG' : 'con'));
+        if (A.cfg.pld) led.push('Thuyen ' + (res.pld ? res.pld.con + '/' + res.pld.max : '?'));
+        note('[NV] Quet hoat dong sau khi vao game: ' + led.join(' | ') + ' -> luu; chi quet lai khi con hoat dong chua xong hoac dang nhap lai');
+      }
       if (res.pld) A.pldUi = { day: vnDay(), left: res.pld.con, t: Date.now() };
       if (res.pb && res.pb.xong && !pbXong()) { dayAdd('pbx', 1); A.pbOut = 0; A.pbStartedAt = 0; note('[NV] Bang Nhiem vu: Pho ban het luot ca ' + res.pb.het + ' phong -> xong Pho Ban hom nay'); }
       var sum = '[NV] Bang Nhiem vu: DaTau ' + (res.dt ? ('hom nay ' + res.dt.done + '/' + res.dt.max + (res.dt.het ? ' HET' : ' con') + ' | LB co ' + res.dt.lenh + ' dung ' + res.dt.dung + '/' + res.dt.dungMax) : '?') +
@@ -7203,6 +7215,17 @@ class GameAutoPilot(
       if (!dtUiDone) t = Object.assign({}, t, { du: false });
     }
     var dtDoneByApi = isRealInfo && !!(t.du || dtConfirmedZero);
+    // SO GHI NGAY (user 22:47): xac dinh Da Tau xong 1 lan -> LUU 'dtx' cho ca ngay, khong quet/lam lai (truoc day 200/200 nhung con 25 Lenh Bai
+    // -> coi la con luot, 'quet 10p' keo ve Nhiem Vu lien tuc). Xong = server bao du / bang NV het / hom nay >= toi da va (het Lenh Bai hoac da dung du LB/ngay hoac toi da >= 200).
+    // Chi xoa so ghi khi dang nhap lai va bang Nhiem vu bao con nhiem vu (nvScanTick lan dau sau khi tai trang).
+    var nvDt0 = (A.nvUi && A.nvUi.day === vnDay()) ? A.nvUi.dt : null;
+    var dtDungFull = !!(nvDt0 && nvDt0.dungMax > 0 && nvDt0.dung >= nvDt0.dungMax);
+    var dtCapDone = isRealInfo && !!t && dtToday >= dtMax && ((I.ldt | 0) <= 0 || dtDungFull || dtMax >= 200);
+    if (dayGet('dtx') <= 0 && isRealInfo && A.cfg.dt && (dtDoneByApi || dtCapDone)) {
+      dayAdd('dtx', 1);
+      note('[DT] Da Tau XONG hom nay (' + dtToday + '/' + dtMax + ', Lenh Bai ' + (I.ldt | 0) + (nvDt0 ? ', da dung ' + nvDt0.dung + '/' + nvDt0.dungMax : '') + ') -> luu lai, khong quet/lam lai Da Tau den hom sau (hoac dang nhap lai)');
+    }
+    if (dayGet('dtx') > 0) dtDoneByApi = true;
     if (isRealInfo && dtDoneByApi && !t.du && ready('dt_xong_diag', 300000)) note('[DT] Coi la xong: today=' + dtToday + '/' + dtMax + ' ldt=' + (I.ldt | 0) + ' con=' + (t.con | 0) + ' ldtMua=' + (I.ldtMua | 0) + '/' + (I.ldtMax | 0) + ' muaDone=' + dayGet('ldtMuaDone'));
     if (isRealInfo && A.cfg.dt && !dtDoneByApi && mode === 'quest' && !I.sat && !I.dg && !I.dead && !isUserControlling(5000)) {
       var noMoreLdt = ((I.ldt | 0) <= 0) && (!A.cfg.ldtMua || dayGet('ldtMuaDone') > 0 || ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)));
@@ -7705,7 +7728,7 @@ class GameAutoPilot(
         await muaKnb(I);
       }
       if (!forceOnlyTower) {
-        var hasMissedDt = !!(A.cfg.dt && lv >= 20 && !t.du && !dtStalled30m && (dtLenhCon(I) !== null ? dtLenhCon(I) : ((t.today | 0) < (t.max | 0) || ((I.ldt | 0) > 0 && (t.con | 0) > 0))));
+        var hasMissedDt = !!(A.cfg.dt && lv >= 20 && dayGet('dtx') <= 0 && !t.du && !dtStalled30m && (dtLenhCon(I) !== null ? dtLenhCon(I) : ((t.today | 0) < (t.max | 0) || ((I.ldt | 0) > 0 && (t.con | 0) > 0))));
         var hasMissedPb = !!(A.cfg.pb && !pbXong() && !pbOver3h);
         if ((hasMissedDt || hasMissedPb) && (mode === 'tower' || mode === 'farm')) {
           note('quét 10p: phát hiện còn lượt ' + (hasMissedDt ? 'Dã Tẩu' : 'Phó Bản') + ' → ưu tiên xử lý');
@@ -7996,9 +8019,9 @@ class GameAutoPilot(
     if (A.cfg.dt && lv >= 20) {
       var t = (I && I.dt) || {};
       var dtMax = (t.max | 0) > 0 ? (t.max | 0) : 200;
-      var dtCon = !!(I && I.ok && I.dt) && !t.du && (dtLenhCon(I) !== null ? dtLenhCon(I) : ((t.today | 0) < dtMax || (((I.ldt | 0) > 0) && ((t.con | 0) > 0))));
+      var dtCon = !!(I && I.ok && I.dt) && dayGet('dtx') <= 0 && !t.du && (dtLenhCon(I) !== null ? dtLenhCon(I) : ((t.today | 0) < dtMax || (((I.ldt | 0) > 0) && ((t.con | 0) > 0))));
       if (dtCon) acts.push('DaTau(' + (t.today | 0) + '/' + dtMax + ', lenh ' + (I.ldt | 0) + ')');
-      else if (I && I.ok && I.dt) done.push('DaTau');
+      else if (dayGet('dtx') > 0 || (I && I.ok && I.dt)) done.push('DaTau');
     }
     if (A.cfg.pb) {
       if (pbXong()) done.push('PhoBan');
