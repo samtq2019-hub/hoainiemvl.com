@@ -1091,6 +1091,14 @@ object GameScriptInjector {
                     if (stp.phaiTen) sect = cleanText(String(stp.phaiTen));
                     else if (typeof stp.phai === 'string') sect = cleanText(stp.phai);
                     if (stp.cap !== undefined && stp.cap !== null && stp.cap !== '') level = String(stp.cap | 0);
+                    // Chuyen sinh (CS): lay tu du lieu game neu co, khong thi lay so auto da doc duoc (window.__vlmCsLv)
+                    let csN = 0;
+                    try {
+                        const c0 = (stp.cs !== undefined ? stp.cs : (stp.csn !== undefined ? stp.csn : (stp.chuyenSinh !== undefined ? stp.chuyenSinh : stp.csCap)));
+                        if (c0 !== undefined && c0 !== null && isFinite(+c0)) csN = (+c0) | 0;
+                    } catch (eCs) {}
+                    if (!csN && window.__vlmCsLv) csN = window.__vlmCsLv | 0;
+                    if (csN > 0 && sect) sect = sect + ' · CS ' + csN;
                     if (typeof stp.xpp === 'number' && isFinite(stp.xpp)) expPercent = String(stp.xpp) + '%';
                     if (stp.dt && stp.dt.length === 2) {
                         daTauQuest = 'Hôm nay ' + (stp.dt[0] | 0) + '/' + (stp.dt[1] | 0);

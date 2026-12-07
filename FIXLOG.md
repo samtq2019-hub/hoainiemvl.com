@@ -112,3 +112,9 @@
 - So do (log 15:24-15:33, build 69-70): acc nen luc dau 50 khung/giay roi tut 1; AN GAME cung 1 (ca 2 acc, 6 phut); hien lai van 1. Acc DANG XEM (nam trong cua so) luon du. => Nguyen nhan: acc nen bi dat HOAN TOAN ngoai cua so (x=-(rong+400)) -> Chromium ha con ~1 khung/giay sau vai phut.
 - PC applyLayout: acc nen dat tai (cw-1, ch-1) cua noi dung cua so -> DUNG 1 diem anh nam trong goc duoi-phai (gan nhu khong thay), de van duoc coi la dang hien. An game (cua so -32000, opacity 0) van giu toa do trong cua so. panel resize/maximize/unmaximize -> applyLayout (150ms).
 - [Phai] PC: bang Nhan vat la cua so noi, khong phai #modal -> charRoot(): #modal, hoac div nho nhat co 'Tiem nang' + 'Suc manh'/'Thuoc tinh' (bo qua khung chat). Test mock PC: chon icon thu 1 theo thu tu, doc 'Vo Mon Phai', khong lan ten phai trong chat.
+
+## 1.0.50 (vlmauto-176)
+- Ten nhan vat + CS: telemetry x.ten (A.st.ten) va x.phai du phong A.st.phaiTen; PC hien ten trong game o thanh ben (lvText) va cot Tai khoan o Tong quan. CS: doc tu du lieu game neu co khoa (cs/csn/chuyenSinh/csCap/csLv o A.st hoac info) hoac tu bang Nhan vat ('CS n') -> A.csLv + window.__vlmCsLv. Log 1 lan '[CS] Chan doan: ...' liet ke khoa cua st de tim dung khoa CS.
+- Mobile: script giam sat (GameScriptInjector) noi ' · CS n' vao chuoi phai khi co (stp.cs/... hoac window.__vlmCsLv) -> thanh ben hien 'Phai: X · CS n | Cap ...' (khong doi model Kotlin).
+- 'Luu: khong co thay doi' toi da 1 lan/phut (PC nap lai script lien tuc sau khi tai lai game).
+- Boss Tuan mobile bao 'Khong mo duoc bang Nhiem vu' (15:12, 15:44): cau bao nay CHI co o ban 1.0.39-1.0.42 -> may (Redfinger) dang chay ban cu, can cap nhat app; ban moi (1.0.43+) da sua mo bang Nhiem vu dang khung.

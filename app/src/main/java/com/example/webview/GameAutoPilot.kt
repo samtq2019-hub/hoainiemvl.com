@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-175"
+        const val SCRIPT_VER = "vlmauto-176"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1241,7 +1241,7 @@ class GameAutoPilot(
         try { mailDoneX = (localStorage.getItem('vlm_auto_prevMailCycle') || '') === String(mailCycleId()); } catch (eMx) {}
         payload.x = {
           on: !!A.cfg.on,
-          lvl: (I.lvl | 0), phai: String(A.phaiName || ''), cs: (A.csLv | 0),
+          lvl: (I.lvl | 0), phai: String(A.phaiName || (A.st && A.st.phaiTen) || ''), cs: (A.csLv | 0), ten: String((A.st && A.st.ten) || '').slice(0, 25),
           dtToday: dtToday, dtMax: dtMax, dtDu: !!dt.du,
           ldt: (I.ldt | 0),
           lb: (I.lb | 0),
@@ -1564,7 +1564,7 @@ class GameAutoPilot(
     } else if (__partial) {
       var nowP = Date.now();
       if (!__changed.length) {
-        if (full !== 'sweep') note('[Auto ' + VER + '] Luu: khong co thay doi -> giu nguyen tien trinh');
+        if (full !== 'sweep' && ready('luu_nochange', 60000)) note('[Auto ' + VER + '] Luu: khong co thay doi -> giu nguyen tien trinh');
       } else {
         var __modeCh = __changed.some(function (k) { return CFG_MODE_KEYS.test(k); });
         note('[Auto ' + VER + '] Luu thay doi: ' + __changed.slice(0, 8).join(', ') + (__changed.length > 8 ? '…' : '') + ' -> chi ap dung muc doi, giu tien trinh viec khac');
@@ -8902,6 +8902,20 @@ class GameAutoPilot(
   async function phaiTick(I) {
     var lv = (I && (I.lvl | 0)) || 0;
     try {
+      if (!A.csDiagDone && I && I.ok && !I._fallback) {
+        A.csDiagDone = true;
+        var stKeys = [];
+        if (A.st && typeof A.st === 'object') Object.keys(A.st).forEach(function (k) { if (/cs|sinh|cs_|rb|reb/i.test(k)) stKeys.push(k + '=' + JSON.stringify(A.st[k]).slice(0, 20)); });
+        // CS tu du lieu game (neu co khoa)
+        var csK = ['cs', 'csn', 'chuyenSinh', 'csCap', 'csLv'];
+        for (var ck = 0; ck < csK.length; ck++) {
+          var cv = (A.st && A.st[csK[ck]] !== undefined) ? A.st[csK[ck]] : (I[csK[ck]] !== undefined ? I[csK[ck]] : undefined);
+          if (cv !== undefined && cv !== null && isFinite(+cv) && (+cv) > 0) { A.csLv = (+cv) | 0; window.__vlmCsLv = A.csLv; break; }
+        }
+        note('[CS] Chan doan: info.cs=' + JSON.stringify(I.cs) + ' | st: ' + (stKeys.join(', ') || 'khong co khoa cs') + ' | cac khoa st: ' + (A.st ? Object.keys(A.st).slice(0, 40).join(',') : '-'));
+      }
+    } catch (eCd) {}
+    try {
       if (lv >= 200) localStorage.setItem('vlm_auto_lv200', '1');
       else if (lv > 0 && lv < 200 && localStorage.getItem('vlm_auto_lv200') === '1') {
         localStorage.removeItem('vlm_auto_lv200');
@@ -8963,7 +8977,7 @@ class GameAutoPilot(
           }
         }
         if (f2) A.phaiName = f2;
-        if (mCs) A.csLv = parseInt(mCs[2], 10) || 0;
+        if (mCs) { A.csLv = parseInt(mCs[2], 10) || 0; window.__vlmCsLv = A.csLv; }
         if (f2 || mCs) {
           A.phaiAt = Date.now(); A.phaiTry = 0;
           try { localStorage.removeItem('vlm_auto_csChk'); } catch (eC1) {}

@@ -104,7 +104,7 @@
   function lvText(i) {
     var tl = S.tele && S.tele[i], x = tl && tl.d && tl.d.x;
     if (!x || !(x.lvl > 0)) return '';
-    return 'Cấp ' + x.lvl + (x.cs > 0 ? ' · CS ' + x.cs : '') + (x.phai ? ' · ' + x.phai : '');
+    return (x.ten ? x.ten + ' · ' : '') + 'Cấp ' + x.lvl + (x.cs > 0 ? ' · CS ' + x.cs : '') + (x.phai ? ' · ' + x.phai : '');
   }
   function renderSide() {
     var box = $('#accList'); box.innerHTML = '';
@@ -446,7 +446,7 @@
       var on = !!(a.cfg && a.cfg.on); if (on) autoN++;
       var stale = !tl || (Date.now() - tl.t > 5 * 60000);
       var h = '<tr class="' + (stale ? 'stale' : '') + '" data-i="' + i + '">';
-      h += '<td class="l">' + hbDot(tl) + '<b>' + esc(a.name) + '</b></td>';
+      h += '<td class="l">' + hbDot(tl) + '<b>' + esc(a.name) + '</b>' + (x && x.ten ? '<div class="hint">' + esc(x.ten) + '</div>' : '') + '</td>';
       h += '<td>' + (THUMB[i] ? '<img class="th" data-th="' + i + '" src="' + THUMB[i] + '">' : '<span class="hint" data-thn="' + i + '">—</span>') + '</td>';
       h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
       if (!x) {
