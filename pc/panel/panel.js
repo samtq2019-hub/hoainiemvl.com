@@ -483,6 +483,12 @@
   // ---- tab hieu nang ----
   var PF = null;
   function bar(pct, cls) { pct = Math.max(0, Math.min(100, pct)); return '<div class="bar ' + (cls || '') + '"><i style="width:' + pct + '%"></i></div>'; }
+  var METER_ST = { xem: 'đang xem', nen: 'chạy nền', an: 'ẩn game', thunho: 'thu nhỏ taskbar' };
+  function meterCell(m) {
+    if (!m) return '<span class="hint">đang đo…</span>';
+    var cls = m.fps < 3 ? 'bad' : (m.fps < 10 ? 'no' : 'ok');
+    return badge(cls, m.fps + ' khung/s') + ' <span class="hint">' + (METER_ST[m.st] || m.st) + (m.tmr < 0.8 ? ' · hẹn giờ chậm ' + m.tmr + '/s' : '') + '</span>';
+  }
   function renderPerfTable() {
     var box = $('#pfTable'); if (!box) return;
     var d = PF, cores = d ? d.cores : 1;
@@ -496,12 +502,13 @@
         rows += '<tr><td><b>' + esc(a ? a.name : '#' + (r.i + 1)) + '</b>' + (r.i === S.sel && S.tab === 'game' ? ' <span class="hint">(đang xem)</span>' : '') + '</td>' +
           '<td>' + r.cpu.toFixed(1) + '% <span class="hint">(' + pc.toFixed(1) + '% cả máy)</span>' + bar(pc * 4, pc > 15 ? 'vhi' : (pc > 6 ? 'hi' : '')) + '</td>' +
           '<td>' + r.ramMB + ' MB' + bar(r.ramMB / 10, r.ramMB > 800 ? 'vhi' : (r.ramMB > 500 ? 'hi' : '')) + '</td>' +
+          '<td>' + meterCell(r.meter) + '</td>' +
           '<td><button class="btn" data-rl="' + r.i + '">⟳ Tải lại (giải phóng RAM)</button></td></tr>';
       });
-      rows += '<tr><td>Bảng điều khiển</td><td>' + d.ui.cpu.toFixed(1) + '%</td><td>' + d.ui.ramMB + ' MB</td><td></td></tr>';
-      rows += '<tr><td>GPU / hệ thống chung</td><td>' + d.other.cpu.toFixed(1) + '%</td><td>' + d.other.ramMB + ' MB</td><td></td></tr>';
-      rows += '<tr><td><b>TỔNG ứng dụng</b></td><td><b>' + totCpu.toFixed(1) + '%</b> <span class="hint">(' + (totCpu / cores).toFixed(1) + '% cả máy · ' + cores + ' lõi)</span></td><td><b>' + totRam + ' MB</b> <span class="hint">/ máy còn trống ' + d.sysFreeMB + ' MB trên ' + d.sysTotalMB + ' MB</span></td><td></td></tr>';
-      html += '<div class="card"><h3>Mỗi acc đang chiếm bao nhiêu</h3><table class="pf"><thead><tr><th>Tài khoản</th><th>CPU (100% = 1 lõi)</th><th>RAM</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      rows += '<tr><td>Bảng điều khiển</td><td>' + d.ui.cpu.toFixed(1) + '%</td><td>' + d.ui.ramMB + ' MB</td><td></td><td></td></tr>';
+      rows += '<tr><td>GPU / hệ thống chung</td><td>' + d.other.cpu.toFixed(1) + '%</td><td>' + d.other.ramMB + ' MB</td><td></td><td></td></tr>';
+      rows += '<tr><td><b>TỔNG ứng dụng</b></td><td><b>' + totCpu.toFixed(1) + '%</b> <span class="hint">(' + (totCpu / cores).toFixed(1) + '% cả máy · ' + cores + ' lõi)</span></td><td><b>' + totRam + ' MB</b> <span class="hint">/ máy còn trống ' + d.sysFreeMB + ' MB trên ' + d.sysTotalMB + ' MB</span></td><td></td><td></td></tr>';
+      html += '<div class="card"><h3>Mỗi acc đang chiếm bao nhiêu</h3><table class="pf"><thead><tr><th>Tài khoản</th><th>CPU (100% = 1 lõi)</th><th>RAM</th><th title="Số khung hình trình duyệt thật sự vẽ cho game mỗi giây. Gần 0 = game đang bị dừng vẽ (nhân vật có thể đứng im).">Khung hình thật</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
         '<div class="hint" style="margin-top:8px">Số liệu cập nhật mỗi 2 giây. Mẹo: acc nào RAM &gt; 800 MB thì bấm "Tải lại" để giải phóng.</div></div>';
     }
     box.innerHTML = html;

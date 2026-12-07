@@ -233,7 +233,7 @@ function samplePerf() {
     let pid = 0; try { pid = wc(i).getOSProcessId(); } catch (e) {}
     const m = byPid[pid];
     if (m) used.add(pid);
-    rows.push({ i, cpu: m ? m.cpu.percentCPUUsage : 0, ramMB: m ? Math.round(m.memory.workingSetSize / 1024) : 0 });
+    rows.push({ i, cpu: m ? m.cpu.percentCPUUsage : 0, ramMB: m ? Math.round(m.memory.workingSetSize / 1024) : 0, meter: meter[i] || null });
   }
   let other = { cpu: 0, ramMB: 0 }, ui = { cpu: 0, ramMB: 0 };
   const panelPid = (() => { try { return panel.webContents.getOSProcessId(); } catch (e) { return 0; } })();
@@ -245,6 +245,38 @@ function samplePerf() {
   sendPanel('p:perf', { rows, ui, other, cores: os.cpus().length, sysFreeMB: Math.round(os.freemem() / 1048576), sysTotalMB: Math.round(os.totalmem() / 1048576) });
 }
 setInterval(samplePerf, 2000);
+
+// ---------- DO FPS THAT tung acc (chi do, KHONG doi cach chay) ----------
+// Dem so khung hinh trinh duyet that su ve cho trang (requestAnimationFrame goc, truoc bo gioi han FPS) va nhip hen gio 1s.
+// Muc dich: xac nhan acc nen / cua so thu nho co bi dung ve hinh khong (nghi van game dung khi khong duoc ve).
+const METER_JS = "(function(){try{if(window.__vlmMeter)return;var m=window.__vlmMeter={f:0,t:0};" +
+  "var raw=window.__vlmRaf||window.requestAnimationFrame.bind(window);var loop=function(){m.f++;raw(loop);};raw(loop);" +
+  "setInterval(function(){m.t++;},1000);}catch(e){}})();";
+const meterPrev = {}, meter = {}, meterLogAt = {}, meterLastSt = {};
+function meterState(i) {
+  if (hidden) return 'an';
+  try { if (panel && !panel.isDestroyed() && panel.isMinimized()) return 'thunho'; } catch (e) {}
+  return (i === activeGame && gameBounds.width > 10 && gameBounds.height > 10) ? 'xem' : 'nen';
+}
+const METER_ST_TXT = { xem: 'dang xem', nen: 'chay nen (khong xem)', an: 'an game', thunho: 'cua so thu nho xuong taskbar' };
+async function sampleMeter() {
+  for (let i = 0; i < nAcc(); i++) {
+    if (!alive(i)) { delete meter[i]; delete meterPrev[i]; continue; }
+    const r = await runJs(i, "(function(){var m=window.__vlmMeter;return m?{f:m.f,t:m.t,n:performance.now()}:null;})()");
+    if (!r) { runJs(i, METER_JS); continue; }
+    const p = meterPrev[i]; meterPrev[i] = r;
+    if (!p || r.n <= p.n || r.f < p.f) continue;
+    const sec = (r.n - p.n) / 1000;
+    const st = meterState(i), stable = meter[i] && meter[i].st === st;   // chi ghi log khi trang thai giu nguyen ca chu ky do (so lieu khong bi tron 2 trang thai)
+    meter[i] = { fps: Math.round((r.f - p.f) / sec), tmr: Math.round((r.t - p.t) / sec * 10) / 10, st, at: Date.now() };
+    const now = Date.now();
+    if (stable && (meterLastSt[i] !== st || now - (meterLogAt[i] || 0) > 120000)) {
+      meterLastSt[i] = st; meterLogAt[i] = now;
+      addLog(i, '[Do FPS] ' + METER_ST_TXT[st] + ': ve ' + meter[i].fps + ' khung/giay | nhip hen gio ' + meter[i].tmr + '/giay');
+    }
+  }
+}
+setInterval(() => { sampleMeter().catch(() => {}); }, 5000);
 
 // Acc dang leo thap che do "Xa em ra" (ne don): auto can ve hinh game lien tuc de tinh quy dao -> phai giu view "dang hien" (dat ngoai man hinh), khong duoc an/giam FPS
 function needsRender(i) {
@@ -317,7 +349,7 @@ function openGame(i) {
   w.on('before-input-event', () => noteInput());
   // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
   const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return false}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return 'visible'}});d.hasFocus=function(){return true};var stop=function(e){e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);}catch(e){}})();";
-  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); } catch (e) {} });
+  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); w.executeJavaScript(METER_JS).catch(() => {}); } catch (e) {} });
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
   applyLayout();

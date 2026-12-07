@@ -75,3 +75,8 @@
 
 ## 1.0.45 (vlmauto-171)
 - User hoi 'khong tich mo goi ma van lam': goiMoTick van quet tui vi hbMo (Hong bao) BAT; mo goi manh da theo wantGoi tu truoc. Chi sua log [MoTui] ghi ro 'mo goi manh BAT/TAT, hong bao BAT/TAT'.
+
+## PC: do FPS that (07/12, buoc 3.1 trong DOI_CHIEU_MOBILE_PC.md) - CHI DO, KHONG DOI CACH CHAY
+- main.js: METER_JS nap luc dom-ready (va nap lai neu thieu): dem khung hinh bang requestAnimationFrame GOC (window.__vlmRaf, truoc bo gioi han FPS) + nhip setInterval 1s. sampleMeter 5s/lan: tinh khung/giay + nhip hen gio/giay, trang thai: dang xem / chay nen / an game / cua so thu nho. Ghi Nhat ky '[Do FPS] <trang thai>: ve N khung/giay | nhip hen gio X/giay' khi doi trang thai (sau 1 chu ky on dinh) hoac 2 phut/lan.
+- Tab Hieu nang: cot 'Khung hinh that' (do <3, cam <10).
+- Muc dich: xac nhan nghi van tab nen (dat ngoai cua so) / cua so thu nho bi dung ve -> nhan vat dung im. Doi so do cua user roi moi sua.
