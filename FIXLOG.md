@@ -202,3 +202,5 @@
 ## 1.0.71 (vlmauto-197)
 - Anh user 23:08: '[TheGD] khong thay nut Mua The Giao Dich' nhung the nam ngay trong Bang KNB khoa (khong co tab Giao dich), khung co mo ta dai >220 ky tu nen findTheGiaoDichBuyButton bo qua. Sua: tu tung nut 'Mua' leo len cha (<=5) toi khung dau tien co 'the giao dich' va chi 1 nut Mua -> bam nut do. Them: dong trang thai Ky Tran Cac co 'The Giao Dich HH:MM:SS' (the con hieu luc) -> coi nhu xong hom nay, khong mua them.
 - Mobile: BO che do thu nho '4 Doc' / '2x2' (mac dinh khi mo app la 4 Doc -> 4 cot hep, game khong vao duoc, loan man hinh). MainViewModel mac dinh + luon SINGLE_TAB; go nut 4 Doc/2x2 trong Dieu khien nhanh va menu VIEW; nut VIEW chi con 1 Tab.
+## 1.0.72
+- User: 'thu nho' KHONG phai che do 4 Doc / 2x2 -> GO thay doi giao dien cua 1.0.71 (tra MainViewModel, ControlSheet, HeaderBar ve nhu 1.0.70: mac dinh 4 Doc, giu nut 4 Doc/2x2/1 Tab). Script giu nguyen (vlmauto-197).
