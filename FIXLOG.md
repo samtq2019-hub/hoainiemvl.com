@@ -137,3 +137,7 @@
 
 ## 1.0.54 (vlmauto-180)
 - Boss Tuan: sau khi nhan, nut doi thanh 'Da nhan ruong tuan' (anh user). Truoc day btClaimBtn khop ca nut nay ('nhan ruong tuan') nhu nut toi -> neu chua S va con luot van co the khieu chien tiep. Nay: thay nut bat dau 'da nhan ruong' -> btSetDone, bo qua, log '[BossTuan] Nut "Da nhan ruong tuan" -> ... bo qua'. Test: nut 'Nhan ruong tuan' -> khieu chien; 'Da nhan ruong tuan' -> khong danh.
+
+## 1.0.55 (vlmauto-181)
+- User bat CHI Leo Thap (thapNeDon) + Sat Thu: chay 1 tran ST roi dang danh do nhay vao Thap. Nguyen nhan: forceOnlyTower -> want luon 'tower', bo qua stCon; ST chi chay nho game tu goi (Tro thu), ke ca giua 2 dot I.sat=false la bi keo ve Thap. Sua: forceOnlyTower && stCon (con Lenh Bai) -> want 'quest' (chay Sat Thu truoc), het Lenh Bai -> 'tower'. Giu tran ST (satDropAt/satKillAt) giu nguyen. Log '[ST] Chi Leo Thap + Sat Thu: con N Lenh Bai -> chay Sat Thu truoc...' 10p/lan.
+- Thu tu khi KHONG chi Leo Thap (khong doi): Da Tau -> Pho Ban -> Phong Lang Do / Sat Thu -> (sau hoat dong) Luyen Cong / Leo Thap.

@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-180"
+        const val SCRIPT_VER = "vlmauto-181"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -7698,8 +7698,12 @@ class GameAutoPilot(
 
     // Thu tu: Neu Chi Leo Thap -> 'tower'.
     // Nguoc lai: (1) Da Tau -> (2) Pho Ban -> (3) Phong Lang Do -> (4) Sat Thu; roi  -> (3) Luyen Cong hoac Leo Thap
+    // Chi Leo Thap + co tich Sat Thu: chay Sat Thu TRUOC (con Lenh Bai), het Lenh Bai moi vao Thap.
+    // Truoc day Chi Leo Thap luon ve Thap -> dang danh Sat Thu do (game tu goi) bi keo ve Thap giua tran.
+    var onlyTowerSt = !!(forceOnlyTower && stCon);
+    if (onlyTowerSt && ready('only_tower_st_note', 600000)) note('[ST] Chi Leo Thap + Sat Thu: con ' + (I.lb | 0) + ' Lenh Bai -> chay Sat Thu truoc, het Lenh Bai moi vao Thap');
     var want = forceOnlyTower
-      ? 'tower'
+      ? (onlyTowerSt ? 'quest' : 'tower')
       : (dtCon
           ? 'quest'
           : (pbCon
@@ -7780,7 +7784,7 @@ class GameAutoPilot(
         } else {
           note(want === 'dg'
             ? 'Chuyen Pho Ban (con luot)'
-            : ('Chuyen Nhiem Vu (' + (dtCon ? ('Da Tau ' + dtToday + '/' + dtMax) : (stCon ? 'Sat Thu' : 'Phong Lang Do')) + ')'));
+            : ('Chuyen Nhiem Vu (' + (onlyTowerSt ? 'Sat Thu' : (dtCon ? ('Da Tau ' + dtToday + '/' + dtMax) : (stCon ? 'Sat Thu' : 'Phong Lang Do'))) + ')'));
         }
       }
     } else if (want && mode === want) {
