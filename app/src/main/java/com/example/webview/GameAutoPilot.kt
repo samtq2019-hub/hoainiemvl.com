@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-187"
+        const val SCRIPT_VER = "vlmauto-188"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9086,8 +9086,41 @@ class GameAutoPilot(
   }
   async function goiMoRun() {
     var wantGoi = !!A.cfg.goiMo, wantHb = !!A.cfg.hbMo;
-    if (!(await uiOpenNav('hanh trang'))) { note('[MoTui] Khong mo duoc Hanh trang'); return 0; }
-    var cells = await uiWait(function () { var c = mailGridCells(document.body, 8000); return c.length >= 3 ? c : null; }, 3000, 150);
+    var findMoRongBtnVis = function () {
+      var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 26 });
+      if (b0) return b0;
+      var els = document.querySelectorAll('button, div, span, a');
+      for (var k = 0; k < els.length && k < 20000; k++) {
+        var e = els[k];
+        if (e.children && e.children.length > 3) continue;
+        var tx = uiNorm((e.textContent || '') + ' ' + (e.getAttribute('title') || '')).replace(/^[^a-z0-9]+/, '');
+        if (tx.indexOf('mo rong') !== 0 || tx.length > 26 || tx.indexOf('mo rong ruong') === 0) continue;
+        if (isVis(e)) return e;
+      }
+      return null;
+    };
+    // Mo Hanh trang: uu tien nut tab data-t="inv" (mobile hien; PC co the AN nhung .click() van chay) -> cho nut "Mo rong" (dau tui, canh so o) hien.
+    // Log PC build 85: bam icon theo thu tu khong mo duoc tui (nut Mo rong van an 0x0) va quet nham 15 o cua thanh khac.
+    var openBag = async function () {
+      var tbI = document.querySelector('#tabs button[data-t="inv"]') || document.querySelector('[data-t="inv"]');
+      if (tbI) { try { tbI.click(); } catch (eT) { uiClick(tbI); } await sleep(650); }
+      var vis = await uiWait(findMoRongBtnVis, tbI ? 1800 : 300, 150);
+      if (vis) return true;
+      await uiOpenNav('hanh trang');
+      return !!(await uiWait(findMoRongBtnVis, 2500, 150));
+    };
+    // Goc tui = to tien cua nut "Mo rong" co luoi o (tranh quet nham thanh ky nang / chat)
+    var bagRootOf = function () {
+      var mr = findMoRongBtnVis(); if (!mr) return null;
+      var bx = mr.parentElement;
+      for (var h = 0; bx && h < 7; h++, bx = bx.parentElement) { if (mailGridCells(bx, 4000).length >= 3) return bx; }
+      return null;
+    };
+    var bagOk = await openBag();
+    if (!bagOk && !(await uiOpenNav('hanh trang'))) { note('[MoTui] Khong mo duoc Hanh trang'); return 0; }
+    var bagRoot = bagOk ? bagRootOf() : null;
+    if (!bagOk && ready('tui_khong_mo', 1800000)) note('[MoTui] Bam Hanh trang nhung khong thay nut "Mo rong" hien -> co the chua mo dung tui. ' + uiNavBarDiag());
+    var cells = await uiWait(function () { var c = mailGridCells(bagRoot || document.body, 8000); return c.length >= 3 ? c : null; }, 3000, 150);
     if (!cells) { note('[MoTui] Khong thay luoi o trong Hanh trang'); return 0; }
     var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false, popSeen = [];
     var page = 1, nCellsAll = 0, nSkipImg = 0, imgSeenGoi = {};
@@ -9269,7 +9302,7 @@ class GameAutoPilot(
         var moRong = findMoRongBtn();
         if (!moRong) {
           // Nut "Mo rong" nam tren cung tui, canh so o (vd 237/240). Log 18:10: nut co nhung AN (0x0) vi tui da bi dong khi quet -> mo lai Hanh trang roi tim lai
-          await uiOpenNav('hanh trang');
+          await openBag();
           moRong = await uiWait(findMoRongBtn, 2500, 150);
         }
         if (!moRong) { note('[MoTui] Khong thay nut "Mo rong" o tui do -> chi quet duoc tui chinh. ' + moRongDiag().slice(0, 500)); break; }
