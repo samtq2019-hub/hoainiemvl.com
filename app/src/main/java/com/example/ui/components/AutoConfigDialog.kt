@@ -465,6 +465,26 @@ fun AutoConfigDialog(
                             }
                             AutoCheckRow("📦 Quét túi, tự mở gói mảnh (Mở tất cả) — dùng cho acc chính nhận gói", draft.goiMo, "auto_check_goiMo") { draft = draft.copy(goiMo = it) }
                             AutoCheckRow("🧧 Tự mở Hồng bao / Đại hồng bao trong túi", draft.hbMo, "auto_check_hbMo") { draft = draft.copy(hbMo = it) }
+                            AutoCheckRow("👹 Đánh Boss Tuần (đánh tối đa 2 lượt, đạt S thì nhận rương)", draft.bossTuan, "auto_check_bossTuan") { draft = draft.copy(bossTuan = it) }
+                            val btNowPending = draft.bossTuanNowAt > currentConfig.bossTuanNowAt
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .testTag("auto_btn_bossTuanNow")
+                                    .clickable { draft = draft.copy(bossTuanNowAt = System.currentTimeMillis()) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (btNowPending) Color(0xFF14532D) else Color(0xFF1E3A5F),
+                                border = BorderStroke(1.dp, if (btNowPending) Color(0xFF6EE7B7) else Color(0xFF60A5FA))
+                            ) {
+                                Text(
+                                    text = if (btNowPending) "✔ Đã đặt: bấm LƯU để đánh Boss Tuần NGAY" else "⚔ Đánh Boss Tuần ngay (ưu tiên trước mọi việc)",
+                                    color = Color(0xFFE5E7EB),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                                )
+                            }
                             if (draft.mailOn) {
                                 AutoTextRow("Tên nhân vật acc chính (người nhận)", draft.mailTo, "VD: Age Sư Phụ", "auto_text_mailTo") {
                                     draft = draft.copy(mailTo = it)

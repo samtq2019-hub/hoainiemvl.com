@@ -190,10 +190,11 @@ fun ControlSheet(
                 Text(text = "🔔 Thông báo (${notices.size})", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             },
             text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 120.dp, max = 340.dp)
+                        .heightIn(min = 120.dp, max = 260.dp)
                         .clip(RoundedCornerShape(7.dp))
                         .background(Color(0xCC060B09))
                         .border(1.dp, JxGoldPrimary.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
@@ -208,6 +209,8 @@ fun ControlSheet(
                             Text(text = line, color = JxGoldLight, fontSize = 10.5.sp, lineHeight = 14.sp)
                         }
                     }
+                }
+                DiscordSettingsBlock()
                 }
             },
             confirmButton = {

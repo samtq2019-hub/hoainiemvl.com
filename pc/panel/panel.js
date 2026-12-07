@@ -40,7 +40,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { dt: true, st: true, ldtMua: true, pd: true, pb: true, qua: true, khan: true, ttl: true, tt2: true,
-    mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, mailDry: true,
+    mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, bossTuan: false, mailDry: true,
     partyRole: 'OFF', thapAfterMode: 'NORMAL', thapNeDonStyle: 'AUTO', craftDry: true, craftMax: 10, craftLines: 6 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -266,6 +266,11 @@
     c.appendChild(mkCheck('Bật gửi thư (KNB + đồ An Bang + gói mảnh Hoàng Kim)', 'mailOn'));
     c.appendChild(mkCheck('📦 Quét túi, tự mở gói mảnh (Mở tất cả) — dùng cho acc chính nhận gói', 'goiMo'));
     c.appendChild(mkCheck('🧧 Tự mở Hồng bao / Đại hồng bao trong túi', 'hbMo'));
+    c.appendChild(mkCheck('👹 Đánh Boss Tuần (đánh tối đa 2 lượt, đạt S thì nhận rương)', 'bossTuan'));
+    var bb = el('button', 'btn pri', '⚔ Đánh Boss Tuần NGAY (ưu tiên trước mọi việc)');
+    bb.style.marginTop = '6px';
+    bb.onclick = function () { curCfg().bossTuanNowAt = Date.now(); save(); toast('Đã đặt: đánh Boss Tuần ngay khi acc rảnh (xem tab Nhật ký)'); };
+    c.appendChild(bb);
     c.appendChild(mkText('Tên nhân vật acc chính (người nhận)', 'mailTo', 'VD: Age Sư Phụ'));
     c.appendChild(grid([mkNum('Giờ gửi mỗi ngày (GMT+7)', 'mailHour', '0–23', 23), mkNum('KNB chừa lại khi gửi', 'mailKeepKnb', 'thử gửi hết trước', 10000000)]));
     c.appendChild(grid([mkCheck('Gửi KNB', 'mailKnb'), mkCheck('Gửi đồ có tên An Bang (trong túi)', 'mailAnBang'),
@@ -560,6 +565,14 @@
     API.onLog(addLog);
     API.onNotice(function (r) { S.notices = S.notices || []; S.notices.unshift(r); if (S.notices.length > 100) S.notices.length = 100; if (S.tab === 'not') { S.noticeSeen = Date.now(); renderNotices(); } else updNBadge(); });
     $('#notClear').onclick = function () { S.notices = []; API.clearNotices(); renderNotices(); };
+    (function () {
+      var dc = S.config.discord || {};
+      $('#dcOn').checked = !!dc.on; $('#dcUrl').value = dc.url || '';
+      function dcSaveCfg() { S.config.discord = { on: $('#dcOn').checked, url: $('#dcUrl').value.trim() }; return API.saveConfig(S.config); }
+      $('#dcOn').onchange = function () { dcSaveCfg().then(function () { toast($('#dcOn').checked ? 'Đã bật gửi Discord' : 'Đã tắt gửi Discord'); }); };
+      $('#dcSave').onclick = function () { dcSaveCfg().then(function () { toast('Đã lưu link Discord'); }); };
+      $('#dcTest').onclick = function () { dcSaveCfg().then(function () { return API.discordTest($('#dcUrl').value.trim()); }).then(function (r) { toast(r && r.ok ? 'Đã gửi thử – xem Discord' : 'Lỗi: ' + ((r && r.msg) || '')); }); };
+    })();
     API.onThumb(function (r) {
       THUMB[r.i] = r.d || '';
       var im = document.querySelector('img[data-th="' + r.i + '"]');

@@ -275,9 +275,9 @@ fun SidebarView(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    if (notices.isNotEmpty()) {
+                    if (true) {
                         Text(
-                            text = if (noticeOpen.value) "Thu gọn ▲" else "Xem hết ▼",
+                            text = if (noticeOpen.value) "Thu gọn ▲" else "Xem hết · Discord ▼",
                             color = JxIvoryText,
                             fontSize = 9.5.sp
                         )
@@ -309,6 +309,9 @@ fun SidebarView(
                             modifier = Modifier.clickable { onClearNotices() }
                         )
                     }
+                }
+                if (noticeOpen.value) {
+                    DiscordSettingsBlock()
                 }
             }
 

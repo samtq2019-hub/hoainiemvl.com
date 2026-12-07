@@ -153,6 +153,13 @@ class GameTabManager(
         val ts = java.text.SimpleDateFormat("HH:mm:ss dd/MM", java.util.Locale.getDefault()).format(java.util.Date())
         val body = text.replace("\n", " ").trim()
         val entry = "[$ts] ${title.trim()}" + (if (body.isNotEmpty()) " — $body" else "")
+        try {
+            if (prefs.getDiscordOn()) {
+                val du = prefs.getDiscordUrl()
+                if (du.isNotBlank()) DiscordNotifier.send(du, "[Hoài Niệm] ${title.trim()}" + (if (body.isNotEmpty()) " — $body" else ""))
+            }
+        } catch (_: Exception) {
+        }
         mainHandler.post {
             val next = ArrayList<String>((_notices.value.size + 1).coerceAtMost(101))
             next.add(entry)
@@ -1934,9 +1941,7 @@ class GameTabManager(
             bossDropLog.addFirst(entry)
             while (bossDropLog.size > BOSS_DROP_LOG_MAX) bossDropLog.removeLast()
         }
-        if (gold.isNotBlank()) {
-            postGameAlert("⭐ Tab ${tab + 1} rơi ĐỒ VÀNG", "${boss.take(60)}\nĐồ vàng: ${gold.take(300)}")
-        }
+        // Thông báo đồ vàng/HKMP đã do script báo ngay lúc nhặt (1 lần duy nhất) -> không báo lại từ tổng hợp boss
         postBossDropSummary()
     }
 

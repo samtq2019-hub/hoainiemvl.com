@@ -1,0 +1,32 @@
+# Nhat ky sua (KHONG sua lai cac muc "on dinh" tru khi co log chung minh sai)
+## On dinh - da chay tot tren mobile
+- Mua do Bang (muaVatPhamBangHoi) + Cong hien: mobile OK (user xac nhan 07/12). Chi moi noi thoi gian cho (4s) + fallback; KHONG doi logic doc the/nut.
+- Gui thu / mo goi / hong bao / party invite / Discord / CS-phai: da duyet, khong dong.
+## Da sua 1.0.32 (vlmauto-158) - can theo doi log
+- Mo goi manh: chi bam "Mo goi" (game loi "Mo tat ca").
+- DT 0/40 bi coi "xong": dtConfirmedZero khong chot khi ldt=0 nhung today<max va con mua duoc KTC.
+- PLD: KHONG danh dau xong luc len thuyen; chi xong khi game bao het luot 2 lan hoac API pldCon<=0. Log [PLD].
+- Sat Thu: giu tran 12 phut (truoc 6) sau lan tieu Lenh Bai cuoi.
+- PC main.js: ep visibility/focus + danh thuc nen 20s (chua xac nhan).
+## Quy tac
+- Moi thay doi: ghi vao day, bump version, node --check.
+
+## 1.0.33 (vlmauto-159)
+- Thu tu theo user: Da Tau -> Pho Ban -> Phong Lang Do -> Sat Thu -> Thap. Moi hoat dong: mua lenh (KTC/Bang cho DT, muaLb cho ST khi LB=0) roi moi lam.
+- Ket thuc tran Sat Thu/Boss HK = dong thong bao 'Ha boss' cua game (da co san qua installSysLogWatcher, KHONG viet lai).
+
+## 1.0.34 (vlmauto-160)
+- PLD: so chuyen con doc tu tab Nhiem vu (giam dan) la nguon chinh (A.pldUi); xac nhan giam sau khi bam Len thuyen. API chi la du phong.
+- ST: chi nha giu tran khi dong ha-boss co chu 'boss' hoac 'sat thu'; log [ST] Dong thong bao ha boss.
+
+## 1.0.35 (vlmauto-161)
+- Them Boss Tuan (cfg bossTuan, mac dinh TAT): bossTuanTick; Nhiem vu->Boss tuan->Khieu chien; dung khi hang S hoac luot=0 roi Nhan ruong tuan; xong 1 lan/tuan (localStorage, tuan bat dau Thu Hai GMT+7). Chi chay khi cac hoat dong ngay xong (A.dailyDoneNow). Log [BossTuan].
+
+## 1.0.36 (vlmauto-162)
+- Boss Tuan: danh toi da 2 luot (de luot cuoi cho user tu set do); S -> nhan ruong, con 1 luot ma chua S -> dung, KHONG nhan ruong, bao chuong. Nut 'Danh ngay' (cfg bossTuanNowAt) bo qua dieu kien 'hoat dong ngay xong'.
+
+## 1.0.37 (vlmauto-163)
+- Boss Tuan: doc hang tu 4 the S/A/B/C (the co khung vang / the khac kieu duy nhat) ngoai dong 'Hang tuan'. Log [BossTuan] The hang.
+
+## PC main.js (p:save)
+- LOI GOC acc loan tren PC: p:save day lai cfg (setCfg imm=true -> xoa cooldown, cfgSeq++, tick ngay) cho TAT CA acc moi lan luu. Nay chi day cho acc doi cfg. KHONG dua lai pushCfg-all.

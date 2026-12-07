@@ -20,6 +20,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_LEGACY_URL_PREFIX = "pref_url_tab_"
 
         private const val KEY_AUTO_CFG = "pref_auto_cfg"
+        private const val KEY_DISCORD_ON = "pref_discord_on"
+        private const val KEY_DISCORD_URL = "pref_discord_url"
         private const val KEY_AUTO_CFG_TAB_PREFIX = "pref_auto_cfg_tab_"
 
         private const val KEY_TAB_COUNT = "pref_tab_count"
@@ -56,6 +58,18 @@ class PreferencesManager(context: Context) {
     }
 
     fun getAutoConfig(): String = prefs.getString(KEY_AUTO_CFG, "") ?: ""
+
+    fun getDiscordOn(): Boolean = prefs.getBoolean(KEY_DISCORD_ON, false)
+
+    fun setDiscordOn(on: Boolean) {
+        prefs.edit().putBoolean(KEY_DISCORD_ON, on).apply()
+    }
+
+    fun getDiscordUrl(): String = prefs.getString(KEY_DISCORD_URL, "") ?: ""
+
+    fun setDiscordUrl(url: String) {
+        prefs.edit().putString(KEY_DISCORD_URL, url).apply()
+    }
 
     fun setAutoConfig(json: String) {
         prefs.edit().putString(KEY_AUTO_CFG, json).commit()

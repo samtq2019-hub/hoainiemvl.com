@@ -37,6 +37,12 @@
     <section id="tab-set" class="pane"></section>
     <section id="tab-not" class="pane">
       <div class="row"><span class="hint">Các sự kiện nổi bật (đồ vàng, thiếu tiền mua lệnh bài…). Không lẫn vào nhật ký.</span><button id="notClear" class="btn sm">Xóa hết</button></div>
+      <div class="card" id="dcBox">
+        <h3>💬 Discord</h3>
+        <label class="chk"><input type="checkbox" id="dcOn"> Gửi cả vào Discord</label>
+        <div class="row"><input type="text" id="dcUrl" placeholder="https://discord.com/api/webhooks/..." style="flex:1;min-width:260px"><button id="dcSave" class="btn sm">Lưu link</button><button id="dcTest" class="btn sm">Gửi thử</button></div>
+        <div class="hint">Báo khi nhặt đồ HKMP / Đồ Phổ / đồ đặc biệt, game đứng, mất mạng…</div>
+      </div>
       <div id="notBox" class="logbox"></div>
     </section>
     <section id="tab-log" class="pane">

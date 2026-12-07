@@ -115,6 +115,8 @@ data class AutoConfig(
     val mailGoi: Boolean = true,
     val goiMo: Boolean = false,
     val hbMo: Boolean = true,
+    val bossTuan: Boolean = false,
+    val bossTuanNowAt: Long = 0L,
     val mailDry: Boolean = true,
     val mailNowAt: Long = 0L,
     // --- To doi: OFF / LEADER (moi) / MEMBER (tu dong y) ---
@@ -174,6 +176,8 @@ data class AutoConfig(
         o.put("mailGoi", mailGoi)
         o.put("goiMo", goiMo)
         o.put("hbMo", hbMo)
+        o.put("bossTuan", bossTuan)
+        o.put("bossTuanNowAt", bossTuanNowAt)
         o.put("mailDry", mailDry)
         o.put("mailNowAt", mailNowAt)
         o.put("partyRole", normalizePartyRole(partyRole))
@@ -545,6 +549,8 @@ data class AutoConfig(
                 mailGoi = o.optBoolean("mailGoi", DEF.mailGoi),
                 goiMo = o.optBoolean("goiMo", DEF.goiMo),
                 hbMo = o.optBoolean("hbMo", DEF.hbMo),
+                bossTuan = o.optBoolean("bossTuan", DEF.bossTuan),
+                bossTuanNowAt = o.optLong("bossTuanNowAt", 0L),
                 mailDry = o.optBoolean("mailDry", DEF.mailDry),
                 mailNowAt = o.optLong("mailNowAt", 0L),
                 partyRole = normalizePartyRole(o.optString("partyRole", DEF.partyRole)),
@@ -577,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-156"
+        const val SCRIPT_VER = "vlmauto-163"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1094,7 +1100,7 @@ class GameAutoPilot(
     return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   };
 
-  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
+  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, bossTuan: false, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
     ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 60 };
 
@@ -3972,6 +3978,7 @@ class GameAutoPilot(
     }
 
     // 1. Mua Lenh Bai Da Tau bang KNB khoa (Ky Tran Cac) - chot xong khi dat max/ngay
+    if (A.cfg.ldtMua && dayGet('ldtMuaDone') >= 1 && (I.ldt | 0) <= 0 && ready('ktc_skip_diag', 600000)) note('[KTC] Khong mua: ldtMuaDone=' + dayGet('ldtMuaDone') + ' da mua=' + (I.ldtMua | 0) + '/' + (I.ldtMax | 0) + ' target=' + ldtKtcTarget(I) + ' knbk=' + (I.knbk | 0));
     if (A.cfg.ldtMua && dayGet('ldtMuaDone') < 1) {
       var remKtc0 = Math.max(0, ldtKtcTarget(I) - (I.ldtMua | 0));
       var wantN0 = remKtc0;
@@ -5908,7 +5915,7 @@ class GameAutoPilot(
   }
   // ===== Di thuyen Phong Lang Do: mo tab Nhiem vu -> "Di thuyen" -> bam "Len thuyen" =====
   async function startBoatTrip() {
-    var out = { ok: false, left: -1, why: '' };
+    var out = { ok: false, left: -1, why: '', snip: '', after: -1 };
     if (!canRunHiddenConsumable()) { out.why = 'ban'; return out; }
     var isShown = function (el) { return isDomUsable(el); };
     var getQuestRoot = function () {
@@ -5973,12 +5980,17 @@ class GameAutoPilot(
       }
       var txt = noAccent(root.textContent || '').replace(/\s+/g, ' ');
       var mLeft = /chuyen con hom nay\s*(\d+)\s*\/\s*(\d+)/.exec(txt);
-      if (mLeft) out.left = parseInt(mLeft[1], 10);
+      if (mLeft) { out.left = parseInt(mLeft[1], 10); out.snip = txt.substr(Math.max(0, mLeft.index - 10), 60); }
       if (mLeft && out.left <= 0) { out.why = 'het_luot'; return out; }
       var go = findByLabel(root, 'len thuyen', true);
       if (!go) { out.why = 'no_go_btn'; return out; }
       try { go.click(); } catch (eG0) { try { dispatchRealUiClick(go); } catch (eG1) {} }
-      await sleep(900);
+      await sleep(1100);
+      // Xac nhan thuyen da di: dem "chuyen con" phai giam (3/3 -> 2/3) hoac game bao dang o thuyen
+      var root2 = getQuestRoot() || root;
+      var txt2 = noAccent((root2 && root2.textContent) || '').replace(/\s+/g, ' ');
+      var mLeft2 = /chuyen con hom nay\s*(\d+)\s*\/\s*(\d+)/.exec(txt2);
+      out.after = mLeft2 ? parseInt(mLeft2[1], 10) : -1;
       out.ok = true;
       return out;
     } catch (eBt) {
@@ -6163,17 +6175,27 @@ class GameAutoPilot(
     } catch (eHk) {}
     return null;
   }
+  // Mon dac biet can bao (ngoai HKMP / Do Pho): ten khong dau
+  var SPECIAL_ITEMS = ['can khon gioi chi', 'vo danh chi hoan', 'vo danh gioi chi'];
+  function specialItem(name) {
+    try {
+      var na = noAccent(name || '');
+      for (var i = 0; i < SPECIAL_ITEMS.length; i++) { if (na.indexOf(SPECIAL_ITEMS[i]) >= 0) return true; }
+    } catch (eSp) {}
+    return false;
+  }
   // Nhat duoc do HKMP / Do Pho HKMP / do vang: BAO DUNG 1 LAN cho moi lan nhat (cung ten trong 25s coi la 1 lan)
   function pickupNotify(name, tier, now) {
     try {
       var cl = hkmpClassify(name);
       var gold = tier === 'gold' || noAccent(name).indexOf('hoang kim') >= 0;
-      if (!cl && !gold) return;
+      var spc = specialItem(name);
+      if (!cl && !gold && !spc) return;
       var key = noAccent(name);
       A.pickSeen = A.pickSeen || {};
       if (A.pickSeen[key] && now - A.pickSeen[key] < 25000) return;
       A.pickSeen[key] = now;
-      var title = cl ? (cl.kind === 'pho' ? '📜 Nhặt được ĐỒ PHỔ HKMP' : '⭐ Nhặt được đồ HKMP') : '⭐ Nhặt được đồ Hoàng Kim';
+      var title = cl ? (cl.kind === 'pho' ? '📜 Nhặt được ĐỒ PHỔ HKMP' : '⭐ Nhặt được đồ HKMP') : (spc ? '💍 Nhặt được đồ đặc biệt' : '⭐ Nhặt được đồ Hoàng Kim');
       var body = String(name).substring(0, 70);
       if (cl && cl.bo) body += '\nBộ ' + cl.bo + ' · ' + cl.mp + ' (' + cl.nhanh + ', hệ ' + cl.he + ')';
       note('[Nhat] ' + title + ': ' + String(name).substring(0, 60));
@@ -6217,9 +6239,10 @@ class GameAutoPilot(
     if (killLine) {
       var isHk = na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || /\bhk\b/.test(na));
       // Ha boss Sat Thu xong -> bo giu tran, cap nhat luot con lai ngay (khong cho het 6 phut)
-      var satCtx = !isHk && (na.indexOf('sat thu') >= 0 || (A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 20000) || (A.info && A.info.sat) || (A.satDropAt && now - A.satDropAt < 360000));
-      if (satCtx) {
+      var satCtx = !isHk && (na.indexOf('sat thu') >= 0 || (A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 20000) || (A.info && A.info.sat) || (A.satDropAt && now - A.satDropAt < 720000));
+      if (satCtx && (na.indexOf('boss') >= 0 || na.indexOf('sat thu') >= 0)) {
         A.satKillAt = now;
+        note('[ST] Dong thong bao ha boss: ' + raw.substring(0, 70));
         A.stIdleSince = 0;
         note('[ST] Da ha boss Sat Thu -> cho 12s roi danh tiep luot ke');
         setTimeout(function () { try { if (window.__vlmAuto && window.__vlmAuto.tick) window.__vlmAuto.tick(); } catch (eT) {} }, 13000);
@@ -6231,7 +6254,7 @@ class GameAutoPilot(
       // Dang danh Sat Thu (khong phai dang o Luyen Cong cho boss HK theo gio) ma ra boss HK ngau nhien -> khong coi la boss HK theo khung gio, danh xong van tiep tuc Sat Thu
       var stCtxHk = !!(isHk && A.cfg.st && !(A.info && A.info.mode === 'farm') &&
         ((A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 25000) || (A.info && A.info.sat) ||
-         (A.satDropAt && now - A.satDropAt < 360000 && !(A.satKillAt && A.satKillAt > A.satDropAt))));
+         (A.satDropAt && now - A.satDropAt < 720000 && !(A.satKillAt && A.satKillAt > A.satDropAt))));
       if (stCtxHk) {
         A.stIdleSince = 0;
         note('[ST] Boss Hoang Kim xuat hien trong tran Sat Thu -> khong tinh la boss HK theo gio, van danh Sat Thu tiep');
@@ -6456,7 +6479,7 @@ class GameAutoPilot(
     var anyBought = false;
     var anyPointLack = false;
 
-    lockModal(35000);
+    lockModal(70000);
     stealthObj().enter();
     try {
       var bangBtn = findBangHoiBtn();
@@ -6533,7 +6556,7 @@ class GameAutoPilot(
       // Cong hien Bang: gop Vang (van) va/hoac KNB toi muc toi da trong ngay (diem cong hien dung de doi Lenh Bai o Cua hang)
       var anyDonated = false;
       if (needCh || needChK) {
-        var clickedCh = await waitAndClickSubTab(['cong hien'], 1600);
+        var clickedCh = await waitAndClickSubTab(['cong hien'], 4000);
         if (!clickedCh) {
           note('[Bang] Khong thay muc Cong hien de gop');
           A.cool.bang_shop = Date.now() + 600000;
@@ -6551,11 +6574,13 @@ class GameAutoPilot(
               var nt = noAccent(raw);
               if (nt.indexOf(tag) < 0 || nt.length > 420) continue;
               var inps = el.querySelectorAll('input');
-              if (inps.length !== 1) continue;
+              if (inps.length < 1 || inps.length > 2) continue;
               var gbtn = null;
-              var bts = el.querySelectorAll('button, [role="button"]');
+              var bts = el.querySelectorAll('button, [role="button"], a, div, span');
               for (var bi = 0; bi < bts.length; bi++) {
-                if (isVis(bts[bi]) && cleanUiLabel(bts[bi].textContent || '') === 'gop') { gbtn = bts[bi]; break; }
+                if ((bts[bi].tagName === 'DIV' || bts[bi].tagName === 'SPAN') && bts[bi].children && bts[bi].children.length > 0) continue;
+                var gl = cleanUiLabel(bts[bi].textContent || '');
+                if (isVis(bts[bi]) && (gl === 'gop' || gl === 'gop ngay' || gl === 'quyen gop')) { gbtn = bts[bi]; break; }
               }
               if (!gbtn) continue;
               if (nt.length < bestLen) {
@@ -6573,7 +6598,14 @@ class GameAutoPilot(
           for (var cj = 0; cj < chJobs.length; cj++) {
             var job = chJobs[cj];
             var cInfo = readCh(job.tag);
-            if (!cInfo) { note('[Bang] Khong tim thay the ' + job.name + ' trong Cong hien'); continue; }
+            if (!cInfo) { await sleep(1200); cInfo = readCh(job.tag); }
+            if (!cInfo) {
+              note('[Bang] Khong tim thay the ' + job.name + ' trong Cong hien. Nut dang thay: ' + uiLabelsDump(getGuildRoot() || document, 24));
+              alertOnce('bang_ch_' + job.key, 'Bang Hội: chưa góp được ' + job.name, 'Không thấy ô nhập/nút Góp trong Cống hiến. Đã bỏ qua lần này, bạn tự góp nếu cần.', 3600000);
+              A.chFail[job.key] = (A.chFail[job.key] | 0) + 1;
+              if (A.chFail[job.key] >= 3) dayAdd(job.key, 1);
+              continue;
+            }
             if (cInfo.max > 0 && cInfo.used >= cInfo.max) { dayAdd(job.key, 1); note('[Bang] ' + job.name + ' da du ' + cInfo.used + '/' + cInfo.max + ' hom nay'); continue; }
             var remCh = (cInfo.max > 0 && cInfo.used >= 0) ? (cInfo.max - cInfo.used) : (job.key === 'bangChKnb' ? 500 : 5000);
             if (remCh < 1) remCh = 1;
@@ -6588,6 +6620,7 @@ class GameAutoPilot(
             }
             await sleep(180);
             try { cInfo.btn.click(); } catch (eF3) {}
+            try { dispatchRealUiClick(cInfo.btn); } catch (eF3b) {}
             await sleep(450);
             var cf1 = findGuildConfirmButton(cInfo.btn);
             if (cf1) { try { cf1.click(); } catch (eF4) {} await sleep(420); }
@@ -6611,7 +6644,7 @@ class GameAutoPilot(
         if (!needLb && !needPd) return anyDonated;
       }
 
-      var clickedShop = await waitAndClickSubTab(['cua hang', 'shop bang', 'tiem bang'], 1600);
+      var clickedShop = await waitAndClickSubTab(['cua hang', 'shop bang', 'tiem bang'], 4000);
       if (!clickedShop) {
         var lbDump = uiLabelsDump(getGuildRoot() || document, 30);
         if (/lap bang|xin vao|danh sach bang/.test(lbDump)) {
@@ -6623,7 +6656,8 @@ class GameAutoPilot(
         }
         return false;
       }
-      await waitAndClickSubTab(['vat pham', 'dao cu', 'tieu hao'], 1400);
+      await sleep(500);
+      await waitAndClickSubTab(['vat pham', 'dao cu', 'tieu hao'], 2500);
 
       var findGuildItemCard = function (matchFn, defaultMax) {
         var root = getGuildRoot();
@@ -6727,15 +6761,22 @@ class GameAutoPilot(
       for (var qi = 0; qi < queue.length; qi++) {
         var item = queue[qi];
         var cardInfo = null;
-        var waitItem = Date.now() + 1600;
+        var waitItem = Date.now() + 4000;
         while (Date.now() < waitItem) {
           cardInfo = findGuildItemCard(item.match, item.defaultMax);
           if (cardInfo) break;
-          await sleep(120);
+          await sleep(150);
+        }
+        if (!cardInfo) {
+          await waitAndClickSubTab(['cua hang', 'shop bang', 'tiem bang'], 1500);
+          await sleep(500);
+          await waitAndClickSubTab(['vat pham', 'dao cu', 'tieu hao'], 1500);
+          var w2 = Date.now() + 3000;
+          while (Date.now() < w2 && !cardInfo) { cardInfo = findGuildItemCard(item.match, item.defaultMax); if (!cardInfo) await sleep(200); }
         }
 
         if (!cardInfo) {
-          note('[Bang] Khong tim thay ' + item.name + ' trong Cua hang -> Vat pham');
+          note('[Bang] Khong tim thay ' + item.name + ' trong Cua hang -> Vat pham. Nut dang thay: ' + uiLabelsDump(getGuildRoot() || document, 24));
           bangGiveUp(item, 'không thấy vật phẩm trong Cửa hàng Bang', false);
           continue;
         }
@@ -6919,8 +6960,10 @@ class GameAutoPilot(
     }
     // Con luot (vd 0/40) hoac con Lenh Bai Da Tau thi KHONG coi la xong du API bao con<=0; chi tin 'xong' khi het luot that (today>=max) hoac server bao du
     var dtLenhK = dtLenhCon(I);
-    var dtConfirmedZero = (dtLenhK !== null) ? !!(t.du || !dtLenhK) : !!(t.du || (dtToday >= dtMax && ((I.ldt | 0) <= 0 || rawDtRemZero)) || (rawDtRemZero && (A.dtZeroConStreak | 0) >= 2 && dtToday >= dtMax && (I.ldt | 0) <= 0));
+    var dtCanBuyMore = !!(A.cfg.ldtMua && dayGet('ldtMuaDone') < 1 && !((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)));
+    var dtConfirmedZero = (dtLenhK !== null) ? !!(t.du || (!dtLenhK && !(dtToday < dtMax && dtCanBuyMore))) : !!(t.du || (dtToday >= dtMax && ((I.ldt | 0) <= 0 || rawDtRemZero)) || (rawDtRemZero && (A.dtZeroConStreak | 0) >= 2 && dtToday >= dtMax && (I.ldt | 0) <= 0));
     var dtDoneByApi = isRealInfo && !!(t.du || dtConfirmedZero);
+    if (isRealInfo && dtDoneByApi && !t.du && ready('dt_xong_diag', 300000)) note('[DT] Coi la xong: today=' + dtToday + '/' + dtMax + ' ldt=' + (I.ldt | 0) + ' con=' + (t.con | 0) + ' ldtMua=' + (I.ldtMua | 0) + '/' + (I.ldtMax | 0) + ' muaDone=' + dayGet('ldtMuaDone'));
     if (isRealInfo && A.cfg.dt && !dtDoneByApi && mode === 'quest' && !I.sat && !I.dg && !I.dead && !isUserControlling(5000)) {
       var noMoreLdt = ((I.ldt | 0) <= 0) && (!A.cfg.ldtMua || dayGet('ldtMuaDone') > 0 || ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)));
       var dtStallLim = noMoreLdt ? (5 * 60000) : (8 * 60000);
@@ -7215,7 +7258,7 @@ class GameAutoPilot(
     A.stLastLb = (I.lb | 0);
     // Dang danh Sat Thu (game khong luon bao I.sat, nhat la luc Lenh Bai vua ve 0) -> KHONG duoc chuyen sang Thap/Luyen Cong giua tran
     if (A.cfg.st && !I.sat && !I.dg && !I.dead && !A.boatBusy &&
-        ((stFresh && A.st && A.st.noi === 'satthu') || (A.satDropAt && now - A.satDropAt < 360000 && !(A.satKillAt && A.satKillAt > A.satDropAt && now - A.satKillAt >= 12000)))) {   // giu tran Sat Thu toi 6 phut sau lan tieu Lenh Bai cuoi (boss Sat Thu danh lau)
+        ((stFresh && A.st && A.st.noi === 'satthu') || (A.satDropAt && now - A.satDropAt < 720000 && !(A.satKillAt && A.satKillAt > A.satDropAt && now - A.satKillAt >= 12000)))) {   // giu tran Sat Thu toi 6 phut sau lan tieu Lenh Bai cuoi (boss Sat Thu danh lau)
       I.sat = true;
       if (!A.satHoldNote || now - A.satHoldNote > 300000) { A.satHoldNote = now; note('[ST] Dang danh Sat Thu -> giu nguyen, chua chuyen che do cho den khi xong tran'); }
     }
@@ -7240,9 +7283,13 @@ class GameAutoPilot(
     // Phong Lang Do (Di thuyen) mo bat cu luc nao, toi da 3 chuyen/ngay. Neu server KHONG bao pldCon trong info thi tu quyet dinh:
     // cu thu len thuyen (doc "Chuyen con hom nay N/3" trong tab Nhiem vu) cho toi khi het luot -> danh dau xong ngay.
     var pldDayDone = dayGet('pldx') > 0;
-    var pldRawCon = !!(onBoatNow || (typeof I.pldCon === 'number'
-      ? I.pldCon > 0
-      : (A.cfg.pld !== false && lv >= 90 && !pldDayDone && !I._fallback)));
+    // Uu tien so "chuyen con hom nay" doc truc tiep tu tab Nhiem vu (giam dan 3/3 -> 2/3 -> ...); API chi dung khi chua doc lan nao hom nay
+    var pldUiToday = (A.pldUi && A.pldUi.day === vnDay()) ? A.pldUi : null;
+    var pldRawCon = !!(onBoatNow || (pldUiToday
+      ? (pldUiToday.left > 0 && !pldDayDone)
+      : (typeof I.pldCon === 'number'
+        ? (I.pldCon > 0 || (A.cfg.pld !== false && lv >= 90 && !I._fallback && !A.pldVerified))   // API bao 0 -> van doc tab 1 lan de chac chan
+        : (A.cfg.pld !== false && lv >= 90 && !pldDayDone && !I._fallback))));
     if (ready('pld_diag', 1200000)) {
       try {
         var pks = [];
@@ -7263,15 +7310,20 @@ class GameAutoPilot(
         A.boatBusy = true;
         try {
           var boatRes = await startBoatTrip();
+          A.pldVerified = true;
           if (boatRes.ok) {
-            note('Len thuyen Phong Lang Do (con ' + (boatRes.left >= 0 ? boatRes.left : '?') + ' chuyen)');
+            note('Len thuyen Phong Lang Do (con ' + (boatRes.left >= 0 ? boatRes.left : '?') + ' chuyen, sau khi bam: ' + (boatRes.after >= 0 ? boatRes.after : '?') + ')');
+            A.pldUi = { day: vnDay(), left: (boatRes.after >= 0 ? boatRes.after : Math.max(0, boatRes.left - 1)), t: Date.now() };
             A.pldIdleSince = 0;
             if (boatRes.left >= 0) {
-              A.pldLeft = boatRes.left - 1;
-              if (boatRes.left - 1 <= 0) { dayAdd('pldx', 1); note('Phong Lang Do: da dung het 3 chuyen hom nay'); }
+              A.pldLeft = Math.max(0, boatRes.left - 1);   // chi de nho; KHONG danh dau xong o day - chi xong khi game bao het luot (chuyen con = 0)
+              note('[PLD] Doc game: chuyen con ' + boatRes.left + ' | API pldCon=' + (I.pldCon === undefined ? '?' : I.pldCon) + ' | trich: ' + (boatRes.snip || ''));
             }
           } else if (boatRes.why === 'het_luot') {
-            dayAdd('pldx', 1);
+            A.pldUi = { day: vnDay(), left: 0, t: Date.now() };
+            A.pldHetN = (A.pldHetN | 0) + 1;
+            note('[PLD] Game bao het luot (lan ' + A.pldHetN + '): ' + (boatRes.snip || ''));
+            if (A.pldHetN >= 2 || typeof I.pldCon === 'number' && I.pldCon <= 0) dayAdd('pldx', 1);
             A.pldLeft = 0;
             A.cool.pld_skip = Date.now() + 30 * 60000;
             note('Phong Lang Do: het chuyen hom nay -> bo qua 30p');
@@ -7304,6 +7356,8 @@ class GameAutoPilot(
     var towerQuietLocked = !!(towerQuietCfg && inTowerRightNow && A.towerQuietDay === towerQuietDay && !I.dead && !I.sat && !I.dg);
     var shopPend = !forceOnlyTower && !towerQuietLocked && shopTasksPending(I);
     var dailyDone = !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon && !shopPend && !preBuy;
+    A.dailyDoneNow = dailyDone;
+    if (A.cfg.bossTuan && A.btFightUntil && Date.now() < A.btFightUntil && !I.dead) return;   // dang danh Boss Tuan: khong chuyen che do giua tran
     var afterTowerActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm) && dailyDone;
     var afterFarmActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && !afterTowerActive && (A.cfg.afterDailyFarm || A.cfg.farmMap)) && dailyDone;
     var towerModeLabel = (A.cfg.thapAfterMode === 'ORBIT') ? 'Xa em ra' : 'Binh thuong';
@@ -7426,14 +7480,14 @@ class GameAutoPilot(
     }
 
     // Thu tu: Neu Chi Leo Thap -> 'tower'.
-    // Nguoc lai: (1) Da Tau, Sat Thu / PLD -> (2) Pho Ban -> (3) Luyen Cong hoac Leo Thap
+    // Nguoc lai: (1) Da Tau -> (2) Pho Ban -> (3) Phong Lang Do -> (4) Sat Thu; roi  -> (3) Luyen Cong hoac Leo Thap
     var want = forceOnlyTower
       ? 'tower'
-      : ((dtCon || pldCon)
+      : (dtCon
           ? 'quest'
           : (pbCon
               ? 'dg'
-              : (stCon
+              : ((pldCon || stCon)
               ? 'quest'
               : (afterFarmActive
                   ? 'farm'
@@ -8723,15 +8777,21 @@ class GameAutoPilot(
       var t = md ? uiNorm(md.textContent || '') : '';
       var hasPopup = md ? (!!uiFindBtn(md, ['khoe', 'cho', 'thu'], { maxLen: 8 }) || (t.indexOf('dang co') >= 0 && !!uiFindBtn(md, ['dong'], { maxLen: 8 }))) : false;
       if (hasPopup) nPopup++;
-      var allBtn = (wantGoi && md) ? uiFindBtn(md, ['mo tat ca'], { loose: true, maxLen: 30 }) : null;
+      var allBtn = (wantGoi && md) ? uiFindBtn(md, ['mo goi'], { maxLen: 14 }) : null;
       if (allBtn && t.indexOf('manh') >= 0 && t.indexOf('goi') >= 0) {
         nGoi++;
         var label = uiNorm(allBtn.textContent || '').slice(0, 30);
-        uiClick(allBtn);
-        await sleep(900);
-        var cf = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
-        if (cf) { uiClick(cf); await sleep(700); }
-        opened++;
+        var clicksG = 0;
+        while (allBtn && clicksG++ < 60) {
+          uiClick(allBtn);
+          await sleep(700);
+          var cf = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
+          if (cf) { uiClick(cf); await sleep(600); }
+          opened++;
+          var mdN = uiModalRoot();
+          var tN = mdN ? uiNorm(mdN.textContent || '') : '';
+          allBtn = (mdN && tN.indexOf('manh') >= 0 && tN.indexOf('goi') >= 0) ? uiFindBtn(mdN, ['mo goi'], { maxLen: 14 }) : null;
+        }
         note('[MoTui] Da bam "' + label + '" (o ' + (i + 1) + ')');
         var mdA = uiModalRoot();
         if (mdA && uiFindBtn(mdA, ['khoe'], { maxLen: 8 })) { var xA = document.getElementById('mClose'); if (xA) { uiClick(xA); await sleep(300); } }
@@ -8780,6 +8840,157 @@ class GameAutoPilot(
     try { await goiMoRun(); }
     catch (eG) { note('[MoTui] Loi: ' + (eG && eG.message ? eG.message : eG)); }
     finally {
+      try { var mdc = uiModalEl(); if (mdc) await closeModalCleanly(mdc); } catch (eC) {}
+      stealthObj().leave();
+      unlockModal();
+    }
+  }
+
+  // ---------------- BOSS TUAN (Nhiem vu -> Boss tuan): danh toi khi dat hang S (hoac het 3 luot) roi nhan ruong tuan ----------------
+  function btWeekKey() {
+    var d = new Date(Date.now() + 7 * 3600000);
+    var wd = (d.getUTCDay() + 6) % 7;   // 0 = Thu hai
+    return Math.floor((d.getTime() - wd * 86400000) / 86400000);
+  }
+  function btStoreKey() { return 'vlm_auto_bosstuan' + (typeof dayWho === 'function' && dayWho() ? '_' + dayWho() : ''); }
+  function btWeekDone() { try { return localStorage.getItem(btStoreKey()) === String(btWeekKey()); } catch (e) { return !!(A.btDoneWk === btWeekKey()); } }
+  function btSetDone() { A.btDoneWk = btWeekKey(); try { localStorage.setItem(btStoreKey(), String(btWeekKey())); } catch (e) {} }
+  // Doc hang dat duoc: o muc "Hang tuan" game to khung vang quanh 1 trong 4 the S/A/B/C. Tim the co khung vang (hoac the duy nhat khac kieu voi 3 the con lai)
+  function btRankFromTiles(root) {
+    var info = { letter: '', dump: '' };
+    try {
+      var tiles = {}, els = root.querySelectorAll('div, span, b, i, em, strong, td'), cnt = 0;
+      for (var i = 0; i < els.length && cnt < 4000; i++, cnt++) {
+        var el = els[i];
+        if (el.children && el.children.length > 0) continue;
+        var tx = String(el.textContent || '').trim();
+        if (!/^[SABC]$/.test(tx) || tiles[tx] || !isVis(el)) continue;
+        var card = el.parentElement, d = 0;
+        while (card && d < 5 && card !== root) {
+          var nt = uiNorm(card.textContent || '');
+          if (nt.length > 40 && (nt.indexOf('vat pham') >= 0 || nt.indexOf('khac') >= 0 || nt.indexOf('trang bi') >= 0)) break;
+          card = card.parentElement; d++;
+        }
+        if (!card || card === root) card = el.parentElement || el;
+        tiles[tx] = { badge: el, card: card };
+      }
+      var letters = Object.keys(tiles);
+      if (letters.length < 2) return info;
+      var sigs = {}, golds = [], parts = [];
+      var isGold = function (str) {
+        var re = /rgba?\((\d+),\s*(\d+),\s*(\d+)/g, m;
+        while ((m = re.exec(str || ''))) { var r = +m[1], g = +m[2], b = +m[3]; if (r >= 170 && g >= 120 && b <= 110 && r - b >= 90) return true; }
+        return false;
+      };
+      letters.forEach(function (L) {
+        var T = tiles[L], sig = '', gold = false;
+        [T.card, T.badge].forEach(function (n) {
+          var cs = window.getComputedStyle(n);
+          var part = cs.borderTopColor + '|' + cs.borderTopWidth + '|' + cs.boxShadow + '|' + cs.outlineColor + '|' + cs.outlineWidth + '|' + cs.backgroundColor + '|' + String(n.className || '');
+          sig += part + '#';
+          if (isGold(cs.borderTopColor) && parseFloat(cs.borderTopWidth) > 0 || isGold(cs.boxShadow) || (isGold(cs.outlineColor) && parseFloat(cs.outlineWidth) > 0)) gold = true;
+        });
+        sigs[L] = sig;
+        if (gold) golds.push(L);
+        parts.push(L + (gold ? '*' : '') + ':' + sig.replace(/rgba?\(([^)]*)\)/g, '[$1]').slice(0, 70));
+      });
+      info.dump = parts.join(' ; ').slice(0, 360);
+      if (golds.length === 1) { info.letter = golds[0]; return info; }
+      var uniq = letters.filter(function (L) { return letters.filter(function (K) { return sigs[K] === sigs[L]; }).length === 1; });
+      if (uniq.length === 1 && letters.length >= 3) info.letter = uniq[0];
+    } catch (e) {}
+    return info;
+  }
+  function btClaimBtn(root) {
+    var list = root.querySelectorAll('button, [role="button"], .btn');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (!isVis(el)) continue;
+      if (uiNorm(el.textContent || '').indexOf('nhan ruong tuan') < 0) continue;
+      var dis = el.disabled || el.getAttribute('aria-disabled') === 'true' || /disabled|dis\b|off|locked/.test(String(el.className || ''));
+      return { el: el, enabled: !dis };
+    }
+    return null;
+  }
+  async function bossTuanTick(I) {
+    var nowAtB = Number(A.cfg.bossTuanNowAt) || 0, seenB = 0;
+    try { seenB = parseInt(localStorage.getItem('vlm_auto_btNowSeen') || '0', 10) || 0; } catch (eSb) {}
+    if (nowAtB > 0 && nowAtB > seenB) {
+      A.btForce = true;
+      try { localStorage.setItem('vlm_auto_btNowSeen', String(nowAtB)); } catch (eSb2) {}
+      try { localStorage.removeItem(btStoreKey()); } catch (eSb3) {}
+      A.btDoneWk = 0; A.cool.boss_tuan = 0;
+      note('[BossTuan] Bam "Danh ngay": uu tien danh Boss Tuan truoc moi viec');
+    }
+    if (!A.cfg.bossTuan && !A.btForce) return;
+    var now = Date.now();
+    if (A.btFightUntil && now < A.btFightUntil) return;
+    if (btWeekDone()) { A.btForce = false; return; }
+    if (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20) return;
+    if (I && (I.dead || I.dg || I.sat || I.tower)) return;
+    if (!A.dailyDoneNow && !A.btForce) return;
+    if (!ranh() || isModalLocked() || isUserControlling(5000)) return;
+    if (typeof getActiveBossHkSlot === 'function' && getActiveBossHkSlot()) return;
+    if (!ready('boss_tuan', 45000)) return;
+    lockModal(60000);
+    stealthObj().enter();
+    try {
+      var opened = await uiOpenNav('nhiem vu');
+      if (!opened) {
+        var qb = findGameNavButton('quest');
+        if (qb) { uiClick(qb); await sleep(650); opened = true; }
+      }
+      var root = opened ? await uiWait(uiModalRoot, 2500, 120) : null;
+      if (!root) { note('[BossTuan] Khong mo duoc bang Nhiem vu'); return; }
+      var sub = uiFindBtn(root, ['boss tuan'], { loose: true, maxLen: 40 });
+      if (!sub) { note('[BossTuan] Khong thay muc Boss tuan. Nut dang thay: ' + uiLabelsDump(root, 16)); return; }
+      uiClick(sub);
+      await sleep(700);
+      root = uiModalRoot() || root;
+      var t = uiNorm(root.textContent || '').replace(/\s+/g, ' ');
+      var mL = /luot con\s*(\d+)\s*\/\s*(\d+)/.exec(t);
+      var mH = /hang tuan\s*([sabc])(?![a-z])/.exec(t);
+      var luot = mL ? parseInt(mL[1], 10) : -1;
+      var hang = mH ? mH[1].toUpperCase() : '';
+      var tileInfo = btRankFromTiles(root);
+      if (!hang && tileInfo.letter) hang = tileInfo.letter;
+      if (A.btLastDump !== tileInfo.dump) { A.btLastDump = tileInfo.dump; note('[BossTuan] The hang: ' + (tileInfo.dump || 'khong thay the S/A/B/C') + ' => ' + (tileInfo.letter || '-')); }
+      var claim = btClaimBtn(root);
+      if (A.btLastLuot !== luot || A.btLastHang !== hang) { A.btLastLuot = luot; A.btLastHang = hang; note('[BossTuan] Luot con ' + (luot >= 0 ? luot : '?') + '/3 | hang tuan: ' + (hang || '-') + ' | nut nhan ruong: ' + (claim ? (claim.enabled ? 'sang' : 'toi') : 'khong thay')); }
+      if (luot < 0) { note('[BossTuan] Khong doc duoc "Luot con" - bo qua lan nay: ' + t.slice(0, 80)); return; }
+      // Chi danh toi da 2 luot (de lai luot cuoi cho nguoi choi tu set do): dat S thi nhan ruong; con <=1 luot ma chua S thi dung, KHONG nhan ruong
+      if (hang !== 'S' && luot === 1) {
+        note('[BossTuan] Da danh 2 luot, hang ' + (hang || '?') + ' chua dat S -> dung, de lai 1 luot cho ban tu danh');
+        sysAlert('Boss Tuần', 'Đã đánh 2 lượt, hạng ' + (hang || '?') + ' chưa đạt S. Còn 1 lượt để bạn tự đánh rồi nhận rương.');
+        btSetDone(); A.btForce = false;
+        return;
+      }
+      var stop = (hang === 'S') || luot === 0;
+      if (stop) {
+        if (claim && claim.enabled) {
+          uiClick(claim.el);
+          await sleep(900);
+          var cf = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
+          if (cf) { uiClick(cf); await sleep(600); }
+          note('Da nhan ruong Boss Tuan (hang ' + (hang || '?') + ', con ' + luot + ' luot)');
+          sysAlert('Boss Tuần', 'Đã nhận rương tuần (hạng ' + (hang || '?') + ')');
+        } else {
+          note('[BossTuan] Xong tuan nay (hang ' + (hang || '?') + ', luot ' + luot + '), khong con ruong de nhan');
+        }
+        btSetDone(); A.btForce = false;
+        return;
+      }
+      var fb = uiFindBtn(root, ['khieu chien'], { maxLen: 16 });
+      if (!fb) { note('[BossTuan] Khong thay nut Khieu chien. Nut dang thay: ' + uiLabelsDump(root, 16)); return; }
+      uiClick(fb);
+      await sleep(900);
+      var cf2 = uiFindBtn(document, ['dong y', 'xac nhan'], { maxLen: 12 });
+      if (cf2) { uiClick(cf2); await sleep(500); }
+      A.btFightUntil = Date.now() + 110000;   // mot luot toi da ~75s + thoi gian hien ket qua
+      note('Khieu chien Boss Tuan (luot con ' + luot + '/3, danh toi da 2 luot, hang hien tai ' + (hang || '-') + ')');
+    } catch (eBt) {
+      note('[BossTuan] Loi: ' + (eBt && eBt.message ? eBt.message : eBt));
+    } finally {
       try { var mdc = uiModalEl(); if (mdc) await closeModalCleanly(mdc); } catch (eC) {}
       stealthObj().leave();
       unlockModal();
@@ -9611,6 +9822,7 @@ class GameAutoPilot(
         }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(toDoiTick, 'toDoi'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(goiMoTick, 'moGoi'); }
+        if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(bossTuanTick, 'bossTuan'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(phaiTick, 'phai'); }
         if (A.cfg.on && (A.cfgSeq | 0) === runSeq) { await safeStep(craftTick, 'chePhoi'); }
         // Neu vua doi LBDT/Goi Phuc Duyen tu Bang Hoi -> mo Phuc Duyen / mua bo sung ngay

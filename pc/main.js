@@ -51,6 +51,7 @@ function defConfig() {
   return {
     accounts: accs,
     hide: { lowRam: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 30, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: false, perfV3: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    , discord: { on: false, url: '' }
   };
 }
 function loadConfig() {
@@ -61,6 +62,7 @@ function loadConfig() {
       d.accounts = j.accounts.slice(0, MAX_ACC).map((a, i) => Object.assign(newAcc(i), a));
     }
     if (j.hide) d.hide = Object.assign(d.hide, j.hide);
+    if (j.discord && typeof j.discord === 'object') d.discord = Object.assign(d.discord, j.discord);
     // v3: uu tien chay THONG SUOT — acc nen / an game / do uu tien deu nhu acc dang xem (nguoi dung van chinh lai duoc trong tab Hieu nang)
     if (j.hide && !j.hide.perfV3) { d.hide.hiddenFps = 30; d.hide.fpsBg = 0; d.hide.lowMode = 'fps'; d.hide.lowPriority = false; d.hide.perfV3 = true; }
     if (j.towerLog && typeof j.towerLog === 'object') d.towerLog = j.towerLog;
@@ -93,7 +95,39 @@ function addNotice(i, title, text) {
   notices.unshift(rec);
   if (notices.length > 100) notices.length = 100;
   sendPanel('p:notice', rec);
+  try {
+    const a = config.accounts[i];
+    const t = rec.title.replace(/^\[Tab \d+\]\s*/, '');
+    discordPush('[Hoài Niệm] ' + t + ' — ' + (a && a.name ? a.name : 'Tab ' + (i + 1)) + (rec.text ? ': ' + rec.text.replace(/\s*\n+\s*/g, ' · ') : ''));
+  } catch (e) {}
 }
+// ---------- gui thong bao ve Discord (webhook) ----------
+const dcQueue = []; let dcBusy = false;
+function dcValid(u) { return /^https:\/\/([a-z]+\.)?(discord|discordapp)\.com\/api(\/v\d+)?\/webhooks\/\d+\/[\w-]+\/?(\?.*)?$/i.test(String(u || '').trim()); }
+function dcPost(url, content) {
+  return fetch(String(url).trim(), { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'HoaiNiemVL-PC/1.0' }, body: JSON.stringify({ content: String(content).slice(0, 1900), username: 'Hoài Niệm VL' }) });
+}
+function discordPush(text) {
+  const d = config && config.discord;
+  if (!d || !d.on || !dcValid(d.url)) return;
+  dcQueue.push(text); if (dcQueue.length > 50) dcQueue.shift();
+  dcPump();
+}
+async function dcPump() {
+  if (dcBusy) return; dcBusy = true;
+  try {
+    while (dcQueue.length) {
+      const t = dcQueue.shift();
+      try { const r = await dcPost(config.discord.url, t); if (r.status === 429) { dcQueue.unshift(t); await new Promise((res) => setTimeout(res, 1500)); } } catch (e) {}
+      await new Promise((res) => setTimeout(res, 400));
+    }
+  } finally { dcBusy = false; }
+}
+ipcMain.handle('p:discordTest', async (e, url) => {
+  if (!dcValid(url)) return { ok: false, msg: 'Link webhook không đúng định dạng' };
+  try { const r = await dcPost(url, '[Hoài Niệm] Gửi thử — kết nối Discord OK'); return { ok: r.status >= 200 && r.status < 300, msg: 'Discord trả mã ' + r.status }; }
+  catch (err) { return { ok: false, msg: String(err && err.message || err) }; }
+});
 ipcMain.handle('p:noticeClear', () => { notices.length = 0; return true; });
 function vnNow() { return new Date(Date.now() + 7 * 3600e3); }
 
@@ -240,6 +274,18 @@ function applyLayout() {
   }
   applyPerfAll();
 }
+// Danh thuc dinh ky cac game dang chay nen (tranh tab dung im sau khi chet / bi day ra khoi thap, chi chay lai khi bam vao)
+setInterval(() => {
+  try {
+    for (let i = 0; i < nAcc(); i++) {
+      if (!alive(i)) continue;
+      const w = games[i].view.webContents;
+      if (w.isDestroyed() || w.isLoading()) continue;
+      try { w.sendInputEvent({ type: 'mouseMove', x: 3, y: 3 }); } catch (e) {}
+      try { w.invalidate(); } catch (e) {}
+    }
+  } catch (e) {}
+}, 20000);
 function openGame(i) {
   if (i < 0 || i >= nAcc()) return;
   if (alive(i)) { applyLayout(); return; }
@@ -269,6 +315,9 @@ function openGame(i) {
   });
   w.on('did-finish-load', () => { try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
   w.on('before-input-event', () => noteInput());
+  // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
+  const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return false}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return 'visible'}});d.hasFocus=function(){return true};var stop=function(e){e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);}catch(e){}})();";
+  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); } catch (e) {} });
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
   applyLayout();
@@ -470,11 +519,14 @@ ipcMain.handle('p:save', (e, c) => {
     const oldKey = config.hide.key;
     const oldN = nAcc();
     const incoming = c.accounts.slice(0, MAX_ACC);
+    // Chi day cau hinh lai cho acc nao THAT SU doi cau hinh auto (giong ban mobi). Truoc day moi lan luu deu day lai cho TAT CA acc -> setCfg(imm) xoa cooldown + ngat vong dang chay -> cac acc khac dang lam (thap/DT) bi nhay sang viec khac.
+    const oldCfgJson = config.accounts.map((a) => JSON.stringify((a && a.cfg) || {}));
     config.accounts = incoming.map((a, i) => Object.assign(config.accounts[i] || newAcc(i), a));
     for (let i = nAcc(); i < oldN; i++) closeGame(i);   // acc bi xoa -> dong cua so
     if (c.hide) config.hide = Object.assign(config.hide, c.hide);
+    if (c.discord) config.discord = { on: !!c.discord.on, url: String(c.discord.url || '').trim() };
     saveConfig();
-    for (let i = 0; i < nAcc(); i++) pushCfg(i);
+    for (let i = 0; i < nAcc(); i++) { if (i >= oldN || oldCfgJson[i] !== JSON.stringify(config.accounts[i].cfg || {})) pushCfg(i); }
     if (oldKey !== config.hide.key) registerHotkey();
     if (hidden) applyHiddenWindow(true);
     for (let i = 0; i < nAcc(); i++) applyHideMap(i);

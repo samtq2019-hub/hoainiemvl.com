@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   onLog: (cb) => ipcRenderer.on('p:log', (_e, d) => cb(d)),
   onNotice: (cb) => ipcRenderer.on('p:notice', (_e, d) => cb(d)),
   clearNotices: () => ipcRenderer.invoke('p:noticeClear'),
+  discordTest: (u) => ipcRenderer.invoke('p:discordTest', u),
   onTele: (cb) => ipcRenderer.on('p:tele', (_e, d) => cb(d)),
   updState: () => ipcRenderer.invoke('p:updState'),
   updCheck: () => ipcRenderer.invoke('p:updCheck'),
