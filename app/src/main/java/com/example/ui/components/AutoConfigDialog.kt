@@ -353,6 +353,31 @@ fun AutoConfigDialog(
                     AutoCheckRow("Sát Thủ", draft.st, "auto_check_st") { checked ->
                         draft = draft.copy(st = checked)
                     }
+                    if (draft.st) {
+                        // Chon cap bat dau san Sat Thu ngay duoi o tich (bam chon, khong can go so)
+                        val stLvNow = stMinLvText.toIntOrNull() ?: 0
+                        Text(
+                            text = "Săn Sát Thủ từ cấp (dưới cấp này auto tắt \"Tự gọi Sát Thủ\" của game):",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 9.sp,
+                            modifier = Modifier.padding(start = 28.dp, top = 2.dp)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 28.dp, end = 4.dp, top = 3.dp, bottom = 6.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            listOf(0, 90, 120, 150, 160, 180, 200).forEach { lvOpt ->
+                                CraftChip(
+                                    text = if (lvOpt == 0) "Mọi cấp" else "Cấp $lvOpt",
+                                    selected = stLvNow == lvOpt,
+                                    tag = "auto_st_lv_$lvOpt"
+                                ) { stMinLvText = lvOpt.toString() }
+                            }
+                        }
+                    }
                     AutoCheckRow("Mua LBDT", draft.ldtMua, "auto_check_ldtMua") {
                         draft = draft.copy(ldtMua = it)
                     }
@@ -875,14 +900,6 @@ fun AutoConfigDialog(
                         max = AutoConfig.LB_MUA_MAX,
                         testTag = "auto_num_lbMua"
                     ) { lbMuaText = it }
-
-                    AutoNumberRow(
-                        label = "Săn Sát Thủ từ cấp",
-                        value = stMinLvText,
-                        suffix = "(0 = mọi cấp; dưới cấp này auto tắt \"Tự gọi Sát Thủ\" của game)",
-                        max = 300,
-                        testTag = "auto_num_stMinLv"
-                    ) { stMinLvText = it }
                     // Chon nhanh cap (may ao / ban phim so co the khong go duoc vao o)
                     Row(
                         modifier = Modifier

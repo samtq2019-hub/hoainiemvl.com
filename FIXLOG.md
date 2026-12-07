@@ -208,3 +208,5 @@
 - User chon: bo 'Auto tu dong bang' (ThuGon=60s: closeStaleModalIfNeeded dong bang game dang mo sau 60s khong thao tac -> loan man hinh). getIdleCollapseMs() luon 0; cfg idleCollapseSec ep 0 (JS DEF + setCfg); Kotlin IDLE_COLLAPSE_DEFAULT_SEC = 0. Log 'Luu & quet ngay' se ghi ThuGon=Tat. Cac buoc auto tu mo bang (thu, tui, KTC...) van tu dong lai bang cua chinh no.
 ## 1.0.74
 - User: o 'San Sat Thu tu cap' khong go duoc so (ban phim may ao). Them hang nut chon nhanh duoi o: Moi cap / 100 / 120 / 140 / 150 / 160 / 170 / 180 / 200 (bam la dien vao o, nut dang chon to vang). Bam Luu de ap dung. Script khong doi (vlmauto-198).
+## 1.0.74
+- Mobile cai dat Auto: user khong go duoc so o 'San Sat Thu tu cap' (o duoi cung) va de quen. Chuyen len NGAY DUOI o tich 'Sat Thu': khi tich Sat Thu hien hang nut chon cap (Moi cap / 90 / 120 / 150 / 160 / 180 / 200), bam chon khong can go so; go o nhap so cu. Script khong doi (vlmauto-198).
