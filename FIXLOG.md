@@ -4,6 +4,7 @@
 - Gui thu / mo goi / hong bao / party invite / Discord / CS-phai: da duyet, khong dong.
 - MO GOI MANH (goiMoRun: mo Hanh trang tab inv, 'Mo rong' ruong, trang da mo khoa, nhan dien anh o, chi bam 'Mo goi'): user XAC NHAN TEST OK tren MOBILE 08/12 00:45 (ban 1.0.62-1.0.75). DONG LAI - KHONG SUA nua. PC chua test.
 - LAY GOI MANH TRONG LO REN (mailPackFragments: Lo Hoang Kim -> dong goi manh truoc khi gui thu): user XAC NHAN TEST OK tren MOBILE 08/12 01:38 (ban 1.0.80). DONG LAI - KHONG SUA nua. PC chua test.
+- GUI THU (chon toi 10 mon/thu theo danh sach 'Dang chon', bam xac nhan hop dai, KNB): user XAC NHAN TEST OK tren MOBILE 08/12 01:53 (ban 1.0.80). DONG LAI - KHONG SUA nua. PC chua test.
 ## Da sua 1.0.32 (vlmauto-158) - can theo doi log
 - Mo goi manh: chi bam "Mo goi" (game loi "Mo tat ca").
 - DT 0/40 bi coi "xong": dtConfirmedZero khong chot khi ldt=0 nhung today<max va con mua duoc KTC.
@@ -237,3 +238,8 @@
 ## 1.0.81 (vlmauto-205)
 - User: khong muon phai tu bam de app hoc icon PC; de nghi doi chieu icon ban mobile sang PC. Lam tu dong: navFindByMobileIcon - lay ANH icon (img src / anh nen) cua nut tab kieu dien thoai (#tabs [data-t], co chu 'Hanh trang', 'Bang hoi'...; tren PC van nam AN trong trang) roi tim icon dang HIEN tren man hinh PC co CUNG anh -> bam icon do. Dung trong uiFindNavIcon (truoc buoc bam tab an) va findBangHoiBtn. Log '[Nav] Nhan dien icon "..." bang ANH giong ban dien thoai (...)' 30p/lan. Van giu hoc tu cu bam tay (1.0.79) lam du phong.
 - Test mock: tab an co anh bag/char/guild (img va anh nen) -> tim dung icon PC p2/p1/p3.
+## 1.0.82 + 1.0.83 (vlmauto-206/207)
+- PC (anh 08/12 01:46): Hanh trang la cua so noi '17/60 [Mo rong] Moi nhat' (NHIEU O TRONG); bam 'Mo rong' mo CUA SO RIENG 'Mo rong ruong' (tab 1 / 2🔒 / 3🔒, luoi, nut 'Dong lai'). Loi: mailGridCells can >=80% o co anh -> khong nhan ra luoi tui PC / trang ruong trong -> lay nham luoi khac, khong quet duoc ruong mo rong.
+- Sua (chi trong goiMoRun, giu nguyen luong mobile): bagGridCells = luoi theo HINH DANG (>=6 o vuong cung kich thuoc 18-130px); gridOf uu tien luoi nay trong khung tui/ruong (mobile tui day o -> cung luoi nhu cu). Bo qua o TRONG (khong anh) khong bam. findExtRoot: neu khong thay luoi thi lay to tien gan nhat co nut trang '1' + 'Dong lai' (cua so PC). Trang ruong trong -> sang trang ke (truoc day dung ca vong).
+- Test: mock mobile goi5/goi6/goi7 van 7/7; mock PC (tui 60 o chi 8 co do + cua so Mo rong ruong rieng, trang 2-3 khoa) -> mo 4/4, bo qua trang khoa, 0 Mo tat ca, 0 mua ruong.
+- Mobile: GUI THU da test ok -> ghi muc On dinh.
