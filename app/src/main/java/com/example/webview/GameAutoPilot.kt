@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-186"
+        const val SCRIPT_VER = "vlmauto-187"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9126,7 +9126,7 @@ class GameAutoPilot(
     };
     // Nut "Mo rong" (canh so o, vd 210/240) co the la div/span gan su kien, khong phai <button> -> tim rong hon uiFindBtn
     var findMoRongBtn = function () {
-      var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 16 });
+      var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 26 });   // nut that: chu 'Mo rong' + title 'Mo rong ruong'
       if (b0) return b0;
       // Rong hon: moi phan tu (ke ca icon co title/data-tip) co chu BAT DAU bang "mo rong" (vd "Mo rong ▾", "+ Mo rong", "Mo rong (3)")
       var els = document.querySelectorAll('*'), hidden = null;
@@ -9267,6 +9267,11 @@ class GameAutoPilot(
       extRoot = findExtRoot();
       if (!extRoot) {
         var moRong = findMoRongBtn();
+        if (!moRong) {
+          // Nut "Mo rong" nam tren cung tui, canh so o (vd 237/240). Log 18:10: nut co nhung AN (0x0) vi tui da bi dong khi quet -> mo lai Hanh trang roi tim lai
+          await uiOpenNav('hanh trang');
+          moRong = await uiWait(findMoRongBtn, 2500, 150);
+        }
         if (!moRong) { note('[MoTui] Khong thay nut "Mo rong" o tui do -> chi quet duoc tui chinh. ' + moRongDiag().slice(0, 500)); break; }
         // Chi bam khi CHUA thay phan "Mo rong ruong" (da mo san thi khong bam -> tranh bam lai lam dong mat).
         // "Mo rong" la nut bat/tat: bam xong ma van khong thay (vd lan bam vua roi lai dong) -> bam lai 1 lan nua.

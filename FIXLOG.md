@@ -160,3 +160,6 @@
 - Log mobile 17:58 (1.0.59): van 'Khong thay nut Mo rong'. Tim rong hon: moi phan tu (ke ca icon co title/data-tip) co chu BAT DAU 'mo rong' (<=20 ky tu, vd '+ Mo rong', 'Mo rong ▾'), phan tu an thi cuon toi. Khong thay -> log kem chan doan: moi cho co chu 'rong' (the, kich thuoc, an/hien) + cac nhan quanh luoi tui.
 - Nhan dien bang ANH o (y user): nho anh cua o goi manh / ruong ngua (cung anh) va hong bao vao localStorage vlm_tui_img (+ A.tuiImg). Da biet anh va da quet day du hom nay -> chi bam o co anh do (bo qua o khac). Moi ngay (GMT+7) quet day du 1 lan de bat anh moi. Log cuoi: 'nhan anh: bo qua N o khac anh' / 'quet day du, anh goi/ruong: ...'.
 - Test mock: nut 'Mo rong' dang div co icon '+' -> mo 7/7; lan 2 bo qua 12 o khac anh, van mo 7/7, 0 lan Mo tat ca, 0 lan mua ruong.
+## 1.0.61 (vlmauto-187)
+- Log mobile 18:10 + anh user: nut 'Mo rong' nam tren cung tui canh so o (237/240), chu 'Mo rong' + title 'Mo rong ruong'. Chan doan cho thay nut CO nhung AN (0x0) va khong thay luoi -> tui da bi dong sau khi quet tui chinh. Sua: khong thay nut hien -> mo lai Hanh trang (uiOpenNav) roi cho nut toi 2.5s; uiFindBtn maxLen 26 (chu + title dai 21).
+- Hoc anh: anh Ruong ngua = ep/box2.png (log). Test mock: tui bi dong truoc buoc Mo rong -> mo lai, mo 7/7, 0 Mo tat ca, 0 mua ruong.
