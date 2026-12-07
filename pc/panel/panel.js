@@ -392,7 +392,7 @@
     if (!list.length) { b.appendChild(el('div', 'hint', 'Chưa có thông báo nào.')); }
     list.forEach(function (r) {
       var a = S.config && S.config.accounts[r.i];
-      var d = el('div', '', '<span class="t">' + fmtTs(r.ts) + '</span> <b>' + esc(a ? a.name : 'Tab ' + ((r.i | 0) + 1)) + '</b> · ' + esc(r.title) + (r.text ? ' — ' + esc(r.text) : ''));
+      var d = el('div', '', '<span class="t">' + fmtTs(r.ts) + '</span> <b>' + esc(a ? a.name : ((r.i | 0) < 0 ? 'Ứng dụng' : 'Tab ' + ((r.i | 0) + 1))) + '</b> · ' + esc(r.title) + (r.text ? ' — ' + esc(r.text) : ''));
       b.appendChild(d);
     });
     updNBadge();
@@ -583,13 +583,35 @@
     API.onPerf(function (d) { PF = d; if (S.tab === 'perf') renderPerfSoon(); });
     function renderUpd(u) {
       var b = $('#updBox'); if (!b) return;
-      if (!u || u.state === 'none' || u.state === 'error') { b.hidden = true; return; }
+      u = u || { state: 'none' };
+      var st = u.state || 'none', cur = u.cur ? 'build ' + esc(u.cur) : '';
       b.hidden = false;
-      if (u.state === 'downloading') { b.innerHTML = '⬇ Đang tải bản mới (build ' + esc(u.ver) + ')…'; return; }
-      b.innerHTML = '✅ Đã có bản mới (build ' + esc(u.ver) + ')<br>';
-      var bt = el('button', 'btn pri', '⟳ Cập nhật & khởi động lại');
-      bt.onclick = function () { if (confirm('Ứng dụng sẽ đóng rồi tự mở lại bản mới. Các game đang mở sẽ đăng nhập lại. Tiếp tục?')) API.updApply(); };
-      b.appendChild(bt);
+      b.className = 'updbox' + (st === 'available' || st === 'downloading' || st === 'ready' ? ' new' : ' idle');
+      b.innerHTML = '';
+      if (st === 'available') {
+        b.appendChild(el('div', 'ut', '🆕 Có bản PC mới <b>build ' + esc(u.ver) + '</b>'));
+        b.appendChild(el('div', 'us', 'Đang dùng ' + (cur || '?')));
+        if (u.msg) b.appendChild(el('div', 'ue', esc(u.msg)));
+        var bt = el('button', 'btn pri', '⬆ Cập nhật ngay');
+        bt.onclick = function () {
+          if (!confirm('Tải bản mới rồi tự khởi động lại. Các game đang mở sẽ đăng nhập lại. Tiếp tục?')) return;
+          bt.disabled = true; bt.textContent = 'Đang bắt đầu tải…'; API.updApply();
+        };
+        b.appendChild(bt);
+        return;
+      }
+      if (st === 'downloading') {
+        b.appendChild(el('div', 'ut', '⬇ Đang tải build ' + esc(u.ver) + '… ' + (u.pct | 0) + '%'));
+        var bar = el('div', 'bar'); var fill = el('i'); fill.style.width = (u.pct | 0) + '%'; bar.appendChild(fill); b.appendChild(bar);
+        return;
+      }
+      if (st === 'ready') { b.appendChild(el('div', 'ut', '✅ Đã tải xong, đang khởi động lại…')); return; }
+      var line = st === 'latest' ? '✓ Đang là bản mới nhất' : st === 'checking' ? 'Đang kiểm tra…' : (st === 'error' || st === 'dev') ? esc(u.msg || 'Lỗi kiểm tra') : '';
+      b.appendChild(el('div', 'us', 'Bản PC ' + (cur || '') + (line ? ' · ' + line : '')));
+      var ck = el('button', 'btn sm', '⟳ Kiểm tra cập nhật');
+      ck.disabled = st === 'checking';
+      ck.onclick = function () { ck.disabled = true; API.updCheck(); };
+      b.appendChild(ck);
     }
     API.onUpd(renderUpd);
     API.updState().then(renderUpd);

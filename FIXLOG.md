@@ -37,3 +37,7 @@
 ## 1.0.38 (vlmauto-164)
 - Boss Tuan KHONG chay (ca 'Danh ngay'): bossTuanTick chi duoc goi trong khoi !inBusyZone (ngoai Thap/Pho Ban/Sat Thu/chet), ma acc gan nhu luon o cac vung do (xong hoat dong ngay thi khoa o Thap). Sua: goi bossTuanTick TRUOC khoi inBusyZone; trong ham chi cho khi chet/danh Sat Thu, Pho Ban chi chen ngang khi 'Danh ngay'; Thap van danh. Log [BossTuan] Cho danh ngay. Khong chuyen che do giua tran ca khi chi bam 'Danh ngay' (A.btForce).
 - Mo goi manh: logic da chi bam 'Mo goi' tu 1.0.32; nay sua nhan o tich mobile + PC (bo chu 'Mo tat ca').
+
+## PC: nut cap nhat (07/12, sau 1.0.38)
+- main.js: checkUpdate (15s sau khi mo, roi moi 15 phut) chi BAO co ban moi (state available + 1 thong bao chuong i=-1, khong gui Discord), KHONG tu tai ngam nua. Bam 'Cap nhat ngay' -> downloadAndApply: tai co % tien do -> tu khoi dong lai (applyUpdate giu nguyen file .bat). p:updApply = downloadAndApply.
+- panel.js renderUpd: o #updBox luon hien 'Ban PC build N' + nut 'Kiem tra cap nhat'; co ban moi thi o xanh nhap nhay + nut 'Cap nhat ngay'. Thong bao i<0 hien ten 'Ung dung'. style.css: .updbox.idle/.new.

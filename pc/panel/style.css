@@ -88,6 +88,14 @@ td.act{max-width:260px;overflow:hidden;text-overflow:ellipsis;text-align:left;co
 .bossbar.soon .cd{color:#ff8a80}
 .updbox{margin:0 0 8px;padding:10px;border-radius:10px;background:#0f3a2a;border:1px solid #1b5a41;color:#6ee7b7;font-size:13px}
 .updbox button{margin-top:6px;width:100%}
+.updbox.idle{background:transparent;border-color:var(--line2,#2a3442);color:var(--mut,#94a3b8);font-size:12px;padding:8px}
+.updbox.idle button{margin-top:4px}
+.updbox.new{animation:updGlow 2s ease-in-out infinite}
+.updbox .ut{font-weight:700}
+.updbox .us{font-size:12px;opacity:.85}
+.updbox .ue{font-size:12px;color:#fca5a5;margin-top:4px}
+.updbox .bar{margin-top:8px}
+@keyframes updGlow{0%,100%{box-shadow:0 0 0 0 rgba(110,231,183,0)}50%{box-shadow:0 0 0 3px rgba(110,231,183,.35)}}
 table.pf{border-collapse:collapse;width:100%;font-size:13px}
 table.pf th{color:var(--mut);font-weight:700;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 table.pf td{padding:8px;border-bottom:1px solid var(--line2)}

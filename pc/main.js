@@ -591,36 +591,81 @@ function ramGuard() {
 }
 setInterval(ramGuard, 3 * 60 * 1000);
 
-// ---------- tu cap nhat (tai ban moi tu GitHub Releases, bam nut de khoi dong lai) ----------
+// ---------- tu cap nhat: kiem tra GitHub Releases, bao len bang + chuong, nguoi dung bam "Cap nhat ngay" moi tai & khoi dong lai ----------
 const REPO = 'samtq2019-hub/hoainiemvl.com';
-const updState = { state: 'none', ver: '', file: '' };   // none | checking | downloading | ready | error
 function localBuild() { const m = /(\d+)\s*$/.exec(app.getVersion() || ''); return m ? parseInt(m[1], 10) : 0; }
+// state: none | checking | latest | available | downloading | ready | error | dev
+const updState = { state: 'none', ver: '', cur: String(localBuild()), pct: 0, msg: '', url: '', size: 0, file: '' };
+let updNotified = '';
 function pushUpd() { sendPanel('p:upd', updState); }
+function updSet(st, msg, backMs) {
+  updState.state = st; updState.msg = msg || ''; pushUpd();
+  if (backMs) setTimeout(() => { if (updState.state === st) { updState.state = 'none'; updState.msg = ''; pushUpd(); } }, backMs);
+}
 async function checkUpdate(manual) {
-  if (!app.isPackaged || !process.env.PORTABLE_EXECUTABLE_FILE) { if (manual) addLog(-1, 'Chi cap nhat duoc khi chay file exe da dong goi'); return; }
-  if (updState.state === 'downloading' || updState.state === 'ready') return;
+  updState.cur = String(localBuild());
+  if (!app.isPackaged || !process.env.PORTABLE_EXECUTABLE_FILE) { if (manual) updSet('dev', 'Chỉ cập nhật được khi chạy file HoaiNiemPC.exe', 8000); return; }
+  if (updState.state === 'downloading' || updState.state === 'ready' || updState.state === 'checking') return;
+  const wasAvail = updState.state === 'available';
+  if (manual) updSet('checking');
   try {
     const r = await net.fetch('https://api.github.com/repos/' + REPO + '/releases/tags/pc-latest', { headers: { 'User-Agent': 'HoaiNiemPC', Accept: 'application/vnd.github+json' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const remote = parseInt(String(j.body || '').trim().replace(/[^\d]/g, ''), 10) || 0;
-    const asset = (j.assets || []).find((a) => /\.exe$/i.test(a.name));
-    if (!asset || !remote) throw new Error('Release khong co file exe');
-    if (remote <= localBuild()) { if (manual) addLog(-1, 'Dang la ban moi nhat (build ' + localBuild() + ')'); return; }
-    updState.state = 'downloading'; updState.ver = String(remote); pushUpd();
-    addLog(-1, 'Co ban moi build ' + remote + ' -> dang tai...');
-    const dl = await net.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'HoaiNiemPC' } });
-    if (!dl.ok) throw new Error('Tai that bai HTTP ' + dl.status);
-    const out = path.join(app.getPath('temp'), 'HoaiNiemPC-new-' + remote + '.exe');
-    const buf = Buffer.from(await dl.arrayBuffer());
-    if (buf.length < 20 * 1024 * 1024) throw new Error('File tai ve qua nho (' + buf.length + ')');
-    fs.writeFileSync(out, buf);
-    updState.state = 'ready'; updState.file = out; pushUpd();
-    addLog(-1, 'Da tai xong ban moi build ' + remote + '. Bam "Cap nhat & khoi dong lai" o thanh ben trai.');
+    const asset = (j.assets || []).find((x) => /\.exe$/i.test(x.name));
+    if (!asset || !remote) throw new Error('Bản phát hành chưa có file exe');
+    if (remote <= localBuild()) {
+      if (manual) { updSet('latest', '', 8000); addLog(-1, 'Dang la ban moi nhat (build ' + localBuild() + ')'); }
+      else if (!wasAvail) updSet('none');
+      return;
+    }
+    updState.ver = String(remote); updState.url = asset.browser_download_url; updState.size = asset.size || 0;
+    updSet('available');
+    if (updNotified !== updState.ver) {
+      updNotified = updState.ver;
+      addLog(-1, 'Co ban PC moi build ' + remote + ' (dang dung build ' + localBuild() + '). Bam "Cap nhat ngay" o thanh ben trai.');
+      const rec = { i: -1, ts: Date.now(), title: 'Có bản PC mới (build ' + remote + ')', text: 'Bấm "Cập nhật ngay" ở thanh bên trái để cập nhật' };
+      notices.unshift(rec); if (notices.length > 100) notices.length = 100;
+      sendPanel('p:notice', rec);
+    }
   } catch (e) {
-    updState.state = 'error'; pushUpd();
-    addLog(-1, 'Kiem tra cap nhat loi: ' + (e && e.message ? e.message : e));
-    setTimeout(() => { if (updState.state === 'error') { updState.state = 'none'; pushUpd(); } }, 60000);
+    const m = e && e.message ? e.message : String(e);
+    if (manual) { updSet('error', 'Kiểm tra lỗi: ' + m, 15000); addLog(-1, 'Kiem tra cap nhat loi: ' + m); }
+    else if (wasAvail) updSet('available');
+  }
+}
+async function downloadAndApply() {
+  if (updState.state === 'ready') return applyUpdate();
+  if (updState.state !== 'available' || !updState.url) return false;
+  updState.pct = 0; updSet('downloading');
+  addLog(-1, 'Dang tai ban PC moi build ' + updState.ver + '...');
+  try {
+    const dl = await net.fetch(updState.url, { headers: { 'User-Agent': 'HoaiNiemPC' } });
+    if (!dl.ok) throw new Error('HTTP ' + dl.status);
+    const total = Number(dl.headers.get('content-length')) || updState.size || 0;
+    const reader = dl.body.getReader();
+    const chunks = []; let got = 0, lastPush = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(Buffer.from(value)); got += value.length;
+      const now = Date.now();
+      if (total && now - lastPush > 400) { lastPush = now; updState.pct = Math.min(99, Math.floor(got * 100 / total)); pushUpd(); }
+    }
+    const buf = Buffer.concat(chunks);
+    if (buf.length < 20 * 1024 * 1024) throw new Error('File tải về quá nhỏ (' + buf.length + ' byte)');
+    const out = path.join(app.getPath('temp'), 'HoaiNiemPC-new-' + updState.ver + '.exe');
+    fs.writeFileSync(out, buf);
+    updState.file = out; updState.pct = 100; updSet('ready');
+    addLog(-1, 'Da tai xong build ' + updState.ver + ', dang khoi dong lai...');
+    setTimeout(applyUpdate, 1200);
+    return true;
+  } catch (e) {
+    const m = e && e.message ? e.message : String(e);
+    addLog(-1, 'Tai ban moi loi: ' + m);
+    updSet('available', 'Tải lỗi: ' + m + ' — bấm lại để thử');
+    return false;
   }
 }
 function applyUpdate() {
@@ -647,7 +692,7 @@ ipcMain.handle('p:fix', (e, i, key) => {
 });
 ipcMain.handle('p:updState', () => updState);
 ipcMain.handle('p:updCheck', () => { checkUpdate(true); return true; });
-ipcMain.handle('p:updApply', () => applyUpdate());
+ipcMain.handle('p:updApply', () => downloadAndApply());
 
 app.whenReady().then(() => {
   try {
@@ -662,7 +707,7 @@ app.whenReady().then(() => {
   createPanel();
   registerHotkey();
   setTimeout(() => checkUpdate(false), 15000);
-  setInterval(() => checkUpdate(false), 30 * 60 * 1000);
+  setInterval(() => checkUpdate(false), 15 * 60 * 1000);
 });
 app.on('second-instance', () => { if (hidden) setHidden(false); if (panel) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); if (psbId >= 0) powerSaveBlocker.stop(psbId); } catch (e) {} });
