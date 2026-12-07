@@ -219,3 +219,6 @@
   (1) quet het hoat dong (nvScanTick, luu so ghi) -> (2) mua do theo ngay: Lenh Bai Da Tau (KTC, daTau), Lenh Bai Bang (muaVatPhamBangHoi), The Giao Dich, Khan -> (3) moi chay hoat dong (cheDo). Buoc 3 bi giu toi khi mua xong hoac toi da 4 phut (khung Boss HK van uu tien). Log '[Khoi dong] ...'.
 - daTau: CHI Leo Thap truoc day return ngay -> KHONG mua Lenh Bai Da Tau. Nay van mua (neu tich Mua LBDT), chi bo qua phan con lai.
 - PC: chua test.
+## 1.0.77 (vlmauto-200)
+- PC (build 97, acc DV010 cap 102): '[Bang] Khong tim thay nut Bang Hoi' MOI PHUT + '[ToDoi] Khong mo duoc bang To doi', '[MoTui] Khong mo duoc Hanh trang', '[Phai] Khong thay nut Nhan vat' -> giao dien PC khong tim duoc icon thanh duoi (hoac nhan vat chua vao bang).
+- Sua/chan doan: uiFindNavIcon them buoc dung nut tab AN (#tabs / [data-t], .click() van chay) khi khong co nut hien; findBangHoiBtn thu them uiFindNavIcon('bang hoi'). Khong thay nut Bang 3 lan -> 30 phut moi thu lai (het lap log moi phut); log 30p/lan kem uiNavBarDiag mo rong: vn-n21 [data-n:tip], tabs [data-t:chu(an)], u20bar, kich thuoc trang. CHO LOG PC de sua dung.

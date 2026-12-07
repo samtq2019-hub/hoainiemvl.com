@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-199"
+        const val SCRIPT_VER = "vlmauto-200"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6779,10 +6779,14 @@ class GameAutoPilot(
           bangBtn = findBangHoiBtn();
         }
       }
+      if (!bangBtn) { try { bangBtn = uiFindNavIcon('bang hoi'); } catch (eNb) {} }
       if (!bangBtn) {
-        note('[Bang] Khong tim thay nut Bang Hoi de doi vat pham');
+        if (ready('bang_nobtn', 1800000)) note('[Bang] Khong tim thay nut Bang Hoi de doi vat pham (nhan vat chua vao bang? / giao dien PC). ' + uiNavBarDiag());
+        A.bangNoBtnN = (A.bangNoBtnN | 0) + 1;
+        if (A.bangNoBtnN >= 3) { A.cool.bang_shop = Date.now() + 30 * 60000; }   // khong thay 3 lan -> 30 phut moi thu lai, tranh lap log moi phut
         return false;
       }
+      A.bangNoBtnN = 0;
 
       try { bangBtn.click(); } catch (eB0) {}
       await sleep(180);
@@ -8197,6 +8201,17 @@ class GameAutoPilot(
         if (tt === name || tt.indexOf(name) === 0) return b0;
       }
     } catch (eT) {}
+    try {
+      var tbH = document.querySelectorAll('#tabs button, nav#tabs button, [data-t]');
+      var dtH = UI_NAV_DATA_T[name] || '';
+      for (var kh = 0; kh < tbH.length; kh++) {
+        var bh = tbH[kh];
+        if (isVis(bh) || bh.disabled) continue;   // da xet o tren
+        if (dtH && bh.getAttribute('data-t') === dtH) { A.navHiddenUsed = name; return bh; }
+        var th = uiNorm(bh.textContent || '');
+        if (th && (th === name || th.indexOf(name) === 0) && th.length < 24) { A.navHiddenUsed = name; return bh; }
+      }
+    } catch (eTH) {}
     var list = document.querySelectorAll('button.vn-n21, .vn-n21[data-n]');
     var dn = UI_NAV_DATA_N[name] || '';
     var byTip = null, vis = [];
@@ -8226,8 +8241,10 @@ class GameAutoPilot(
       for (var i = 0; i < nv.length && ns.length < 14; i++) {
         if (isVis(nv[i])) ns.push((nv[i].getAttribute('data-n') || '?') + ':' + uiNorm(nv[i].getAttribute('data-tip') || '').slice(0, 12));
       }
-      var tb = document.querySelectorAll('#tabs button');
-      return 'vn-n21=[' + ns.join(', ') + '] tabs=' + tb.length;
+      var tb = document.querySelectorAll('#tabs button, [data-t]'), ts = [];
+      for (var k = 0; k < tb.length && ts.length < 12; k++) ts.push((tb[k].getAttribute('data-t') || '?') + ':' + uiNorm(tb[k].textContent || '').slice(0, 10) + (isVis(tb[k]) ? '' : '(an)'));
+      var bar = document.getElementById('u20bar');
+      return 'vn-n21=[' + ns.join(', ') + '] tabs=[' + ts.join(', ') + '] u20bar=' + (bar ? bar.children.length : 'khong') + ' rong=' + window.innerWidth + 'x' + window.innerHeight;
     } catch (e) { return 'loi ' + e; }
   }
   function forgeDiag() {
