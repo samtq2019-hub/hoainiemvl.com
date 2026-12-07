@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-190"
+        const val SCRIPT_VER = "vlmauto-191"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1773,12 +1773,12 @@ class GameAutoPilot(
     if (!s) return null;
     try {
       if (localStorage.getItem(bossHkDoneKey()) === s) return null;
-      // Da ha boss HK: cho them 2 phut (nhat do, may lag) roi moi ket thuc khung uu tien
+      // Da ha boss HK: cho them 3 phut (nhat do, may lag) roi moi ket thuc khung uu tien
       var kr = localStorage.getItem('vlm_auto_bosshk_kill' + (dayWho() ? '_' + dayWho() : '')) || '';
       var ki = kr.lastIndexOf('|');
       if (ki > 0 && kr.substring(0, ki) === s) {
         var kt = parseInt(kr.substring(ki + 1), 10) || 0;
-        if (kt && Date.now() - kt >= 120000) { localStorage.setItem(bossHkDoneKey(), s); return null; }
+        if (kt && Date.now() - kt >= 180000) { localStorage.setItem(bossHkDoneKey(), s); return null; }   // user: 3 phut sau khi ha boss HK
       }
     } catch (eGd) {}
     return s;
@@ -6441,8 +6441,9 @@ class GameAutoPilot(
       // Ha boss Sat Thu xong -> bo giu tran, cap nhat luot con lai ngay (khong cho het 6 phut)
       var satCtx = !isHk && (na.indexOf('sat thu') >= 0 || (A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 20000) || (A.info && A.info.sat) || (A.satDropAt && now - A.satDropAt < 720000));
       A.stKillSeen = A.stKillSeen || {};
-      var killDup = !!(A.stKillSeen[na] && now - A.stKillSeen[na] < 90000);
-      if (satCtx && (na.indexOf('boss') >= 0 || na.indexOf('sat thu') >= 0) && killDup) return;   // cung dong ha boss doc lai trong 90s -> bo qua
+      // Khung chat ve lai -> doc lai ca cac dong ha boss CU (video 19:57: 3 ten Sat Thu cu cung 1 giay). Cung ten trong 10 phut = dong cu.
+      var killDup = !!(A.stKillSeen[na] && now - A.stKillSeen[na] < 600000);
+      if (satCtx && (na.indexOf('boss') >= 0 || na.indexOf('sat thu') >= 0) && killDup) return;
       if (satCtx && (na.indexOf('boss') >= 0 || na.indexOf('sat thu') >= 0)) {
         A.stKillSeen[na] = now;
         A.satKillAt = now;
@@ -8737,6 +8738,23 @@ class GameAutoPilot(
               if (qcx.indexOf('so luong') >= 0 || /(^| )sl( |$)/.test(qcx) || qcx.indexOf('qty') >= 0) { qIn = qIns[qi]; break; }
             }
             if (qIn) { fillInp(qIn, String(qC)); await sleep(120); }
+            else if (!A.mailStackNo) {
+              // Log 19:51-19:54: o An Bang xep chong (1 o, nhieu mon) -> moi thu chi kem x1. Thu BAM THEM vao o do:
+              // neu game cong so luong (chu "Dang chon" doi, o van duoc chon) thi bam toi khi du (toi da 10 mon/thu).
+              var room = Math.min(qC, 10 - picked.length + 1), got = 1, t0 = mailSelectedName(root), how = '';
+              var key0 = nmC.slice(0, 18);
+              for (var ex = 1; ex < room; ex++) {
+                var elS = cellAt(c); if (!elS) break;
+                selClick(elS); await sleep(260);
+                var t1 = mailSelectedName(root);
+                var still = t1.indexOf(key0) >= 0 && (!sawSel || mailCellSelected(cellAt(c) || elS));
+                if (!still) { selClick(cellAt(c) || elS); await sleep(250); how = 'bam them thi bo chon -> da chon lai'; break; }
+                if (t1 === t0) { how = 'bam them khong doi so luong'; break; }
+                got++; t0 = t1;
+              }
+              if (got > 1) { pickedQty[pickedQty.length - 1] = got; note('[Thu] O xep chong ' + qC + ' mon: bam them -> kem ' + got + ' mon trong 1 thu (' + t0.slice(0, 80) + ')'); }
+              else { qtyNoInput++; A.mailStackNo = true; note('[Thu] O xep chong ' + qC + ' mon: ' + (how || 'khong tang duoc') + ' | chu Dang chon: "' + t0.slice(0, 80) + '"'); }
+            }
             else qtyNoInput++;
           }
           continue;
@@ -8819,6 +8837,7 @@ class GameAutoPilot(
       }
       if (!send) { note('[Thu] Khong thay nut "Gui thu". Nut dang thay: ' + uiLabelsDump(uiModalRoot() || document, 30)); return false; }
       var cellsBefore = cells.length;
+      var selBefore = picked.length ? mailSelectedName(root) : '';
       var okSend = false;
       var tries;
       if (knbAmt > 0 && knbInfo.approx) {
@@ -8848,7 +8867,7 @@ class GameAutoPilot(
         var av2 = info2.n;
         var cells2 = mailGridCells(r2).length;
         var tx2 = uiNorm(r2.textContent || '');
-        if ((tries[t] > 0 && av2 >= 0 && (av2 < avail || (knbInfo.approx && !info2.approx && av2 < tries[t] + 2000))) || cells2 < cellsBefore || tx2.indexOf('da gui') >= 0 || tx2.indexOf('thanh cong') >= 0) okSend = true;
+        if ((tries[t] > 0 && av2 >= 0 && (av2 < avail || (knbInfo.approx && !info2.approx && av2 < tries[t] + 2000))) || cells2 < cellsBefore || (selBefore && !mailSelectedName(r2)) || tx2.indexOf('da gui') >= 0 || tx2.indexOf('thanh cong') >= 0) okSend = true;
         if (!okSend) {
           var gm = mailGameMsg();
           if (gm) note('[Thu] Game bao: ' + gm.slice(0, 220));

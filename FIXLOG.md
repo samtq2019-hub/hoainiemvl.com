@@ -175,3 +175,10 @@
 ## 1.0.64 (vlmauto-190)
 - Video user 19:31 (gui thu, moi thu chi kem 1 goi manh / 1 do An Bang). Them vao 1.0.63: bam o trong khung 'Kem mon do' DUNG 1 LAN bang el.click() (selClick) thay uiClick (uiClick gui nhieu su kien va bam ca o cha co data-id/onclick -> o co the bat/tat, chon mon sau lam bo chon mon truoc). Mon can gui ma game co dau chon nhung o chua duoc chon -> moi bam them bang uiClick. Bo chon / chon lai cung dung selClick.
 - Test mock (13 An Bang + 2 do khac): thu 1 = 10 mon, thu 2 = 3 mon. Can log [Thu] that ('Kiem tra o da chon: game dang tich X/N').
+## 1.0.65 (vlmauto-191)
+- Video mobile 19:57 (log [Thu] 19:51-19:54): 'Quet 231 o, chon 1 mon' + '1 o xep chong nhieu mon nhung khong thay o nhap so luong' -> do An Bang la 1 O XEP CHONG, moi thu chi kem x1. Sua: o xep chong khong co o nhap so luong -> BAM THEM vao o do; chu 'Dang chon' doi va o van duoc chon thi bam tiep toi du (toi da 10 mon/thu, khong qua so trong chong). Bam them bi bo chon -> chon lai, ghi A.mailStackNo (khong thu nua trong phien). Log '[Thu] O xep chong N mon: bam them -> kem X mon' hoac ly do khong tang duoc.
+- Nhan biet thu da di them: chu 'Dang chon' trong sau khi bam Gui.
+- Test mock chong 13 mon (bam = +1): thu 1 x10, thu 2 x3; mock 13 An Bang le: 10 + 3.
+- Sat Thu: khung chat ve lai doc lai ca dong ha boss CU (3 ten khac nhau cung 1 giay) -> chong trung cung ten 10 phut (truoc 90s).
+- Boss HK: sau khi ha boss cho 3 phut (truoc 2) roi ket thuc khung uu tien, quay lai tien trinh cu (y user).
+- Video xac nhan mo goi manh da chay: 'Quet 60 o / 3 trang ... mo goi manh 4 lan', 'nhan anh: bo qua 62 o khac anh'.
