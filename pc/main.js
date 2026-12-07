@@ -263,7 +263,8 @@ async function sampleMeter() {
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) { delete meter[i]; delete meterPrev[i]; continue; }
     const r = await runJs(i, "(function(){var m=window.__vlmMeter;return m?{f:m.f,t:m.t,n:performance.now()}:null;})()");
-    if (!r) { runJs(i, METER_JS); continue; }
+    // Chi gan bo dem SAU KHI script auto da chay trong trang (da vao game), khong dung vao luc tai trang / dang nhap
+    if (!r) { if (await runJs(i, "!!(window.__vlmAuto && document.readyState === 'complete')")) runJs(i, METER_JS); continue; }
     const p = meterPrev[i]; meterPrev[i] = r;
     if (!p || r.n <= p.n || r.f < p.f) continue;
     const sec = (r.n - p.n) / 1000;
@@ -349,7 +350,7 @@ function openGame(i) {
   w.on('before-input-event', () => noteInput());
   // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
   const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return false}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return 'visible'}});d.hasFocus=function(){return true};var stop=function(e){e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);}catch(e){}})();";
-  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); w.executeJavaScript(METER_JS).catch(() => {}); } catch (e) {} });
+  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); } catch (e) {} });
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
   applyLayout();

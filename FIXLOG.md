@@ -80,3 +80,6 @@
 - main.js: METER_JS nap luc dom-ready (va nap lai neu thieu): dem khung hinh bang requestAnimationFrame GOC (window.__vlmRaf, truoc bo gioi han FPS) + nhip setInterval 1s. sampleMeter 5s/lan: tinh khung/giay + nhip hen gio/giay, trang thai: dang xem / chay nen / an game / cua so thu nho. Ghi Nhat ky '[Do FPS] <trang thai>: ve N khung/giay | nhip hen gio X/giay' khi doi trang thai (sau 1 chu ky on dinh) hoac 2 phut/lan.
 - Tab Hieu nang: cot 'Khung hinh that' (do <3, cam <10).
 - Muc dich: xac nhan nghi van tab nen (dat ngoai cua so) / cua so thu nho bi dung ve -> nhan vat dung im. Doi so do cua user roi moi sua.
+
+## PC: man game den khong dang nhap (07/12 11:34, build 65)
+- User bao build 65: tab Game den, khong hien dang nhap, nhat ky chi co 'Da mo game'. Chua tim duoc loi truc tiep trong thay doi do FPS; de loai tru: KHONG nap METER_JS luc dom-ready nua, chi nap trong sampleMeter khi trang da co window.__vlmAuto va readyState complete (sau khi vao game). Neu van den -> nguyen nhan khac (may chu game / mang).
