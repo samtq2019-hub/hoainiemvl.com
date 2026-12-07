@@ -7,6 +7,8 @@ const fs = require('fs');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Windows: tat tinh nang tinh "cua so bi che" (lam acc nen tut con ~1 khung/giay du da tat giam toc o tren)
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -39,7 +41,7 @@ let psbId = -1;
   } catch (e) {}
   if (!lowRam) return;
   app.commandLine.appendSwitch('enable-low-end-device-mode');            // cache nho hon, it luong hon
-  app.commandLine.appendSwitch('disable-features', 'IsolateOrigins,site-per-process');   // gop tien trinh khung nhung -> it RAM
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,IsolateOrigins,site-per-process');   // giu CalculateNativeWinOcclusion (dong sau ghi de dong tren)   // gop tien trinh khung nhung -> it RAM
   app.commandLine.appendSwitch('js-flags', '--expose-gc');               // cho phep don rac JS dinh ky
   app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024));
 })();
@@ -255,6 +257,7 @@ const METER_JS = "(function(){try{if(window.__vlmMeter)return;var m=window.__vlm
 const meterPrev = {}, meter = {}, meterLogAt = {}, meterLastSt = {};
 function meterState(i) {
   if (hidden) return 'an';
+  if (pseudoMin) return 'thunho';
   try { if (panel && !panel.isDestroyed() && panel.isMinimized()) return 'thunho'; } catch (e) {}
   return (i === activeGame && gameBounds.width > 10 && gameBounds.height > 10) ? 'xem' : 'nen';
 }
@@ -451,6 +454,7 @@ function applyHiddenWindow(on) {
   } catch (e) {}
 }
 function setHidden(on) {
+  if (pseudoMin) pseudoRestore();   // dang thu nho gia -> tra cua so ve cho cu truoc khi an/hien
   if (on && !hotkeyOk) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
   hidden = !!on;
   for (let i = 0; i < nAcc(); i++) {
@@ -591,6 +595,37 @@ function createPanel() {
   panel.loadFile(path.join(__dirname, 'panel', 'index.html'));
   panel.webContents.on('before-input-event', () => noteInput());
   panel.on('closed', () => { panel = null; app.quit(); });
+  // Thu nho xuong taskbar: Windows dung ve CA cua so khi thu nho that (do duoc: 0-1 khung/giay -> nhan vat dung im).
+  // Thay bang "thu nho gia": cua so trong suot, dat ra xa, van giu nut tren taskbar -> game van duoc ve va chay.
+  // Bam lai nut tren taskbar (hoac Alt+Tab) de hien lai.
+  panel.on('minimize', () => {
+    if (!panel || panel.isDestroyed() || hidden || (config.hide || {}).minKeepRun === false) return;
+    if (pseudoMin) { pseudoRestore(); return; }   // dang thu nho gia ma Windows lai thu nho (bam taskbar khi cua so dang duoc chon) -> hien lai
+    try {
+      pseudoNormal = panel.getNormalBounds();
+      pseudoMin = true; pseudoAt = Date.now();
+      panel.setOpacity(0);
+      panel.restore();
+      panel.setBounds({ x: -32000, y: -32000, width: pseudoNormal.width, height: pseudoNormal.height });
+      panel.setIgnoreMouseEvents(true);
+      setTimeout(() => { try { if (pseudoMin && panel && !panel.isDestroyed()) panel.blur(); } catch (e) {} }, 120);
+      if (!pseudoNoted) { pseudoNoted = true; addLog(-1, 'Thu nho xuong taskbar: game VAN CHAY nen. Bam bieu tuong tren taskbar de hien lai.'); }
+    } catch (e) { pseudoMin = false; }
+    applyPerfAll();
+  });
+  panel.on('focus', () => { if (pseudoMin && Date.now() - pseudoAt > 800) pseudoRestore(); });
+}
+let pseudoMin = false, pseudoAt = 0, pseudoNormal = null, pseudoNoted = false;
+function pseudoRestore() {
+  if (!pseudoMin || !panel || panel.isDestroyed()) return;
+  pseudoMin = false;
+  try {
+    if (pseudoNormal) panel.setBounds(pseudoNormal);
+    panel.setIgnoreMouseEvents(false);
+    panel.setOpacity(1);
+    panel.show(); panel.focus();
+  } catch (e) {}
+  applyPerfAll();
 }
 
 const os = require('os');

@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-171"
+        const val SCRIPT_VER = "vlmauto-172"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -5974,6 +5974,26 @@ class GameAutoPilot(
   // ===== Doc so luot con lai tu bang Nhiem vu (phai BAM vao tung muc thi game moi hien chi tiet) =====
   // Da Tau: "Hom nay A/B (+N lenh bai)", "Het nhiem vu hom nay", "Lenh Bai Da Tau: co X · da dung Y/Z"
   // Pho ban: moi phong co nut "Het luot" / nut vao.  Di thuyen: "Chuyen con hom nay N/M".  Sat Thu: chi ghi log de doi chieu.
+  // Dem so khung hinh game thuc su xin ve (boc requestAnimationFrame cua game, KHONG tu xin them khung).
+  // -1 = chua biet (game khong dung rAF / chua du du lieu)
+  function installRafCounter() {
+    try {
+      if (window.__vlmRafCnt) return;
+      var orig = window.requestAnimationFrame;
+      if (typeof orig !== 'function') return;
+      var c = window.__vlmRafCnt = { n: 0, seen: false, hist: [] };
+      window.requestAnimationFrame = function (cb) { c.n++; c.seen = true; return orig.call(window, cb); };
+      setInterval(function () { c.hist.push([Date.now(), c.n]); if (c.hist.length > 4) c.hist.shift(); }, 5000);
+    } catch (eR) {}
+  }
+  function renderFpsNow() {
+    var c = window.__vlmRafCnt;
+    if (!c || !c.seen || c.hist.length < 2) return -1;
+    var a = c.hist[0], b = c.hist[c.hist.length - 1];
+    if (b[0] - a[0] < 4000) return -1;
+    return Math.round((b[1] - a[1]) * 1000 / (b[0] - a[0]));
+  }
+  installRafCounter();
   function nvUiFresh(ms) { return !!(A.nvUi && A.nvUi.day === vnDay() && Date.now() - (A.nvUi.t || 0) < (ms || 25 * 60000)); }
   async function nvScanTick(I) {
     if (!A.cfg.on || A.cfg.thapNeDon) return;
@@ -6014,7 +6034,7 @@ class GameAutoPilot(
       var root = getRoot();
       if (!root) {
         if (!qBtn) { var mb = findMoreNavButton(); if (mb) { openedMore = mb; try { mb.click(); } catch (e0) {} await sleep(240); qBtn = findGameNavButton('quest'); } }
-        if (!qBtn) { note('[NV] Khong thay icon Nhiem vu'); return; }
+        if (!qBtn) { if (ready('nv_noicon', 1800000)) note('[NV] Khong thay icon Nhiem vu (30p bao 1 lan)'); return; }
         try { qBtn.click(); } catch (e1) { try { dispatchRealUiClick(qBtn); } catch (e2) {} }
         var wEnd = Date.now() + 2000;
         while (Date.now() < wEnd && !(root = getRoot())) await sleep(100);
@@ -6374,7 +6394,8 @@ class GameAutoPilot(
     // Chan doan: ghi lai dong he thong lien quan boss (de doi chieu dinh dang that cua game neu khong nhan ra ha boss)
     try {
       if (na && na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || na.indexOf('sat thu') >= 0 || /\bhk\b/.test(na)) &&
-          (A.bossDiagN | 0) < 12 && (!A.bossDiagAt || Date.now() - A.bossDiagAt > 4000)) {
+          (A.bossDiagN | 0) < 12 && (!A.bossDiagAt || Date.now() - A.bossDiagAt > 4000) && !(A.bossDiagSeen && A.bossDiagSeen[na])) {
+        A.bossDiagSeen = A.bossDiagSeen || {}; A.bossDiagSeen[na] = 1;
         A.bossDiagAt = Date.now(); A.bossDiagN = (A.bossDiagN | 0) + 1;
         note('[BossLog] ' + raw.substring(0, 110));
       }
@@ -7141,7 +7162,12 @@ class GameAutoPilot(
     if (isRealInfo && A.cfg.dt && !dtDoneByApi && mode === 'quest' && !I.sat && !I.dg && !I.dead && !isUserControlling(5000)) {
       var noMoreLdt = ((I.ldt | 0) <= 0) && (!A.cfg.ldtMua || dayGet('ldtMuaDone') > 0 || ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)));
       var dtStallLim = noMoreLdt ? (5 * 60000) : (8 * 60000);
-      if (!A.dtQuestSince) A.dtQuestSince = now;
+      var rfps = renderFpsNow();
+      if (rfps >= 0 && rfps < 4) {
+        // Trang game gan nhu khong duoc ve (PC: acc nen / cua so thu nho) -> nhan vat dung vi khong duoc ve, KHONG phai ket Da Tau
+        A.dtQuestSince = now;
+        if (ready('dt_norender', 300000)) note('[DT] Game gan nhu khong duoc ve (' + rfps + ' khung/giay) -> khong tinh la ket Da Tau');
+      } else if (!A.dtQuestSince) A.dtQuestSince = now;
       else if (now - A.dtQuestSince > dtStallLim) {
         A.cool.dt_stall_skip = now + 15 * 60000;
         A.dtQuestSince = 0;
@@ -7522,7 +7548,8 @@ class GameAutoPilot(
     // Khong roi thap de quet lai hoat dong nua, chi roi khi toi gio Boss Hoang Kim (xu ly o muc 3 ben duoi).
     var towerQuietCfg = !!(!forceOnlyTower && A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm);
     var towerQuietDay = vnTradeDay();
-    if (towerQuietCfg && inTowerRightNow && !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon) {
+    // KHONG khoa Thap ca ngay khi Da Tau chi dang TAM bo qua (dtStalled30m): het 15p phai quay lai lam tiep
+    if (towerQuietCfg && inTowerRightNow && !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon && !dtStalled30m) {
       A.towerQuietDay = towerQuietDay;
     }
     if (towerQuietCfg && inTowerRightNow && A.towerQuietDay === towerQuietDay && !I.dead && !I.sat && !I.dg) {

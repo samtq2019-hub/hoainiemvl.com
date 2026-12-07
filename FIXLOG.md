@@ -83,3 +83,10 @@
 
 ## PC: man game den khong dang nhap (07/12 11:34, build 65)
 - User bao build 65: tab Game den, khong hien dang nhap, nhat ky chi co 'Da mo game'. Chua tim duoc loi truc tiep trong thay doi do FPS; de loai tru: KHONG nap METER_JS luc dom-ready nua, chi nap trong sampleMeter khi trang da co window.__vlmAuto va readyState complete (sau khi vao game). Neu van den -> nguyen nhan khac (may chu game / mang).
+
+## 1.0.46 (vlmauto-172) + PC (07/12 chieu)
+- So do FPS that (build 66): acc nen luc dau 57-60 roi tut con 1 khung/giay; cua so thu nho 0-1 khung/giay (ca nhip hen gio = 0 lan dau); an game 30. 14:33 'Da Tau khong tien trien 8p' dung luc acc chinh 1 khung/giay -> nhan vat dung vi KHONG DUOC VE.
+- LOI KHOA THAP: Da Tau tam bo qua 15p (dt_stall_skip) -> dtCon=false -> vao Thap -> towerQuietDay bi dat -> khoa Thap CA NGAY, khong quay lai Da Tau. Sua: khong dat towerQuietDay khi dtStalled30m.
+- Script: installRafCounter boc requestAnimationFrame cua game (KHONG tu xin them khung) + renderFpsNow(); dang Da Tau ma game < 4 khung/giay -> KHONG tinh la ket (reset dtQuestSince), log '[DT] Game gan nhu khong duoc ve'. Game khong dung rAF -> -1, bo qua.
+- [NV] Khong thay icon Nhiem vu: 30p bao 1 lan (PC chua tim duoc icon, can anh giao dien PC). [BossLog]: moi dong chi ghi 1 lan (A.bossDiagSeen).
+- PC main.js: them disable-features=CalculateNativeWinOcclusion (ca nhanh lowRam vi dong sau ghi de). Thu nho gia: panel.on('minimize') -> trong suot + dat ra -32000 + giu nut taskbar + blur; bam taskbar (focus sau 800ms, hoac minimize lan nua) -> pseudoRestore. config.hide.minKeepRun=false de tat. meterState 'thunho' theo pseudoMin. setHidden tra cua so ve truoc.
