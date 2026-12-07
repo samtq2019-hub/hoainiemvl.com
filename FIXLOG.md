@@ -130,3 +130,7 @@
 - Mo goi manh van khong mo (log mobile 16:31: 'Quet 60 o (mo goi manh BAT, hong bao TAT): ... 0 o goi, 9 o co popup', KHONG co dong 'khong thay nut Mo goi') -> khung goi manh khong nam trong #modal (uiModalRoot). Sua: neu khong thay 'Mo goi' trong #modal thi tim 'Mo goi' o ca trang, leo len cha (<=6) xem co chu 'manh'+'goi' -> coi la o goi manh; vong lap bam tiep cung tim ngoai #modal. Khong phai loi cheo voi Hong bao (hbMo TAT van khong mo).
 - Chan doan: neu bat mo goi ma khong nhan ra goi nao -> log '[MoTui] Khong nhan ra goi manh. Khung da gap: oN: <chu> [nut]' (toi da 5 khung).
 - Test mock: khung noi ngoai #modal, bam Mo goi (khong bam Mo tat ca) toi khi het goi.
+
+## 1.0.53 (vlmauto-179)
+- Anh user: khung goi manh = #modal, chu o #mBody ('Goi 1 Manh ... mo goi de nhan lai manh. Dang co: 26 manh nay'), NUT o ngoai #mBody (Mo goi / Mo tat ca (51 goi) / Cho / Thu / Khoe). uiModalRoot tra #mBody nen truoc 1.0.52 khong bao gio thay nut 'Mo goi' -> 1.0.52 da tim ca trang. Tui co NHIEU TRANG (nut 1/2/3 tren luoi): nay quet het trang hien tai roi bam trang ke (findPageBtn: o chu so don, <=70x60, gan luoi, khong nam trong luoi), toi da 6 trang. Log '[MoTui] Quet N o / P trang ...'.
+- Test mock giong game (nut ngoai mBody, 3 trang, goi o trang 1+2): mo het 6 goi, 0 lan bam 'Mo tat ca'.

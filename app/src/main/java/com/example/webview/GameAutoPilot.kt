@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-178"
+        const val SCRIPT_VER = "vlmauto-179"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9073,7 +9073,28 @@ class GameAutoPilot(
     var cells = await uiWait(function () { var c = mailGridCells(document.body, 8000); return c.length >= 3 ? c : null; }, 3000, 150);
     if (!cells) { note('[MoTui] Khong thay luoi o trong Hanh trang'); return 0; }
     var opened = 0, openedHb = 0, i = 0, guard = 0, nGoi = 0, nHb = 0, nPopup = 0, sameI = 0, lastI = -1, hbHandled = false, popSeen = [];
-    while (i < cells.length && guard++ < 260) {
+    var page = 1, nCellsAll = 0;
+    // Tui co nhieu trang (nut 1 / 2 / 3 phia tren luoi): quet het trang nay roi bam sang trang ke tiep
+    var findPageBtn = function (num) {
+      try {
+        var g = cells && cells[0] && cells[0].parentElement;
+        var gr = g ? g.getBoundingClientRect() : null;
+        var els = document.querySelectorAll('button, [role="button"], li, a, div, span');
+        for (var k = 0; k < els.length && k < 4000; k++) {
+          var e = els[k];
+          if (e.children && e.children.length > 0) continue;
+          if (String(e.textContent || '').trim() !== String(num) || !isVis(e)) continue;
+          var r = e.getBoundingClientRect();
+          if (r.width > 70 || r.height > 60) continue;
+          if (gr && (r.bottom < gr.top - 160 || r.top > gr.bottom + 40)) continue;
+          if (g && g.contains(e)) continue;   // so luong tren o do, khong phai nut trang
+          return e;
+        }
+      } catch (eP) {}
+      return null;
+    };
+    for (;;) {
+    while (i < cells.length && guard++ < 600) {
       if (!document.contains(cells[i])) {
         cells = mailGridCells(document.body, 8000);
         if (i >= cells.length) break;
@@ -9152,8 +9173,20 @@ class GameAutoPilot(
       if (hasPopup) { var cx0 = uiFindBtn(md, ['dong'], { maxLen: 8 }); var x = cx0 || document.getElementById('mClose'); if (x) { uiClick(x); await sleep(220); } }
       i++;
     }
+    nCellsAll += cells.length;
+    if (page >= 6 || guard >= 600) break;
+    var nextBtn = findPageBtn(page + 1);
+    if (!nextBtn) break;
+    try { var mdP = uiModalEl(); if (mdP) await closeModalCleanly(mdP); } catch (eMp) {}
+    uiClick(nextBtn);
+    await sleep(700);
+    page++;
+    cells = mailGridCells(document.body, 8000);
+    i = 0; lastI = -1; sameI = 0;
+    if (cells.length < 3) break;
+    }
     if (wantGoi && !nGoi && popSeen.length) note('[MoTui] Khong nhan ra goi manh. Khung da gap: ' + popSeen.join(' || ').slice(0, 420));
-    note('[MoTui] Quet ' + cells.length + ' o (' + (wantGoi ? 'mo goi manh BAT' : 'mo goi manh TAT') + ', ' + (wantHb ? 'hong bao BAT' : 'hong bao TAT') + '): mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
+    note('[MoTui] Quet ' + nCellsAll + ' o / ' + page + ' trang (' + (wantGoi ? 'mo goi manh BAT' : 'mo goi manh TAT') + ', ' + (wantHb ? 'hong bao BAT' : 'hong bao TAT') + '): mo goi manh ' + opened + ' lan, hong bao ' + openedHb + ' lan (' + nGoi + ' o goi, ' + nHb + ' o hong bao, ' + nPopup + ' o co popup)');
     return opened + openedHb;
   }
   async function goiMoTick(I) {
