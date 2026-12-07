@@ -152,3 +152,7 @@
 
 ## 1.0.58 (vlmauto-184)
 - 'Mo rong' la nut bat/tat: da mo san thi KHONG bam (findExtRoot truoc); bam xong ma khong thay 'Mo rong ruong' -> bam lai 1 lan nua (lan dau co the vua dong lai). Bam bang el.click() (1 lan) thay uiClick (gui ~3 click -> co the bat/tat lien tuc). Test mock nut bat/tat: dang dong / da mo san -> deu mo 7/7 goi.
+## 1.0.59 (vlmauto-185)
+- Mo goi manh: nut "Mo rong" o tui do co the la div/span (khong phai <button>) -> findMoRongBtn tim moi phan tu co chu dung "mo rong"; khong thay thi ghi log "[MoTui] Khong thay nut Mo rong".
+- Sat Thu: dong "ha boss" trong chat he thong bi doc lai khi khung chat ve lai -> bo qua dong trung trong 90s (A.stKillSeen).
+- Ghi chu PC (log 07/12 17:4x, vlmauto-183): khi an app (khay) game chi ve 1 khung/giay -> DT bao "khong tinh ket". Phan PC do phien song song xu ly.

@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-184"
+        const val SCRIPT_VER = "vlmauto-185"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6440,7 +6440,11 @@ class GameAutoPilot(
       var isHk = na.indexOf('boss') >= 0 && (na.indexOf('hoang kim') >= 0 || /\bhk\b/.test(na));
       // Ha boss Sat Thu xong -> bo giu tran, cap nhat luot con lai ngay (khong cho het 6 phut)
       var satCtx = !isHk && (na.indexOf('sat thu') >= 0 || (A.st && A.st.noi === 'satthu' && now - (A.stT | 0) < 20000) || (A.info && A.info.sat) || (A.satDropAt && now - A.satDropAt < 720000));
+      A.stKillSeen = A.stKillSeen || {};
+      var killDup = !!(A.stKillSeen[na] && now - A.stKillSeen[na] < 90000);
+      if (satCtx && (na.indexOf('boss') >= 0 || na.indexOf('sat thu') >= 0) && killDup) return;   // cung dong ha boss doc lai trong 90s -> bo qua
       if (satCtx && (na.indexOf('boss') >= 0 || na.indexOf('sat thu') >= 0)) {
+        A.stKillSeen[na] = now;
         A.satKillAt = now;
         note('[ST] Dong thong bao ha boss: ' + raw.substring(0, 70));
         A.stIdleSince = 0;
@@ -9102,6 +9106,19 @@ class GameAutoPilot(
       }
       return null;
     };
+    // Nut "Mo rong" (canh so o, vd 210/240) co the la div/span gan su kien, khong phai <button> -> tim rong hon uiFindBtn
+    var findMoRongBtn = function () {
+      var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
+      if (b0) return b0;
+      var els = document.querySelectorAll('div, span, a, li, p, b');
+      for (var k = 0; k < els.length && k < 6000; k++) {
+        var e = els[k];
+        if (e.children && e.children.length > 2) continue;
+        if (uiNorm(e.textContent || '') !== 'mo rong' || !isVis(e)) continue;
+        return e;
+      }
+      return null;
+    };
     var extPageBtns = function (root) {
       var out = [], seen = {}, gridCells = mailGridCells(root, 2000);
       var els = root.querySelectorAll('button, [role="button"], li, a, div, span');
@@ -9207,15 +9224,15 @@ class GameAutoPilot(
       // Xong tui chinh -> bam "Mo rong" de hien cac trang ruong mo rong
       extRoot = findExtRoot();
       if (!extRoot) {
-        var moRong = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
-        if (!moRong) break;
+        var moRong = findMoRongBtn();
+        if (!moRong) { note('[MoTui] Khong thay nut "Mo rong" o tui do -> chi quet duoc tui chinh'); break; }
         // Chi bam khi CHUA thay phan "Mo rong ruong" (da mo san thi khong bam -> tranh bam lai lam dong mat).
         // "Mo rong" la nut bat/tat: bam xong ma van khong thay (vd lan bam vua roi lai dong) -> bam lai 1 lan nua.
         try { moRong.click(); } catch (eMr) { uiClick(moRong); }
         await sleep(700);
         extRoot = await uiWait(findExtRoot, 2000, 150);
         if (!extRoot) {
-          var moRong2 = uiFindBtn(document, ['mo rong'], { maxLen: 10 });
+          var moRong2 = findMoRongBtn();
           if (moRong2) { try { moRong2.click(); } catch (eMr2) { uiClick(moRong2); } await sleep(700); extRoot = await uiWait(findExtRoot, 2000, 150); }
         }
         if (!extRoot) { note('[MoTui] Da bam "Mo rong" (2 lan) nhung khong thay phan "Mo rong ruong"'); break; }
