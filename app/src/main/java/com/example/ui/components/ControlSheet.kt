@@ -525,28 +525,6 @@ fun ControlSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SegmentButton(
-                            label = "⊞ 4 Dọc",
-                            selected = layoutMode == ViewLayoutMode.FOUR_COLUMNS,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("sheet_view_four"),
-                            onClick = {
-                                onInteract()
-                                onChangeLayoutMode(ViewLayoutMode.FOUR_COLUMNS)
-                            }
-                        )
-                        SegmentButton(
-                            label = "⊞ 2x2",
-                            selected = layoutMode == ViewLayoutMode.TWO_BY_TWO,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("sheet_view_grid"),
-                            onClick = {
-                                onInteract()
-                                onChangeLayoutMode(ViewLayoutMode.TWO_BY_TWO)
-                            }
-                        )
-                        SegmentButton(
                             label = "🔲 1 Tab",
                             selected = layoutMode == ViewLayoutMode.SINGLE_TAB,
                             modifier = Modifier

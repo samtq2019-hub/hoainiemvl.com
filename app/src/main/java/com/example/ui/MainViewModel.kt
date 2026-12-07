@@ -69,7 +69,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSidebarVisible = MutableStateFlow(false)
     val isSidebarVisible: StateFlow<Boolean> = _isSidebarVisible.asStateFlow()
 
-    private val _layoutMode = MutableStateFlow(ViewLayoutMode.FOUR_COLUMNS)
+    // User 07/12: bo che do thu nho (4 Doc / 2x2) - gay loan man hinh, game bi ep hep khong vao duoc. Luon 1 Tab.
+    private val _layoutMode = MutableStateFlow(ViewLayoutMode.SINGLE_TAB)
     val layoutMode: StateFlow<ViewLayoutMode> = _layoutMode.asStateFlow()
 
     private val _cluster = MutableStateFlow(prefs.getCluster())
@@ -201,7 +202,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setLayoutMode(mode: ViewLayoutMode) {
-        _layoutMode.value = mode
+        _layoutMode.value = ViewLayoutMode.SINGLE_TAB
     }
 
     fun toggleFps() {

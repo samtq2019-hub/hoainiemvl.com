@@ -199,3 +199,6 @@
 - Test mock NV: 171/171 HET; 12/40 con -> log quet sau vao game dung.
 ## 1.0.70 (vlmauto-196)
 - Anh user 23:01: chuong bao 'Nhat duoc do Hoang Kim — Toa Tu Hoang Kim giap' 8 lan (22:22-23:01) -> troi mat thong bao khac. Nguyen nhan: khung chat ve lai / tai lai trang doc lai dong nhat do cu, chong trung chi 25s. Sua: sysAlert bo qua thong bao CUNG noi dung (bo '[Tab N]') trong 60 phut, luu localStorage vlm_alert_seen (qua tai trang, don muc >6h). pickupNotify: cung ten mon trong 60 phut = 1 lan.
+## 1.0.71 (vlmauto-197)
+- Anh user 23:08: '[TheGD] khong thay nut Mua The Giao Dich' nhung the nam ngay trong Bang KNB khoa (khong co tab Giao dich), khung co mo ta dai >220 ky tu nen findTheGiaoDichBuyButton bo qua. Sua: tu tung nut 'Mua' leo len cha (<=5) toi khung dau tien co 'the giao dich' va chi 1 nut Mua -> bam nut do. Them: dong trang thai Ky Tran Cac co 'The Giao Dich HH:MM:SS' (the con hieu luc) -> coi nhu xong hom nay, khong mua them.
+- Mobile: BO che do thu nho '4 Doc' / '2x2' (mac dinh khi mo app la 4 Doc -> 4 cot hep, game khong vao duoc, loan man hinh). MainViewModel mac dinh + luon SINGLE_TAB; go nut 4 Doc/2x2 trong Dieu khien nhanh va menu VIEW; nut VIEW chi con 1 Tab.

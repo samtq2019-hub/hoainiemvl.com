@@ -301,11 +301,7 @@ private fun ViewModeButton(
     Box {
         JxButton3D(
             onClick = {
-                val next = when (layoutMode) {
-                    ViewLayoutMode.FOUR_COLUMNS -> ViewLayoutMode.TWO_BY_TWO
-                    ViewLayoutMode.TWO_BY_TWO -> ViewLayoutMode.SINGLE_TAB
-                    ViewLayoutMode.SINGLE_TAB -> ViewLayoutMode.FOUR_COLUMNS
-                }
+                val next = ViewLayoutMode.SINGLE_TAB
                 onChangeLayoutMode(next)
             },
             topColor = JxAzurePrimary,
@@ -358,34 +354,6 @@ private fun ViewModeButton(
             onDismissRequest = { onToggleViewMenu(false) },
             modifier = Modifier.background(Color(0xFF101915))
         ) {
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "⊞ 4 Cột Dọc (1x4)",
-                        color = if (layoutMode == ViewLayoutMode.FOUR_COLUMNS) JxGoldLight else JxIvoryText,
-                        fontSize = 11.sp,
-                        fontWeight = if (layoutMode == ViewLayoutMode.FOUR_COLUMNS) FontWeight.Bold else FontWeight.Normal
-                    )
-                },
-                onClick = {
-                    onChangeLayoutMode(ViewLayoutMode.FOUR_COLUMNS)
-                    onToggleViewMenu(false)
-                }
-            )
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "⊞ Lưới 2x2 (4 Ngang)",
-                        color = if (layoutMode == ViewLayoutMode.TWO_BY_TWO) JxGoldLight else JxIvoryText,
-                        fontSize = 11.sp,
-                        fontWeight = if (layoutMode == ViewLayoutMode.TWO_BY_TWO) FontWeight.Bold else FontWeight.Normal
-                    )
-                },
-                onClick = {
-                    onChangeLayoutMode(ViewLayoutMode.TWO_BY_TWO)
-                    onToggleViewMenu(false)
-                }
-            )
             DropdownMenuItem(
                 text = {
                     Text(

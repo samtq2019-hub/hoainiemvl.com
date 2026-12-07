@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-196"
+        const val SCRIPT_VER = "vlmauto-197"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -4790,6 +4790,25 @@ class GameAutoPilot(
 
   function findTheGiaoDichBuyButton(root) {
     if (!root) return null;
+    // Anh user 23:08: the 'The Giao Dich' nam ngay trong Bang KNB khoa, mo ta dai (>220 ky tu) nen cach cu bo qua.
+    // Cach moi: tu tung nut 'Mua' leo len cha (<=5) toi khung dau tien co chu 'the giao dich' va chi chua 1 nut Mua.
+    try {
+      var bs = root.querySelectorAll('button, [role="button"], a');
+      for (var q = 0; q < bs.length; q++) {
+        var b0 = bs[q];
+        if (!isVis(b0) || b0.disabled) continue;
+        if (noAccent(b0.textContent || '').trim() !== 'mua') continue;
+        var up = b0.parentElement;
+        for (var h = 0; up && h < 5; h++, up = up.parentElement) {
+          var tx = noAccent(up.textContent || '');
+          if (tx.indexOf('the giao dich') < 0) continue;
+          var nMua = 0, inner = up.querySelectorAll('button, [role="button"], a');
+          for (var z = 0; z < inner.length; z++) if (noAccent(inner[z].textContent || '').trim() === 'mua') nMua++;
+          if (nMua === 1) return b0;
+          break;
+        }
+      }
+    } catch (eTg) {}
     var rows = root.querySelectorAll('.kc, .shoprow, .qrow, .item, tr, li, div');
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
@@ -4834,6 +4853,12 @@ class GameAutoPilot(
 
       // 1. Kỳ Trân Các -> Bảng KNB khóa -> tab Giao dịch -> Thẻ Giao Dịch -> Mua -> nhập 1 -> Mua
       await moBangKnbKhoa(md);
+      // The dang con hieu luc (dong trang thai 'The Giao Dich 21:40:43') -> coi nhu da co the hom nay, khong mua them
+      try {
+        var stTx = noAccent((document.getElementById('mBody') || md).textContent || '');
+        var mAct = /the giao dich\s*(\d{1,3}):(\d{2}):(\d{2})/.exec(stTx);
+        if (mAct && (+mAct[1] > 0 || +mAct[2] > 0)) { alreadyBoughtToday = true; gdWhy = 'the con hieu luc ' + mAct[1] + ':' + mAct[2]; return; }
+      } catch (eAct) {}
       var buyBtn = findTheGiaoDichBuyButton(document.getElementById('mBody') || md);
       if (!buyBtn) {
         await clickKtcSubTab(md, ['giao dich']);
@@ -4919,7 +4944,7 @@ class GameAutoPilot(
 
     if (alreadyBoughtToday) {
       daySet('theGd', 1);
-      note('Thẻ Giao Dịch hôm nay đã mua trước đó — mở khóa mua KNB');
+      note('Thẻ Giao Dịch đang có hiệu lực / đã mua (' + gdWhy + ') — coi như xong hôm nay');
       return;
     }
 
