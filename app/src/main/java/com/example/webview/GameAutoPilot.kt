@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-179"
+        const val SCRIPT_VER = "vlmauto-180"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9386,6 +9386,14 @@ class GameAutoPilot(
       if (A.btLastDump !== tileInfo.dump) { A.btLastDump = tileInfo.dump; note('[BossTuan] The hang: ' + (tileInfo.dump || 'khong thay the S/A/B/C') + ' => ' + (tileInfo.letter || '-')); }
       var claim = btClaimBtn(root);
       if (A.btLastLuot !== luot || A.btLastHang !== hang) { A.btLastLuot = luot; A.btLastHang = hang; note('[BossTuan] Luot con ' + (luot >= 0 ? luot : '?') + '/3 | hang tuan: ' + (hang || '-') + ' | nut nhan ruong: ' + (claim ? (claim.enabled ? 'sang' : 'toi') : 'khong thay')); }
+      // Nut da doi thanh "Da nhan ruong tuan" -> tuan nay xong, KHONG khieu chien them
+      var claimedEl = null, cbs = root.querySelectorAll('button, [role="button"], .btn');
+      for (var cbi = 0; cbi < cbs.length; cbi++) { if (isVis(cbs[cbi]) && uiNorm(cbs[cbi].textContent || '').indexOf('da nhan ruong') === 0) { claimedEl = cbs[cbi]; break; } }
+      if (claimedEl) {
+        note('[BossTuan] Nut "Da nhan ruong tuan" -> tuan nay da nhan ruong, bo qua (khong danh them)');
+        btSetDone(); A.btForce = false;
+        return;
+      }
       if (luot < 0) { note('[BossTuan] Khong doc duoc "Luot con" - bo qua lan nay: ' + t.slice(0, 80)); btFail('không đọc được số lượt'); return; }
       // Chi danh toi da 2 luot (de lai luot cuoi cho nguoi choi tu set do): dat S thi nhan ruong; con <=1 luot ma chua S thi dung, KHONG nhan ruong
       if (hang !== 'S' && luot === 1) {

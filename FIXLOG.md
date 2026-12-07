@@ -134,3 +134,6 @@
 ## 1.0.53 (vlmauto-179)
 - Anh user: khung goi manh = #modal, chu o #mBody ('Goi 1 Manh ... mo goi de nhan lai manh. Dang co: 26 manh nay'), NUT o ngoai #mBody (Mo goi / Mo tat ca (51 goi) / Cho / Thu / Khoe). uiModalRoot tra #mBody nen truoc 1.0.52 khong bao gio thay nut 'Mo goi' -> 1.0.52 da tim ca trang. Tui co NHIEU TRANG (nut 1/2/3 tren luoi): nay quet het trang hien tai roi bam trang ke (findPageBtn: o chu so don, <=70x60, gan luoi, khong nam trong luoi), toi da 6 trang. Log '[MoTui] Quet N o / P trang ...'.
 - Test mock giong game (nut ngoai mBody, 3 trang, goi o trang 1+2): mo het 6 goi, 0 lan bam 'Mo tat ca'.
+
+## 1.0.54 (vlmauto-180)
+- Boss Tuan: sau khi nhan, nut doi thanh 'Da nhan ruong tuan' (anh user). Truoc day btClaimBtn khop ca nut nay ('nhan ruong tuan') nhu nut toi -> neu chua S va con luot van co the khieu chien tiep. Nay: thay nut bat dau 'da nhan ruong' -> btSetDone, bo qua, log '[BossTuan] Nut "Da nhan ruong tuan" -> ... bo qua'. Test: nut 'Nhan ruong tuan' -> khieu chien; 'Da nhan ruong tuan' -> khong danh.
