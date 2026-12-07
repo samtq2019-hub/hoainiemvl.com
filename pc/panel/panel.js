@@ -130,7 +130,8 @@
     $('#btnHide').textContent = (S.hidden ? '👁 Hiện game ' : '🙈 Ẩn game ');
     var sp = el('span', 'hint', '(' + esc(S.config.hide.key) + ')'); $('#btnHide').appendChild(sp);
     $('#hkWarn').hidden = !!S.hotkeyOk;
-    $('#ver').textContent = S.ver ? ('auto ' + S.ver) : '';
+    $('#ver').textContent = (S.appVer ? 'v' + S.appVer + ' · ' : '') + (S.build ? 'build ' + S.build + ' · ' : '') + (S.ver ? 'auto ' + S.ver : '');
+    try { document.title = 'Hoai Niem VL ' + (S.appVer ? 'v' + S.appVer : '') + (S.build ? ' (build ' + S.build + ')' : '') + ' - Bang dieu khien'; } catch (eT) {}
   }
 
   // ---- tab dieu khien ----
@@ -552,7 +553,7 @@
   function refresh() {
     return API.getState().then(function (st) {
       if (!st) return;
-      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.logs = st.logs || []; S.tele = st.tele || {}; S.notices = st.notices || []; if (S.noticeSeen == null) S.noticeSeen = Date.now();
+      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.appVer = st.appVer || ''; S.build = st.build || 0; S.logs = st.logs || []; S.tele = st.tele || {}; S.notices = st.notices || []; if (S.noticeSeen == null) S.noticeSeen = Date.now();
       if (!S.dcFilled) { S.dcFilled = true; try { window.__dcFill && window.__dcFill(); } catch (e) {} }
       renderAll();
     });

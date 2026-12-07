@@ -65,5 +65,8 @@ fs.writeFileSync(path.join(out, 'render.js'), render);
 fs.writeFileSync(path.join(out, 'tool-mode.js'), toolMode);
 fs.writeFileSync(path.join(out, 'tool-black.js'), toolBlack);
 fs.writeFileSync(path.join(out, 'tool-sell.js'), toolSell);
-fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({ ver: mv[1] }));
+// So phien ban app (giong ban dien thoai) lay tu app/build.gradle.kts
+let appVer = '';
+try { const g = fs.readFileSync(path.join(__dirname, '..', 'app', 'build.gradle.kts'), 'utf8'); const mg = /else\s*"(\d+\.\d+\.\d+)"/.exec(g); if (mg) appVer = mg[1]; } catch (eG) {}
+fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({ ver: mv[1], appVer }));
 console.log('[extract] OK ver=' + mv[1] + ' bootstrap=' + boot.length + ' login=' + login.length);

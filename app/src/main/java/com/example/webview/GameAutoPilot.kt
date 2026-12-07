@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-166"
+        const val SCRIPT_VER = "vlmauto-167"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -2506,6 +2506,15 @@ class GameAutoPilot(
     var i = await api('info', {}, 6500);
     if (i && i.ok) {
       A.infoFailStreak = 0;
+      if (i.mode) {
+        // Chan doan: du lieu game bao 1 che do, nut "Che do" tren man hinh bao che do khac
+        var dmChk = readDomModeFallback();
+        if (dmChk !== (A.lastModeChk || '') || i.mode !== (A.lastModeApi || '')) {
+          A.lastModeChk = dmChk; A.lastModeApi = i.mode;
+          if (dmChk && dmChk !== i.mode) note('[CheDo] Lech: du lieu game=' + i.mode + ' | nut tren man hinh=' + dmChk);
+          else if (!dmChk && ready('chedo_nodom', 600000)) note('[CheDo] Khong doc duoc nut "Che do" tren man hinh (du lieu game=' + i.mode + ')');
+        }
+      }
       if (!i.mode) {
         var dm = readDomModeFallback();
         if (dm) i.mode = dm;
@@ -7105,6 +7114,7 @@ class GameAutoPilot(
         if (r && r.ok && r.m === targetMode) {
           await sleep(300);
           var dmAfterApi = readDomModeFallback();
+          note('[CheDo] Doi sang ' + targetMode + ' qua API: ok | nut tren man hinh sau khi doi: ' + (dmAfterApi || 'khong doc duoc'));
           if (!dmAfterApi || dmAfterApi === targetMode) {
             ensureGameAutoOn(false);
             return true;

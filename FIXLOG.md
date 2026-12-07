@@ -51,3 +51,8 @@
 - Van quet day du (A.cool={}, cfgSeq++, 'Luu & quet ngay'): bat auto lan dau / tu tat->bat, onMidnight000000, onNewVnDay (full=true).
 - onSweep7Min (mobile, 7p): setCfg(...,'sweep') = ap dung phan doi, im lang; cac cooldown can doi chieu (mode_*, select_map, ldt, lb, qua) van xoa rieng nhu cu. Truoc day moi 7p xoa sach cooldown.
 - Da test Playwright voi script that: khong doi / doi bossTuan / doi khan / doi thap / sweep / bat lai.
+
+## 1.0.41 (vlmauto-167)
+- Chan doan loi PC: Tong quan bao 'Lam nhiem vu Da Tau 0/40' (x.mode = du lieu game I.mode) nhung trong game van Luyen Cong. Them log [CheDo]: 'Lech: du lieu game=X | nut tren man hinh=Y' (info(), khi doi), 'Khong doc duoc nut Che do' (10p/lan), va sau moi lan doi qua API: 'Doi sang X qua API: ok | nut tren man hinh sau khi doi: ...'. CHUA sua logic doi che do - cho log.
+- PC: hien so phien ban 'v<versionName> · build <run> · auto <SCRIPT_VER>' duoi ten app + tieu de cua so (extract.js ghi appVer vao gen/meta.json tu app/build.gradle.kts; p:state tra appVer, build).
+- PC cap nhat: truoc khi thoat ghi userData/reopen-after-update.json (acc dang mo); mo lai app thi restoreReopen tu mo lai cac acc do (cach 3s, chi neu file < 15 phut). File .bat: thay file loi van mo lai ban cu.

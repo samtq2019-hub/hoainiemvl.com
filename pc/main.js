@@ -14,7 +14,7 @@ const MAX_ACC = 40;   // tran cung; so acc thuc te tu them/xoa trong bang dieu k
 const nAcc = () => (config && config.accounts ? config.accounts.length : 0);
 const newAcc = (i) => ({ name: 'Acc ' + (i + 1), url: GAME_URL, user: '', pass: '', autoLogin: true, cfg: {} });
 const GAME_URL = 'https://hoainiemvl.com';
-let BOOT = '', LOGIN = '', VER = '';
+let BOOT = '', LOGIN = '', VER = '', APPVER = '';
 let config = null;
 let panel = null;            // cua so chinh (bang dieu khien + cac tab game ben trong)
 const games = {};            // i -> { view, lastInput }
@@ -512,7 +512,7 @@ ipcMain.on('g:tele', (e, i, j) => {
 ipcMain.handle('p:state', () => {
   const running = {};
   for (let i = 0; i < nAcc(); i++) running[i] = !!alive(i);
-  return { config, running, hidden, hotkeyOk, ver: VER, logs: logBuf.slice(-300), tele, notices };
+  return { config, running, hidden, hotkeyOk, ver: VER, appVer: APPVER, build: localBuild(), logs: logBuf.slice(-300), tele, notices };
 });
 ipcMain.handle('p:save', (e, c) => {
   if (c && Array.isArray(c.accounts)) {
@@ -668,16 +668,34 @@ async function downloadAndApply() {
     return false;
   }
 }
+// Ghi nho cac acc dang mo de mo lai sau khi cap nhat xong
+function reopenFile() { return path.join(app.getPath('userData'), 'reopen-after-update.json'); }
+function saveReopen() {
+  try { const ids = []; for (let i = 0; i < nAcc(); i++) if (alive(i)) ids.push(i); fs.writeFileSync(reopenFile(), JSON.stringify({ t: Date.now(), ids })); } catch (e) {}
+}
+function restoreReopen() {
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(reopenFile(), 'utf8')); } catch (e) { return; }
+  try { fs.unlinkSync(reopenFile()); } catch (e) {}
+  if (!d || !Array.isArray(d.ids) || Date.now() - (d.t || 0) > 15 * 60000) return;
+  const ids = d.ids.filter((i) => i >= 0 && i < nAcc());
+  if (!ids.length) return;
+  addLog(-1, 'Da cap nhat xong (build ' + localBuild() + ') -> tu mo lai ' + ids.length + ' acc dang chay truoc do');
+  ids.forEach((i, k) => setTimeout(() => { try { openGame(i); } catch (e) {} }, 2500 + k * 3000));
+}
 function applyUpdate() {
   if (updState.state !== 'ready' || !fs.existsSync(updState.file)) return false;
   const cur = process.env.PORTABLE_EXECUTABLE_FILE;
   if (!cur) return false;
+  saveReopen();
   const bat = path.join(app.getPath('temp'), 'hoainiem-update.bat');
   const script = [
     '@echo off', 'set N=0', 'ping 127.0.0.1 -n 3 >nul', ':retry',
     'move /y "' + updState.file + '" "' + cur + '" >nul 2>&1',
     'if errorlevel 1 (', '  set /a N+=1', '  if %N% GTR 30 goto fail', '  ping 127.0.0.1 -n 2 >nul', '  goto retry', ')',
-    'start "" "' + cur + '"', 'del "%~f0"', 'exit', ':fail', 'del "%~f0"', ''
+    'start "" "' + cur + '"', 'del "%~f0"', 'exit',
+    // Khong thay duoc file (bi khoa / thu muc chi doc): van mo lai ban cu de khong mat app
+    ':fail', 'start "" "' + cur + '"', 'del "%~f0"', ''
   ].join('\r\n');
   fs.writeFileSync(bat, script);
   require('child_process').spawn('cmd.exe', ['/c', bat], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
@@ -700,12 +718,13 @@ app.whenReady().then(() => {
     LOGIN = fs.readFileSync(path.join(__dirname, 'gen', 'login.js'), 'utf8');
     try { RENDER = fs.readFileSync(path.join(__dirname, 'gen', 'render.js'), 'utf8'); } catch (e2) {}
     ['mode', 'black', 'sell'].forEach((k) => { try { TOOLS[k] = fs.readFileSync(path.join(__dirname, 'gen', 'tool-' + k + '.js'), 'utf8'); } catch (e3) {} });
-    VER = JSON.parse(fs.readFileSync(path.join(__dirname, 'gen', 'meta.json'), 'utf8')).ver;
+    const META = JSON.parse(fs.readFileSync(path.join(__dirname, 'gen', 'meta.json'), 'utf8')); VER = META.ver; APPVER = META.appVer || '';
   } catch (e) { console.error('Thieu file gen/*: chay "npm run extract" truoc', e); }
   config = loadConfig();
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
   createPanel();
   registerHotkey();
+  setTimeout(restoreReopen, 1500);
   setTimeout(() => checkUpdate(false), 15000);
   setInterval(() => checkUpdate(false), 15 * 60 * 1000);
 });
