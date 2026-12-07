@@ -586,7 +586,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-195"
+        const val SCRIPT_VER = "vlmauto-196"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6251,7 +6251,24 @@ class GameAutoPilot(
   }
 
   // ===== Doc nhat ky "He thong" cua game: ha boss -> thong bao do roi + ket thuc khung Boss HK som =====
+  // Thong bao chuong: CUNG noi dung chi bao 1 lan trong 60 phut (luu qua tai trang). Anh user 23:01: 'Nhat duoc do Hoang Kim — Toa Tu
+  // Hoang Kim giap' bao 8 lan (khung chat ve lai / tai lai trang doc lai dong cu) -> lam troi mat thong bao khac.
+  function alertSeenRecently(title, text) {
+    try {
+      var k = noAccent(String(title || '').replace(/^\[tab \d+\]\s*/i, '') + '|' + String(text || '')).slice(0, 160);
+      var mp = A.alertSeen;
+      if (!mp) { try { mp = JSON.parse(localStorage.getItem('vlm_alert_seen') || '{}') || {}; } catch (eP) { mp = {}; } A.alertSeen = mp; }
+      var nowS = Date.now();
+      if (mp[k] && nowS - mp[k] < 3600000) return true;
+      mp[k] = nowS;
+      var ks = Object.keys(mp);
+      if (ks.length > 120) { for (var i = 0; i < ks.length; i++) if (nowS - mp[ks[i]] > 6 * 3600000) delete mp[ks[i]]; }
+      try { localStorage.setItem('vlm_alert_seen', JSON.stringify(mp)); } catch (eS) {}
+    } catch (e) {}
+    return false;
+  }
   function sysAlert(title, text) {
+    if (alertSeenRecently(title, text)) return;
     try {
       if (window.AndroidBridge && window.AndroidBridge.onGameAlert) {
         window.AndroidBridge.onGameAlert(TAB, String(title || ''), String(text || ''));
@@ -6420,7 +6437,7 @@ class GameAutoPilot(
     } catch (eSp) {}
     return false;
   }
-  // Nhat duoc do HKMP / Do Pho HKMP / do vang: BAO DUNG 1 LAN cho moi lan nhat (cung ten trong 25s coi la 1 lan)
+  // Nhat duoc do HKMP / Do Pho HKMP / do vang: BAO DUNG 1 LAN (cung ten trong 60 phut coi la 1 lan)
   function pickupNotify(name, tier, now) {
     try {
       var cl = hkmpClassify(name);
@@ -6429,7 +6446,7 @@ class GameAutoPilot(
       if (!cl && !gold && !spc) return;
       var key = noAccent(name);
       A.pickSeen = A.pickSeen || {};
-      if (A.pickSeen[key] && now - A.pickSeen[key] < 25000) return;
+      if (A.pickSeen[key] && now - A.pickSeen[key] < 3600000) return;   // cung mon trong 60 phut = dong cu doc lai
       A.pickSeen[key] = now;
       var title = cl ? (cl.kind === 'pho' ? '📜 Nhặt được ĐỒ PHỔ HKMP' : '⭐ Nhặt được đồ HKMP') : (spc ? '💍 Nhặt được đồ đặc biệt' : '⭐ Nhặt được đồ Hoàng Kim');
       var body = String(name).substring(0, 70);

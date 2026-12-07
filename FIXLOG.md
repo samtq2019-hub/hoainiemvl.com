@@ -197,3 +197,5 @@
 - So ghi ngay 'dtx' (dayAdd, luu localStorage theo nhan vat/ngay): Da Tau xong khi server bao du / bang NV het / hom nay >= toi da va (Lenh Bai = 0 hoac da dung du LB/ngay (bang NV 'dung X/Y') hoac toi da >= 200). Da ghi -> dtDoneByApi=true, checklist 'DaTau' xong, quet 10p khong keo ve Nhiem Vu. Log '[DT] Da Tau XONG hom nay (...) -> luu lai'.
 - nvScanTick: quet 1 lan ngay sau khi tai trang (= dang nhap), log '[NV] Quet hoat dong sau khi vao game: DaTau XONG/con | PhoBan ... | Thuyen ...'. Lan dau nay neu bang bao Da Tau con (done<max, chua het) ma so ghi la xong -> xoa so ghi (tranh ghi nham). Sau do chi quet lai (20p) khi con DT/PB/Thuyen chua ghi xong.
 - Test mock NV: 171/171 HET; 12/40 con -> log quet sau vao game dung.
+## 1.0.70 (vlmauto-196)
+- Anh user 23:01: chuong bao 'Nhat duoc do Hoang Kim — Toa Tu Hoang Kim giap' 8 lan (22:22-23:01) -> troi mat thong bao khac. Nguyen nhan: khung chat ve lai / tai lai trang doc lai dong nhat do cu, chong trung chi 25s. Sua: sysAlert bo qua thong bao CUNG noi dung (bo '[Tab N]') trong 60 phut, luu localStorage vlm_alert_seen (qua tai trang, don muc >6h). pickupNotify: cung ten mon trong 60 phut = 1 lan.
