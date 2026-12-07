@@ -583,7 +583,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-188"
+        const val SCRIPT_VER = "vlmauto-189"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -8695,7 +8695,18 @@ class GameAutoPilot(
           return h + '|' + sty2 + '|' + String(el.className || '').replace(/\b(sel|selected|on|active|chon)\b/g, '').trim();
         } catch (eK) { return ''; }
       };
+      var pickedIdx = [];
+      // Game co the VE LAI luoi sau moi lan chon -> o cu bi tach khoi trang, bam vao khong co tac dung (chi chon duoc 1 mon/thu).
+      // Moi lan: neu o da bi tach -> lay lai luoi moi theo dung vi tri.
+      var cellAt = function (ix) {
+        if (cells[ix] && cells[ix].isConnected) return cells[ix];
+        var r0 = uiModalRoot(); if (r0) root = r0;
+        var nc = mailGridCells(root);
+        if (nc.length) cells = nc;
+        return cells[ix] || null;
+      };
       for (var c = 0; c < cells.length && picked.length < 10; c++) {
+        if (!cellAt(c)) break;
         var ck = cellKey(cells[c]);
         // KHONG bo qua o theo "cung bieu tuong": cac o trong tui dung chung 1 kieu ve nen khoa nhan dien trung nhau -> bo sot do. Doc ten tung o.
         var before = mailSelectedName(root);
@@ -8708,9 +8719,10 @@ class GameAutoPilot(
         for (var wt = 0; wt < 6 && after === before; wt++) { await sleep(150); after = mailSelectedName(root); }
         var fresh = (before && after.indexOf(before) === 0) ? after.slice(before.length).trim() : after;
         var nmC = (fresh || after);
+        cellAt(c);
         if (mailWant(nmC)) {
           var qC = mailCellQty(cells[c]);
-          picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]); pickedQty.push(qC);
+          picked.push(nmC.slice(0, 40)); pickedCells.push(cells[c]); pickedQty.push(qC); pickedIdx.push(c);
           if (qC > 1) {
             // O xep chong: neu game hien o "So luong" thi dien het so luong, de gui du ca chong trong 1 thu
             var qIn = null, qIns = mailInputs(root);
@@ -8727,7 +8739,22 @@ class GameAutoPilot(
         if (noSample.length < 6 && nmC && noSample.indexOf(nmC.slice(0, 30)) < 0) noSample.push(nmC.slice(0, 30));
         if (mailCellSelected(cells[c])) { uiClick(cells[c]); await sleep(90); }
       }
-      note('[Thu] Quet ' + cells.length + ' o trong khung Kem mon do, chon ' + picked.length + ' mon (lan ' + letters + ')');
+      // Kiem tra lai: o da chon bi bo chon (luoi ve lai / game bo chon o truoc) -> bam chon lai (chi khi game co dau hieu da chon)
+      try {
+        var canSee = false, reSel = 0;
+        for (var cs0 = 0; cs0 < cells.length; cs0++) { if (mailCellSelected(cellAt(cs0) || cells[cs0])) { canSee = true; break; } }
+        if (canSee) {
+          for (var pi = 0; pi < pickedIdx.length; pi++) {
+            var pcEl = cellAt(pickedIdx[pi]);
+            if (pcEl && !mailCellSelected(pcEl)) { try { pcEl.scrollIntoView({ block: 'nearest' }); } catch (eSv2) {} uiClick(pcEl); reSel++; await sleep(160); }
+            pickedCells[pi] = cellAt(pickedIdx[pi]) || pickedCells[pi];
+          }
+          var nSelNow = 0;
+          for (var cs1 = 0; cs1 < cells.length; cs1++) if (mailCellSelected(cells[cs1])) nSelNow++;
+          if (reSel || nSelNow !== picked.length) note('[Thu] Kiem tra o da chon: game dang tich ' + nSelNow + '/' + picked.length + ' o' + (reSel ? ' (da bam chon lai ' + reSel + ' o bi bo chon)' : ''));
+        }
+      } catch (eRs) {}
+      note('[Thu] Quet ' + cells.length + ' o trong khung Kem mon do, chon ' + picked.length + ' mon (lan ' + letters + ', toi da 10/thu; it hon 10 = da het do can gui)');
       if (noSample.length) note('[Thu] Do khong gui (vi du): ' + noSample.join(' | '));
       if (skippedSame > 0) note('[Thu] Bo qua nhanh ' + skippedSame + ' o co cung bieu tuong voi do khong gui');
       try {
