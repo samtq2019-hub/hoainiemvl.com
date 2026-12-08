@@ -279,3 +279,8 @@
 ## 1.0.90 (vlmauto-214) - MOBILE: TRA MO GOI MANH VE BAN DA CHOT (1.0.84)
 - User 10:14: mo goi manh dang loi quet tui. Nguyen nhan: 1.0.89 (giam lag) doi goiMoRun tren mobile ve mailGridCells + bo loc o trong -> KHAC ban 1.0.84 user da test ok. Nay chep NGUYEN goiMoRun cua 1.0.84 (commit ef83aca), chi giu 1 cho chan PC trong openBag (isPcUi -> khong bam tab an; mobile y nhu 1.0.84).
 - QUY TAC: KHONG DUOC sua goiMoRun cho mobile nua. Moi thay doi cho PC phai nam ngoai ham nay hoac chan bang isPcUi() ma KHONG doi duong chay mobile.
+## 1.0.91 (vlmauto-215) - RA SOAT MOBILE so voi cac ban da chot (user 10:28)
+- So sanh tung ham voi 1.0.80 (gui thu + lo ren ok) va 1.0.84 (mo goi ok). Thay doi con chay tren MOBILE ngoai y user:
+  (1) findBangHoiBtn goi navFindByMobileIcon (1.0.81) -> co the bam nham icon tren mobile. Nay navFindByMobileIcon CHI PC.
+  (2) mailRunOnce dung som khi game bao thieu The Giao Dich (1.0.89) -> nay CHI PC.
+- Cac thay doi con lai deu chi chay tren PC (isPcUi) hoac la tinh nang user yeu cau (cap bat dau/ket thuc Sat Thu, nut Gui ngay / Mo goi ngay, tien trinh khoi dong 1.0.76). goiMoRun = ban 1.0.84 (1.0.90). mailRunOnce / mailSelectedList / mailFindConfirm / mailPackFragments = nhu 1.0.80.

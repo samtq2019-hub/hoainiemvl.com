@@ -592,7 +592,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-214"
+        const val SCRIPT_VER = "vlmauto-215"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -8331,6 +8331,7 @@ class GameAutoPilot(
   // PC: thanh tab kieu dien thoai (#tabs, co chu + anh icon) van nam AN trong trang. Lay ANH icon cua tab do roi tim icon
   // dang HIEN tren man hinh PC co CUNG anh -> nhan dien bang hinh anh, khong can nguoi choi bam day.
   function navFindByMobileIcon(name) {
+    if (!isPcUi()) return null;   // CHI PC (mobile giu nhu ban da test ok)
     try {
       var dt = UI_NAV_DATA_T[name] || '', tb = document.querySelectorAll('#tabs button, nav#tabs button, [data-t]'), keys = [];
       for (var i = 0; i < tb.length; i++) {
@@ -9220,7 +9221,7 @@ class GameAutoPilot(
           var gm = mailGameMsg();
           if (gm) note('[Thu] Game bao: ' + gm.slice(0, 220));
           await mailDismissConfirm(to);
-          if (gm && /th[eẻ] giao d[iị]ch/i.test(noAccent(gm)) && /can|chua co|het han/.test(uiNorm(gm))) {
+          if (isPcUi() && gm && /th[eẻ] giao d[iị]ch/i.test(noAccent(gm)) && /can|chua co|het han/.test(uiNorm(gm))) {
             note('[Thu] Acc chua co The Giao Dich -> khong gui duoc KNB/do. Bat "Tu mua The Giao Dich" trong cai dat (200 KNB khoa / 24 gio). Dung gui thu lan nay.');
             break;
           }
