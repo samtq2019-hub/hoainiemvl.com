@@ -292,3 +292,9 @@
   (1) findBangHoiBtn goi navFindByMobileIcon (1.0.81) -> co the bam nham icon tren mobile. Nay navFindByMobileIcon CHI PC.
   (2) mailRunOnce dung som khi game bao thieu The Giao Dich (1.0.89) -> nay CHI PC.
 - Cac thay doi con lai deu chi chay tren PC (isPcUi) hoac la tinh nang user yeu cau (cap bat dau/ket thuc Sat Thu, nut Gui ngay / Mo goi ngay, tien trinh khoi dong 1.0.76). goiMoRun = ban 1.0.84 (1.0.90). mailRunOnce / mailSelectedList / mailFindConfirm / mailPackFragments = nhu 1.0.80.
+
+## PC luoi Nhieu acc (08/12 10:50) - CHI PC, khong dong mobile
+- Loi: o luoi (nhat la Che o + re chuot) chi hien nut, canh game toi/mat hoat anh, khac khi mo tab rieng.
+- Nguyen nhan: o thu nho bang zoom trang (setZoomFactor < 1) -> devicePixelRatio cua game < 1 -> canvas canh game ve sai.
+- Sua (pc/main.js, pc/panel/panel.js): dung gia lap man hinh enableDeviceEmulation (scale) - game van chay o kich thuoc nhu tab rieng (zoom 1, dpr goc), chi thu nho hinh vao o. Da thu Electron 33: trang thay 800x600 dpr1, hinh thu 0.5 dung, click map dung toa do.
+- Nut moi tren thanh luoi: "Thu nho: Giong tab rieng / Zoom cu" de quay lai cach cu neu can. Log "[Luoi] o WxH -> game ve ...".

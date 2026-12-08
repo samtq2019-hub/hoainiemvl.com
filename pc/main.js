@@ -21,8 +21,10 @@ let panel = null;            // cua so chinh (bang dieu khien + cac tab game ben
 const games = {};            // i -> { view, lastInput }
 let gameBounds = { x: 0, y: 0, width: 0, height: 0 };
 // Tab "Nhieu acc" (luoi): danh sach o {i, x, y, width, height, zoom}; null = khong o che do luoi
-let gridCells = null, gridCover = false;
+let gridCells = null, gridCover = false, gridScale = 'emu';
 const zoomed = {};
+const emuSig = {};   // o luoi: ve game o kich thuoc that roi thu nho (gia lap man hinh) thay vi doi zoom trang
+function emuOff(i, v) { if (!emuSig[i]) return; emuSig[i] = ''; try { v.webContents.disableDeviceEmulation(); } catch (e) {} }
 let activeGame = -1;         // acc dang hien trong tab Game (-1 = khong hien)
 let lastInputAll = Date.now();
 let savedPanelBounds = null;
@@ -314,10 +316,29 @@ function applyLayout() {
         v.setBounds({ x: Math.round(cell.x), y: Math.round(cell.y), width: Math.max(10, Math.round(cell.width)), height: Math.max(10, Math.round(cell.height)) });
         v.setVisible(true);
         const z = Math.max(0.3, Math.min(1, Number(cell.zoom) || 1));
-        if (zoomed[i] !== z) { zoomed[i] = z; try { v.webContents.setZoomFactor(z); } catch (eZ) {} }
+        if (gridScale === 'emu') {
+          // 08/12: zoom trang < 1 lam devicePixelRatio < 1 -> canh game (canvas) ve sai (toi/den, mat hoat anh) du nut van hien.
+          // Gia lap: trang van rong nhu tab rieng (dpr goc, zoom 1), chi thu nho hinh ra o -> game ve y nhu khi mo tab rieng.
+          if (zoomed[i] && zoomed[i] !== 1) { zoomed[i] = 1; try { v.webContents.setZoomFactor(1); } catch (eZ2) {} }
+          if (z >= 0.999) emuOff(i, v);
+          else {
+            const vw = Math.round(cell.width / z), vh = Math.round(cell.height / z), sig = vw + 'x' + vh + '@' + z;
+            if (emuSig[i] !== sig) {
+              const first = !emuSig[i]; emuSig[i] = sig;
+              try {
+                v.webContents.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: { width: vw, height: vh }, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0, viewSize: { width: vw, height: vh }, scale: z });
+              } catch (eE) { addLog(i, '[Luoi] gia lap loi: ' + (eE && eE.message)); }
+              if (first) setTimeout(() => { runJs(i, 'innerWidth+"x"+innerHeight+" dpr "+devicePixelRatio').then((r) => { if (r) addLog(i, '[Luoi] o ' + Math.round(cell.width) + 'x' + Math.round(cell.height) + ' -> game ve ' + r + ' thu ' + z); }); }, 1500);
+            }
+          }
+        } else {
+          emuOff(i, v);
+          if (zoomed[i] !== z) { zoomed[i] = z; try { v.webContents.setZoomFactor(z); } catch (eZ) {} }
+        }
         continue;
       }
       if (zoomed[i] && zoomed[i] !== 1) { zoomed[i] = 1; try { v.webContents.setZoomFactor(1); } catch (eZ1) {} }
+      emuOff(i, v);
       if (show) { v.setBounds(gameBounds); v.setVisible(true); }
       // Acc khong dang xem van phai "dang hien" (dat ngoai man hinh, giam FPS) de game tiep tuc chay (chuyen map, hoi sinh...) — neu an han thi Chromium dung ve hinh va game dung hinh den khi bam chuot vao
       // Acc nen: dat ra ngoai HAN cua so thi vai phut sau Chromium ha con ~1 khung/giay (do duoc) -> nhan vat dung.
@@ -665,7 +686,7 @@ ipcMain.handle('p:layout', (e, d) => {
 });
 ipcMain.handle('p:hide', () => { setHidden(!hidden); return hidden; });
 ipcMain.handle('p:grid', (e, d) => {
-  if (d && Array.isArray(d.cells)) { gridCells = d.cells.map((c) => ({ i: c.i | 0, x: +c.x || 0, y: +c.y || 0, width: +c.width || 0, height: +c.height || 0, zoom: +c.zoom || 1 })); gridCover = !!d.cover; }
+  if (d && Array.isArray(d.cells)) { gridCells = d.cells.map((c) => ({ i: c.i | 0, x: +c.x || 0, y: +c.y || 0, width: +c.width || 0, height: +c.height || 0, zoom: +c.zoom || 1 })); gridCover = !!d.cover; gridScale = d.scale === 'zoom' ? 'zoom' : 'emu'; }
   else { gridCells = null; gridCover = false; }
   applyLayout();
   for (let i = 0; i < nAcc(); i++) applyGridCover(i);

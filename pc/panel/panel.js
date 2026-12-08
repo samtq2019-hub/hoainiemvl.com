@@ -33,7 +33,7 @@
   var GRID_MODES = [['2', '2 ô', 2, 1], ['4', '4 ô', 2, 2], ['6', '6 ô', 3, 2], ['8', '8 ô', 4, 2], ['9', '9 ô', 3, 3], ['12', '12 ô', 4, 3], ['doc', 'Dọc 4 cột', 4, 1], ['doc6', 'Dọc 6 cột', 6, 1]];
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
-  var GR = { mode: lsGet('vlm_grid_mode', '4'), cover: lsGet('vlm_grid_cover', '0') === '1', page: +lsGet('vlm_grid_page', '0') || 0, last: '' };
+  var GR = { mode: lsGet('vlm_grid_mode', '4'), cover: lsGet('vlm_grid_cover', '0') === '1', scale: lsGet('vlm_grid_scale', 'emu') === 'zoom' ? 'zoom' : 'emu', page: +lsGet('vlm_grid_page', '0') || 0, last: '' };
   function gridMode() { for (var k = 0; k < GRID_MODES.length; k++) if (GRID_MODES[k][0] === GR.mode) return GRID_MODES[k]; return GRID_MODES[1]; }
   function gridAccs() { var out = []; if (!S.config) return out; S.config.accounts.forEach(function (a, i) { if (S.running[i]) out.push(i); }); return out; }
   function renderGrid() {
@@ -64,6 +64,10 @@
     var lb = el('label', ''); var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = GR.cover;
     cb.onchange = function () { GR.cover = cb.checked; lsSet('vlm_grid_cover', GR.cover ? '1' : '0'); GR.last = ''; reportGrid(); toast(GR.cover ? 'Đã bật Che ô: rê chuột vào ô mới hiện hình' : 'Đã tắt Che ô'); };
     lb.appendChild(cb); lb.appendChild(el('span', '', '🕶 Che ô (rê chuột mới hiện)')); bar.appendChild(lb);
+    var sc = el('button', 'btn sm', GR.scale === 'zoom' ? '🔍 Thu nhỏ: Zoom cũ' : '🔍 Thu nhỏ: Giống tab riêng');
+    sc.title = 'Giống tab riêng: game vẽ đủ cảnh + hoạt ảnh như mở tab riêng rồi thu nhỏ vào ô. Zoom cũ: cách trước (nhẹ hơn chút nhưng cảnh game có thể bị tối).';
+    sc.onclick = function () { GR.scale = GR.scale === 'zoom' ? 'emu' : 'zoom'; lsSet('vlm_grid_scale', GR.scale); GR.last = ''; renderGrid(); toast(GR.scale === 'zoom' ? 'Thu nhỏ kiểu Zoom cũ' : 'Thu nhỏ giống tab riêng'); };
+    bar.appendChild(sc);
     bar.appendChild(el('span', 'hint', 'Bấm trực tiếp vào ô để chơi tay · "Mở riêng" = xem to ở tab Game'));
     host.innerHTML = '';
     var show = accs.slice(GR.page * per, GR.page * per + per);
@@ -109,9 +113,9 @@
       var z = /^doc/.test(md[0]) ? Math.min(1, b.width / 420, b.height / 800) : Math.min(1, b.width / 1100, b.height / 700);
       out.push({ i: i, x: b.left, y: b.top, width: b.width, height: b.height, zoom: Math.max(0.3, Math.round(z * 100) / 100) });
     });
-    var key = JSON.stringify(out) + (GR.cover ? 'c' : '');
+    var key = JSON.stringify(out) + (GR.cover ? 'c' : '') + GR.scale;
     if (key === GR.last) return; GR.last = key;
-    API.setGrid({ cells: out, cover: GR.cover });
+    API.setGrid({ cells: out, cover: GR.cover, scale: GR.scale });
   }
   function renderGameMsg() {
     var m = $('#gameMsg'); var run = !!S.running[S.sel]; m.style.display = run ? 'none' : 'flex'; m.innerHTML = '';
