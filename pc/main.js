@@ -457,7 +457,7 @@ function applyHiddenWindow(on) {
         panel.setOpacity(Math.max(0.03, Math.min(0.9, Number(config.hide.dim) || 0.12)));
         panel.setSkipTaskbar(false);
       } else {
-        panel.setOpacity(0);
+        panel.setOpacity(config.hide.offscreen === true ? 0 : 0.01);   // 0.01: gan nhu vo hinh; opacity 0 -> Windows coi la khong hien -> game 1 khung/giay (log build 111)
         panel.setSkipTaskbar(true);
         panel.setIgnoreMouseEvents(true);
         // GOC LOI an lau -> trang xoa + 1 khung/giay: dua cua so ra -32000 (ngoai man hinh) thi Windows/Chromium coi la bi che,
