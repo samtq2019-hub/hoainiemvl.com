@@ -267,3 +267,5 @@
 - Win+L (log 07:53-08:33): ca 2 acc 1 khung/giay suot luc khoa, DT 'game gan nhu khong duoc ve' -> khi khoa may Windows ngung ve -> nhan vat gan nhu dung. Chua sua (can doi cach ve: offscreen rendering) - cho user quyet.
 - Test: mock PC (5 icon vn-n21, data-n=dc) mo 4/4; mock mobile goi5-8, mail3/4, nav, nv, navimg khong doi.
 - (08/12 09:02) User CHOT: KHONG lam ve ngam (offscreen) cho Win+L - anh huong nhieu phan da on dinh, khong dang. Khuyen user: khong khoa may khi treo, chi tat man hinh (Sleep=Never) hoac An game / khay. Cho user test build 111 (1.0.87) truoc khi lam tiep.
+## 1.0.88 (vlmauto-211) - MOBILE (user yeu cau)
+- Sat Thu: them 'Ket thuc Sat Thu o cap' (cfg stMaxLv, 0 = khong gioi han) ngay duoi hang chon cap bat dau: Khong gioi han / 150 / 160 / 170 / 180 / 190 / 200 (chi hien cap > cap bat dau). stOn(): cap >= stMaxLv (va stMaxLv > stMinLv) -> coi nhu tat Sat Thu: khong lam/mua Lenh Bai Sat Thu, tat 'Tu goi Sat Thu' cua game (troThu), xong hoat dong -> Thap. Log '[ST] Da dat cap ket thuc N ... bo Sat Thu -> lam viec khac / Thap'. Ly do: cap 200 la toi da, khong nhan exp.

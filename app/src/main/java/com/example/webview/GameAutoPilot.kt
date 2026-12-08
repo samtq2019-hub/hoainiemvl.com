@@ -80,6 +80,7 @@ data class AutoConfig(
     val pd: Boolean = true,
     val st: Boolean = true,
     val stMinLv: Int = 0,
+    val stMaxLv: Int = 0,
     val lbMua: Int = 0,
     val knbMua: Int = 0,
     val knbGiu: Int = 0,
@@ -145,6 +146,7 @@ data class AutoConfig(
         o.put("pd", pd)
         o.put("st", st)
         o.put("stMinLv", stMinLv)
+        o.put("stMaxLv", stMaxLv)
         o.put("lbMua", lbMua)
         o.put("knbMua", knbMua)
         o.put("knbGiu", knbGiu)
@@ -519,6 +521,7 @@ data class AutoConfig(
                 pd = o.optBoolean("pd", DEF.pd),
                 st = o.optBoolean("st", DEF.st),
                 stMinLv = clamp(o.optInt("stMinLv", DEF.stMinLv), 300),
+                stMaxLv = clamp(o.optInt("stMaxLv", DEF.stMaxLv), 300),
                 lbMua = clamp(o.optInt("lbMua", DEF.lbMua), LB_MUA_MAX),
                 knbMua = clamp(o.optInt("knbMua", DEF.knbMua), KNB_MUA_MAX),
                 knbGiu = clamp(o.optInt("knbGiu", DEF.knbGiu), KNB_GIU_MAX),
@@ -589,7 +592,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-210"
+        const val SCRIPT_VER = "vlmauto-211"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1106,7 +1109,7 @@ class GameAutoPilot(
     return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   };
 
-  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, goiMoNowAt: 0, hbMo: true, bossTuan: false, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, stMinLv: 0, lbMua: 0,
+  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, goiMoNowAt: 0, hbMo: true, bossTuan: false, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, stMinLv: 0, stMaxLv: 0, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
     ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 0 };
 
@@ -1469,7 +1472,7 @@ class GameAutoPilot(
     [/^bossTuan/, ['boss_tuan']], [/^(goiMo|hbMo|goiMoNowAt)$/, ['goi_mo']], [/^(farmMap|afterDaily)/, ['select_map', 'select_map_force']]
   ];
   // Doi cac khoa nay thi phai tinh lai che do (Nhiem vu / Pho Ban / Thap / Luyen Cong) ngay
-  var CFG_MODE_KEYS = /^(dt|pb|st|stMinLv|pld|thap|thapNeDon|thapNeDonStyle|thapAfterMode|thapMainSkill|afterDaily|farmMap|ldtMua|lbMua)/;
+  var CFG_MODE_KEYS = /^(dt|pb|st|stMinLv|stMaxLv|pld|thap|thapNeDon|thapNeDonStyle|thapAfterMode|thapMainSkill|afterDaily|farmMap|ldtMua|lbMua)/;
   function setCfg(j, t, imm, full) {
     var prevOn = !!A.cfg.on;
     var __oldCfg = A.cfg || {};
@@ -2434,8 +2437,10 @@ class GameAutoPilot(
   var stOn = function () {
     try {
       if (!A.cfg || !A.cfg.st) return false;
-      var mn = A.cfg.stMinLv | 0;
-      if (mn > 0) { var lvN = (A.info && (A.info.lvl | 0)) || 0; if (lvN > 0 && lvN < mn) return false; }
+      var mn = A.cfg.stMinLv | 0, mx = A.cfg.stMaxLv | 0, lvN = (A.info && (A.info.lvl | 0)) || 0;
+      if (mn > 0 && lvN > 0 && lvN < mn) return false;
+      // Ket thuc Sat Thu o cap (user 08/12: cap 200 la toi da, khong nhan exp nua -> chuyen Thap)
+      if (mx > 0 && mx > mn && lvN >= mx) return false;   // cap ket thuc phai lon hon cap bat dau
       return true;
     } catch (e) { return !!(A.cfg && A.cfg.st); }
   };
@@ -2581,7 +2586,8 @@ class GameAutoPilot(
     if (A.cfg.st && !stOn() && I.autoSt && ready('tt_st_lv', 120000)) {
       var rSl = await api('troThu', { dt: !!A.cfg.dt, ldt: !!A.cfg.dt, st: false, off: true, tat: ['st'] });
       var dSl = ''; try { dSl = JSON.stringify(rSl || {}).slice(0, 120); } catch (eJs) {}
-      note('[ST] Chua du cap ' + (A.cfg.stMinLv | 0) + ' (dang cap ' + (I.lvl | 0) + ') -> tat "Tu goi Sat Thu" cua game; phan hoi: ' + dSl);
+      var mxL = A.cfg.stMaxLv | 0, overMax = mxL > 0 && (I.lvl | 0) >= mxL;
+      note('[ST] ' + (overMax ? 'Da dat cap ket thuc ' + mxL : 'Chua du cap ' + (A.cfg.stMinLv | 0)) + ' (dang cap ' + (I.lvl | 0) + ') -> tat "Tu goi Sat Thu" cua game' + (overMax ? ', bo Sat Thu -> lam viec khac / Thap' : '') + '; phan hoi: ' + dSl);
       return;
     }
     var can = (A.cfg.dt && (!dt.auto || !I.autoLdt)) || (stOn() && !I.autoSt);

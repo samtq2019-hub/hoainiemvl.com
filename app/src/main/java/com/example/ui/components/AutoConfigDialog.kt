@@ -87,6 +87,7 @@ fun AutoConfigDialog(
     var k2kText by remember(tabIndex) { mutableStateOf(currentConfig.k2k.toString()) }
     var lbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.lbMua.toString()) }
     var stMinLvText by remember(tabIndex) { mutableStateOf(currentConfig.stMinLv.toString()) }
+    var stMaxLvText by remember(tabIndex) { mutableStateOf(currentConfig.stMaxLv.toString()) }
     var knbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.knbMua.toString()) }
     var knbGiuText by remember(tabIndex) { mutableStateOf(currentConfig.knbGiu.toString()) }
     var mailHourText by remember(tabIndex) { mutableStateOf(currentConfig.mailHour.toString()) }
@@ -107,6 +108,7 @@ fun AutoConfigDialog(
         k2k = parseClamped(k2kText, AutoConfig.K2K_MAX),
         lbMua = parseClamped(lbMuaText, AutoConfig.LB_MUA_MAX),
         stMinLv = parseClamped(stMinLvText, 300),
+        stMaxLv = parseClamped(stMaxLvText, 300),
         knbMua = parseClamped(knbMuaText, AutoConfig.KNB_MUA_MAX),
         knbGiu = parseClamped(knbGiuText, AutoConfig.KNB_GIU_MAX),
         mailHour = parseClamped(mailHourText, 23),
@@ -375,6 +377,29 @@ fun AutoConfigDialog(
                                     selected = stLvNow == lvOpt,
                                     tag = "auto_st_lv_$lvOpt"
                                 ) { stMinLvText = lvOpt.toString() }
+                            }
+                        }
+                        // Cap KET THUC Sat Thu (cap 200 = toi da, khong nhan exp) -> dat cap thi bo Sat Thu, chuyen Thap
+                        val stMaxNow = stMaxLvText.toIntOrNull() ?: 0
+                        Text(
+                            text = "Kết thúc Sát Thủ ở cấp (đạt cấp này thì bỏ Sát Thủ, chuyển Tháp):",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 9.sp,
+                            modifier = Modifier.padding(start = 28.dp, top = 2.dp)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 28.dp, end = 4.dp, top = 3.dp, bottom = 6.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            listOf(0, 150, 160, 170, 180, 190, 200).filter { it == 0 || it > stLvNow }.forEach { lvEnd ->
+                                CraftChip(
+                                    text = if (lvEnd == 0) "Không giới hạn" else "Cấp $lvEnd",
+                                    selected = stMaxNow == lvEnd,
+                                    tag = "auto_st_maxlv_$lvEnd"
+                                ) { stMaxLvText = lvEnd.toString() }
                             }
                         }
                     }
