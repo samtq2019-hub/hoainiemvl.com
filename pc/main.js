@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, Notification, shell, net, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, powerMonitor, Notification, shell, net, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -257,14 +257,16 @@ const METER_JS = "(function(){try{if(window.__vlmMeter)return;var m=window.__vlm
   "var raw=window.__vlmRaf||window.requestAnimationFrame.bind(window);var loop=function(){m.f++;raw(loop);};raw(loop);" +
   "setInterval(function(){m.t++;},1000);}catch(e){}})();";
 const meterPrev = {}, meter = {}, meterLogAt = {}, meterLastSt = {};
+let screenLocked = false;
 function meterState(i) {
+  if (screenLocked) return 'khoa';
   if (hidden) return 'an';
   if (minTrayMode && hidden) return 'thunho';
   if (gridCells && gridCells.some((c) => c.i === i)) return hidden ? 'an' : 'luoi';
   try { if (panel && !panel.isDestroyed() && panel.isMinimized()) return 'thunho'; } catch (e) {}
   return (i === activeGame && gameBounds.width > 10 && gameBounds.height > 10) ? 'xem' : 'nen';
 }
-const METER_ST_TXT = { xem: 'dang xem', nen: 'chay nen (khong xem)', an: 'an game', thunho: 'cua so thu nho (vao khay)', luoi: 'o luoi Nhieu acc' };
+const METER_ST_TXT = { khoa: 'MAY DANG KHOA (Win+L)', xem: 'dang xem', nen: 'chay nen (khong xem)', an: 'an game', thunho: 'cua so thu nho (vao khay)', luoi: 'o luoi Nhieu acc' };
 async function sampleMeter() {
   for (let i = 0; i < nAcc(); i++) {
     if (!alive(i)) { delete meter[i]; delete meterPrev[i]; continue; }
@@ -877,6 +879,17 @@ app.whenReady().then(() => {
   } catch (e) { console.error('Thieu file gen/*: chay "npm run extract" truoc', e); }
   config = loadConfig();
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
+  // Win+L (khoa may): ghi lai de do FPS trong luc khoa; mo khoa -> ve lai + kiem tra trang xoa
+  try {
+    powerMonitor.on('lock-screen', () => { screenLocked = true; addLog(-1, 'May vua KHOA (Win+L): game van chay nen; dong [Do FPS] se cho biet game co duoc ve khong'); });
+    powerMonitor.on('unlock-screen', () => {
+      screenLocked = false; addLog(-1, 'May da MO KHOA -> ve lai cua so + kiem tra trang xoa');
+      setTimeout(() => { try { repaintAll(''); } catch (e) {} }, 500);
+      setTimeout(() => { try { whiteCheck('sau khi mo khoa may'); } catch (e) {} }, 3000);
+    });
+    powerMonitor.on('suspend', () => addLog(-1, 'May vao che do NGU (sleep): game se dung cho toi khi may thuc'));
+    powerMonitor.on('resume', () => { addLog(-1, 'May thuc day -> tai lai trang thai'); setTimeout(() => { try { repaintAll(''); whiteCheck('sau khi may thuc'); } catch (e) {} }, 3000); });
+  } catch (ePm) {}
   createPanel();
   registerHotkey();
   setTimeout(restoreReopen, 1500);

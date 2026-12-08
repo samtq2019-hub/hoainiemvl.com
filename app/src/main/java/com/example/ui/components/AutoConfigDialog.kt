@@ -490,7 +490,50 @@ fun AutoConfigDialog(
                             AutoCheckRow("📨 Gửi thư về acc chính (KNB + đồ An Bang + gói mảnh)", draft.mailOn, "auto_check_mailOn") {
                                 draft = draft.copy(mailOn = it)
                             }
+                            if (draft.mailOn) {
+                                // Giong Sat Thu: tich la hien tuy chon ngay ben duoi
+                                val mailNowPending = draft.mailNowAt > currentConfig.mailNowAt
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 28.dp, top = 2.dp, bottom = 6.dp)
+                                        .testTag("auto_btn_mailNow")
+                                        .clickable { draft = draft.copy(mailNowAt = System.currentTimeMillis()) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (mailNowPending) Color(0xFF14532D) else Color(0xFF1E3A5F),
+                                    border = BorderStroke(1.dp, if (mailNowPending) Color(0xFF6EE7B7) else Color(0xFF60A5FA))
+                                ) {
+                                    Text(
+                                        text = if (mailNowPending) "✔ Đã đặt: bấm LƯU để gửi thư NGAY" else "📨 Gửi ngay (ưu tiên làm trước, bỏ qua \"đã gửi hôm nay\")",
+                                        color = Color(0xFFE5E7EB),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                                    )
+                                }
+                            }
                             AutoCheckRow("📦 Quét túi, tự mở gói mảnh (bấm Mở gói từng gói) — dùng cho acc chính nhận gói", draft.goiMo, "auto_check_goiMo") { draft = draft.copy(goiMo = it) }
+                            if (draft.goiMo) {
+                                val goiNowPending = draft.goiMoNowAt > currentConfig.goiMoNowAt
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 28.dp, top = 2.dp, bottom = 6.dp)
+                                        .testTag("auto_btn_goiMoNow")
+                                        .clickable { draft = draft.copy(goiMoNowAt = System.currentTimeMillis()) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (goiNowPending) Color(0xFF14532D) else Color(0xFF1E3A5F),
+                                    border = BorderStroke(1.dp, if (goiNowPending) Color(0xFF6EE7B7) else Color(0xFF60A5FA))
+                                ) {
+                                    Text(
+                                        text = if (goiNowPending) "✔ Đã đặt: bấm LƯU để mở gói NGAY" else "📦 Mở gói ngay (quét túi + rương mở rộng luôn)",
+                                        color = Color(0xFFE5E7EB),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                                    )
+                                }
+                            }
                             AutoCheckRow("🧧 Tự mở Hồng bao / Đại hồng bao trong túi", draft.hbMo, "auto_check_hbMo") { draft = draft.copy(hbMo = it) }
                             AutoCheckRow("👹 Đánh Boss Tuần (đánh tối đa 2 lượt, đạt S thì nhận rương)", draft.bossTuan, "auto_check_bossTuan") { draft = draft.copy(bossTuan = it) }
                             val btNowPending = draft.bossTuanNowAt > currentConfig.bossTuanNowAt
@@ -533,25 +576,6 @@ fun AutoConfigDialog(
                                 AutoCheckRow("Gửi KNB", draft.mailKnb, "auto_check_mailKnb") { draft = draft.copy(mailKnb = it) }
                                 AutoCheckRow("Gửi đồ có tên An Bang (trong túi)", draft.mailAnBang, "auto_check_mailAnBang") { draft = draft.copy(mailAnBang = it) }
                                 AutoCheckRow("Đóng gói + gửi gói mảnh Hoàng Kim (Lò rèn → Lò Hoàng Kim → Gói)", draft.mailGoi, "auto_check_mailGoi") { draft = draft.copy(mailGoi = it) }
-                                val mailNowPending = draft.mailNowAt > currentConfig.mailNowAt
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp)
-                                        .testTag("auto_btn_mailNow")
-                                        .clickable { draft = draft.copy(mailNowAt = System.currentTimeMillis()) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (mailNowPending) Color(0xFF14532D) else Color(0xFF1E3A5F),
-                                    border = BorderStroke(1.dp, if (mailNowPending) Color(0xFF6EE7B7) else Color(0xFF60A5FA))
-                                ) {
-                                    Text(
-                                        text = if (mailNowPending) "✔ Đã đặt: bấm LƯU để gửi thư NGAY (ưu tiên trước mọi việc)" else "📨 Gửi thư ngay (ưu tiên làm trước, bỏ qua \"đã gửi hôm nay\")",
-                                        color = Color(0xFFE5E7EB),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
-                                    )
-                                }
                                 Text(
                                     text = "Acc chính để tắt mục này. Bật là gửi thật ngay khi acc rảnh (mỗi chu kỳ 1 lần).",
                                     color = Color(0xFF94A3B8),

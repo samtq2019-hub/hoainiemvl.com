@@ -118,6 +118,7 @@ data class AutoConfig(
     val hbMo: Boolean = true,
     val bossTuan: Boolean = false,
     val bossTuanNowAt: Long = 0L,
+    val goiMoNowAt: Long = 0L,
     val mailDry: Boolean = true,
     val mailNowAt: Long = 0L,
     // --- To doi: OFF / LEADER (moi) / MEMBER (tu dong y) ---
@@ -180,6 +181,7 @@ data class AutoConfig(
         o.put("hbMo", hbMo)
         o.put("bossTuan", bossTuan)
         o.put("bossTuanNowAt", bossTuanNowAt)
+        o.put("goiMoNowAt", goiMoNowAt)
         o.put("mailDry", mailDry)
         o.put("mailNowAt", mailNowAt)
         o.put("partyRole", normalizePartyRole(partyRole))
@@ -554,6 +556,7 @@ data class AutoConfig(
                 hbMo = o.optBoolean("hbMo", DEF.hbMo),
                 bossTuan = o.optBoolean("bossTuan", DEF.bossTuan),
                 bossTuanNowAt = o.optLong("bossTuanNowAt", 0L),
+                goiMoNowAt = o.optLong("goiMoNowAt", 0L),
                 mailDry = o.optBoolean("mailDry", DEF.mailDry),
                 mailNowAt = o.optLong("mailNowAt", 0L),
                 partyRole = normalizePartyRole(o.optString("partyRole", DEF.partyRole)),
@@ -586,7 +589,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-208"
+        const val SCRIPT_VER = "vlmauto-209"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1103,7 +1106,7 @@ class GameAutoPilot(
     return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   };
 
-  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, bossTuan: false, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, stMinLv: 0, lbMua: 0,
+  var DEF = { craftOn: false, craftDry: true, craftMax: 10, craftLines: 6, craftCapStr: 0, craftCapAgi: 0, craftElems: '', craftPrefs: '', mailOn: false, mailTo: '', mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, goiMoNowAt: 0, hbMo: true, bossTuan: false, mailDry: true, mailNowAt: 0, partyRole: 'OFF', partyLeader: '', partyInvite: '', on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, stMinLv: 0, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
     ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 0 };
 
@@ -1463,7 +1466,7 @@ class GameAutoPilot(
     [/^khan/, ['khan']], [/^qua$/, ['qua']], [/^ldt|^k2k/, ['ldt']], [/^pd$/, ['pd_open']], [/^lb/, ['lb']],
     [/^(ttl|tt2|qht)/, ['tt', 'buff_scan_15m']], [/^knb/, ['knb']], [/^theGiaoDich/, ['theGd']],
     [/^doiNguyenLieu|^ev|^hb/, ['evHongBao']], [/^bang/, ['bang_shop']], [/^pb$/, ['pb_probe']], [/^dt$/, ['dt_stall_skip']],
-    [/^bossTuan/, ['boss_tuan']], [/^(goiMo|hbMo)$/, ['goi_mo']], [/^(farmMap|afterDaily)/, ['select_map', 'select_map_force']]
+    [/^bossTuan/, ['boss_tuan']], [/^(goiMo|hbMo|goiMoNowAt)$/, ['goi_mo']], [/^(farmMap|afterDaily)/, ['select_map', 'select_map_force']]
   ];
   // Doi cac khoa nay thi phai tinh lai che do (Nhiem vu / Pho Ban / Thap / Luyen Cong) ngay
   var CFG_MODE_KEYS = /^(dt|pb|st|stMinLv|pld|thap|thapNeDon|thapNeDonStyle|thapAfterMode|thapMainSkill|afterDaily|farmMap|ldtMua|lbMua)/;
@@ -9712,6 +9715,9 @@ class GameAutoPilot(
   }
   async function goiMoTick(I) {
     if (!A.cfg.goiMo && !A.cfg.hbMo) return;
+    // Nut 'Mo goi ngay' (cai dat): goiMoNowAt moi -> quet tui ngay, bo qua cho 15 phut
+    var gNow = Number(A.cfg.goiMoNowAt) || 0;
+    if (gNow > (A.goiNowSeen || 0)) { A.goiNowSeen = gNow; delete A.cool.goi_mo; note('[MoTui] Mo goi NGAY theo yeu cau'); }
     if (I && (I.lvl | 0) > 0 && (I.lvl | 0) < 20) return;
     if (!ranh() || isModalLocked()) return;
     if (!ready('goi_mo', 15 * 60000)) return;
