@@ -672,7 +672,9 @@ ipcMain.handle('p:grid', (e, d) => {
   return true;
 });
 // "Che o": lop den chi de che (khong bat chuot, khong doi cach game chay), re chuot vao trang thi tu an
-const COVER_CSS = '#__vlmCov{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483647;pointer-events:none}html:hover #__vlmCov{display:none}';
+// (08/12 anh user: lop den chi che duoc canh game, cac nut/khung chat cua game co z-index cao van noi len tren -> trong nhu 'mat hoat anh'.
+//  Nay lam mo TOAN BO trang (body opacity 0, nen den) khi chuot khong nam tren o; re chuot vao la hien lai het. Game van chay/ve nhu cu.)
+const COVER_CSS = 'html{background:#000!important}html:not(:hover) body{opacity:0!important}#__vlmCov{display:none}';
 function applyGridCover(i) {
   if (!alive(i)) return;
   const on = !!(gridCells && gridCover && gridCells.some((c) => c.i === i));
