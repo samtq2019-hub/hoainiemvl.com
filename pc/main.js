@@ -27,6 +27,10 @@ const emuSig = {};   // o luoi: ve game o kich thuoc that roi thu nho (gia lap m
 const UI_RESET_JS = 'try{window.__vlmAuto&&window.__vlmAuto.uiReset&&window.__vlmAuto.uiReset()}catch(e){}';
 // Doc giao dien dang hien: PC (>=5 icon vn-n21) hay mobi (#tabs) -> ghi log; dong thoi bao script doc lai ngay (isPcUi nho 15s)
 const UI_DIAG_JS = "(function(){var n=0;try{document.querySelectorAll('button.vn-n21').forEach(function(b){if(b.offsetWidth>0)n++})}catch(e){}var t=document.querySelector('#tabs'),tv=!!(t&&t.offsetWidth>0);" + UI_RESET_JS + "return innerWidth+'x'+innerHeight+' dpr '+devicePixelRatio+' | giao dien '+(n>=5?'PC':(tv?'MOBI':'chua ro'))+' (icon PC '+n+', thanh mobi '+(tv?'hien':'an')+')'})()";
+function setZoomTrue(i, v, z) {
+  zoomed[i] = z;
+  try { const cur = v.webContents.getZoomFactor(); if (Math.abs(cur - z) > 0.001) v.webContents.setZoomFactor(z); } catch (e) {}
+}
 function emuOff(i, v) { if (!emuSig[i]) return; emuSig[i] = ''; try { v.webContents.disableDeviceEmulation(); } catch (e) {} setTimeout(() => runJs(i, UI_RESET_JS), 800); }
 let activeGame = -1;         // acc dang hien trong tab Game (-1 = khong hien)
 let lastInputAll = Date.now();
@@ -41,14 +45,21 @@ let psbId = -1;
 
 // ---------- tiet kiem RAM (phai dat truoc khi app san sang; doi xong can khoi dong lai app) ----------
 (function earlyRamSwitches() {
-  let lowRam = true;
+  let lowRam = true, noOcc = true;
   try {
     const j = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'config.json'), 'utf8'));
     if (j && j.hide && j.hide.lowRam === false) lowRam = false;
+    if (j && j.hide && j.hide.noOcclusion === false) noOcc = false;
   } catch (e) {}
+  // 08/12 log build 118: an game / khay van 1 khung/giay du cua so giu tai cho (opacity 0.01) -> Windows van coi cua so bi che.
+  // Tat bo tinh 'bi che' cua Chromium (cach chuan cua Electron). Co tu chua trang xoa (whiteCheck). config.hide.noOcclusion=false de tat.
+  const feats = [];
+  if (noOcc) feats.push('CalculateNativeWinOcclusion');
+  if (lowRam) feats.push('IsolateOrigins', 'site-per-process');
+  if (feats.length) app.commandLine.appendSwitch('disable-features', feats.join(','));
   if (!lowRam) return;
   app.commandLine.appendSwitch('enable-low-end-device-mode');            // cache nho hon, it luong hon
-  app.commandLine.appendSwitch('disable-features', 'IsolateOrigins,site-per-process');   // gop tien trinh khung nhung -> it RAM   // gop tien trinh khung nhung -> it RAM
+  // (disable-features IsolateOrigins,site-per-process da gop o tren: gop tien trinh khung nhung -> it RAM)
   app.commandLine.appendSwitch('js-flags', '--expose-gc');               // cho phep don rac JS dinh ky
   app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024));
 })();
@@ -322,7 +333,7 @@ function applyLayout() {
         if (gridScale === 'emu') {
           // 08/12: zoom trang < 1 lam devicePixelRatio < 1 -> canh game (canvas) ve sai (toi/den, mat hoat anh) du nut van hien.
           // Gia lap: trang van rong nhu tab rieng (dpr goc, zoom 1), chi thu nho hinh ra o -> game ve y nhu khi mo tab rieng.
-          if (zoomed[i] && zoomed[i] !== 1) { zoomed[i] = 1; try { v.webContents.setZoomFactor(1); } catch (eZ2) {} }
+          setZoomTrue(i, v, 1);   // zoom cu (ban 116-117) duoc Chromium LUU theo acc -> log 118 'dpr 0.58': luon kiem tra zoom that
           if (z >= 0.999 && !gridMob) emuOff(i, v);
           else {
             const vw = Math.round(cell.width / z), vh = Math.round(cell.height / z), sig = vw + 'x' + vh + '@' + z + (gridMob ? 'm' : '');
@@ -337,11 +348,11 @@ function applyLayout() {
           }
         } else {
           emuOff(i, v);
-          if (zoomed[i] !== z) { zoomed[i] = z; try { v.webContents.setZoomFactor(z); } catch (eZ) {} }
+          setZoomTrue(i, v, z);
         }
         continue;
       }
-      if (zoomed[i] && zoomed[i] !== 1) { zoomed[i] = 1; try { v.webContents.setZoomFactor(1); } catch (eZ1) {} }
+      setZoomTrue(i, v, 1);
       emuOff(i, v);
       if (show) { v.setBounds(gameBounds); v.setVisible(true); }
       // Acc khong dang xem van phai "dang hien" (dat ngoai man hinh, giam FPS) de game tiep tuc chay (chuyen map, hoi sinh...) — neu an han thi Chromium dung ve hinh va game dung hinh den khi bam chuot vao
@@ -392,7 +403,7 @@ function openGame(i) {
     g.retryT = setTimeout(() => { try { if (alive(i) && games[i] === g) w.loadURL(config.accounts[i].url || GAME_URL); } catch (e) {} }, delay);
     addLog(i, 'Tai game that bai (' + desc + ') -> thu lai sau ' + Math.round(delay / 1000) + 's');
   });
-  w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); });
+  w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); setTimeout(() => { try { applyLayout(); } catch (eAL) {} }, 1200); });
   w.on('before-input-event', () => noteInput());
   // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
   const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return false}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return 'visible'}});d.hasFocus=function(){return true};var stop=function(e){e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);}catch(e){}})();";

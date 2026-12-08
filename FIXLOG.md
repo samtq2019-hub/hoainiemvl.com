@@ -304,3 +304,8 @@
 - Script: chi them __vlmAuto.uiReset() (xoa nho isPcUi 15s) - PC goi khi o doi giao dien PC<->mobi; mobile khong goi.
 - PC main.js: gridMob (panel gui mob=true khi che do doc*), o Doc luon gia lap (ke ca he so 1); roi luoi -> tra ve PC + uiReset. Log '[Luoi] o WxH (doc, kieu mobi) -> game ve 420x980 dpr 1 | giao dien MOBI/PC (...)'.
 - Luu y: bam 'Mo rieng' (tab Game rong) acc quay ve giao dien PC -> auto dung duong PC.
+
+## PC sau log build 118 (08/12 11:11) - CHI PC
+- Luoi Doc da ra giao dien MOBI (log '[Luoi] ... giao dien MOBI') -> auto chay duong mobile. NHUNG 'game ve 727x1543 dpr 0.58': zoom 0.58 cua ban 116-117 bi Chromium LUU theo tung acc (partition persist) -> app tuong zoom=1 nen khong tra ve. Sua: setZoomTrue doc zoom THAT (getZoomFactor) va dat lai moi lan bo cuc + 1.2s sau moi lan tai trang. (Co the ca tab Game rieng cung dang bi zoom cu -> canh toi.)
+- An game / khay: van 've 1 khung/giay' du opacity 0.01. Them disable-features=CalculateNativeWinOcclusion (cach chuan Electron; gop chung voi IsolateOrigins,site-per-process vi appendSwitch sau ghi de truoc). Tat bang config.hide.noOcclusion=false. Trang xoa (ly do go o build 68) da xac dinh do 'thu nho gia' + co whiteCheck tu chua.
+- Con lai trong log: Acc chinh thieu The Giao Dich (user bat 'Tu mua The Giao Dich'); Acc 2 'Khong thay muc Cong hien' luc vua vao game (cho log tiep); mo goi: 2 acc khong co goi manh (Acc chinh chua mo khoa ruong mo rong).
