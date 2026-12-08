@@ -592,7 +592,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-216"
+        const val SCRIPT_VER = "vlmauto-217"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -10825,6 +10825,21 @@ class GameAutoPilot(
       if (!A.bootDone && A.cfg.on) {
         if (!A.bootStart) { A.bootStart = Date.now(); note('[Khoi dong] Vao game: quet hoat dong -> mua do theo ngay -> roi moi chay hoat dong'); }
         if ((A.cfgSeq | 0) === runSeq) await safeStep(nvScanTick, 'nvScan');
+        // CHI APP PC (log build 119): buoc quet bang Nhiem vu bi bo qua (dang co bang/hop mo...) ma van mua do + chay hoat dong -> sai tien trinh user dat.
+        // Nay tren PC: chua quet xong thi CHO (toi da 3 phut), ghi ro ly do, thu lai ngay nhip sau. Mobile (khong co __vlmPcApp) giu nguyen.
+        if (window.__vlmPcApp && !A.nvLoadChecked && !A.cfg.thapNeDon && (A.cfg.dt || A.cfg.pb || A.cfg.pld) && Date.now() - A.bootStart < 180000) {
+          var nvWhy = [];
+          try {
+            if (I0.dead) nvWhy.push('nhan vat chet'); if (I0.sat) nvWhy.push('dang danh Sat Thu');
+            if (A.boatBusy) nvWhy.push('dang di thuyen'); if (A.btFightUntil && Date.now() < A.btFightUntil) nvWhy.push('dang danh Boss Tuan');
+            if (isUserControlling(8000) || Date.now() - A.userAt <= 2500) nvWhy.push('nguoi dung dang thao tac');
+            if (isModalLocked()) nvWhy.push('dang khoa bang cho viec khac'); if (isAuthOrProtectedModalOpen()) nvWhy.push('hop dang nhap/bao ve dang mo');
+            var mdB = document.getElementById('modal'); if (mdB && !mdB.classList.contains('hidden')) nvWhy.push('bang game dang mo: "' + noAccent((mdB.textContent || '')).replace(/\s+/g, ' ').trim().slice(0, 40) + '"');
+          } catch (eWhy) {}
+          if (ready('boot_nv', 30000)) note('[Khoi dong] Chua quet duoc bang Nhiem vu (' + (nvWhy.join(', ') || 'chua mo duoc bang') + ') -> cho quet xong roi moi mua do / chay hoat dong (toi da 3 phut)');
+          A.nvScanNow = true; delete A.cool.nv_scan;
+          return;
+        }
         var bootBuy = [[daTau, 'muaLBDT'], [muaVatPhamBangHoi, 'bangHoi'], [muaTheGiaoDich, 'theGd'], [khan, 'khan']];
         for (var bi = 0; bi < bootBuy.length; bi++) { if (!await safeStep(bootBuy[bi][0], bootBuy[bi][1])) break; }
         var Ib = (A.info && A.info.ok) ? A.info : I0;
