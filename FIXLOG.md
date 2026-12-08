@@ -276,3 +276,6 @@
 - Gui thu: game bao 'Can The Giao Dich de gui thu kem KNB / do' -> dung ngay, log huong dan bat 'Tu mua The Giao Dich' (truoc day thu lai nhieu muc KNB vo ich).
 ## PC cap nhat (08/12 09:44)
 - Anh user: thanh ben bao 'Co ban PC moi build 112' trong khi da co 113 (ket qua kiem tra cu). Them nut '⟳ Tim ban moi nhat' ngay duoi 'Cap nhat ngay'; downloadAndApply kiem tra lai release pc-latest ngay truoc khi tai -> luon tai build moi nhat, khong phai cap nhat 2 lan.
+## 1.0.90 (vlmauto-214) - MOBILE: TRA MO GOI MANH VE BAN DA CHOT (1.0.84)
+- User 10:14: mo goi manh dang loi quet tui. Nguyen nhan: 1.0.89 (giam lag) doi goiMoRun tren mobile ve mailGridCells + bo loc o trong -> KHAC ban 1.0.84 user da test ok. Nay chep NGUYEN goiMoRun cua 1.0.84 (commit ef83aca), chi giu 1 cho chan PC trong openBag (isPcUi -> khong bam tab an; mobile y nhu 1.0.84).
+- QUY TAC: KHONG DUOC sua goiMoRun cho mobile nua. Moi thay doi cho PC phai nam ngoai ham nay hoac chan bang isPcUi() ma KHONG doi duong chay mobile.

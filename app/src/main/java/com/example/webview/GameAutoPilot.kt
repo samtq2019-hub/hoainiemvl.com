@@ -592,7 +592,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-213"
+        const val SCRIPT_VER = "vlmauto-214"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -9490,8 +9490,7 @@ class GameAutoPilot(
   async function goiMoRun() {
     var wantGoi = !!A.cfg.goiMo, wantHb = !!A.cfg.hbMo;
     // Uu tien luoi theo hinh dang (tui PC co nhieu o trong), khong duoc thi cach cu (mobile on dinh)
-    var pcBag = isPcUi();
-    var gridOf = function (root, lim) { var g0 = mailGridCells(root, lim); if (!pcBag) return g0; /* mobile: giu nguyen cach cu (nhe, khong do kich thuoc tung o) */ if (!root || root === document.body) return g0.length >= 3 ? g0 : bagGridCells(root); var g1 = bagGridCells(root); return g1.length >= g0.length ? g1 : g0; };
+    var gridOf = function (root, lim) { var g0 = mailGridCells(root, lim); if (!root || root === document.body) return g0.length >= 3 ? g0 : bagGridCells(root); var g1 = bagGridCells(root); return g1.length >= g0.length ? g1 : g0; };
     var findMoRongBtnVis = function () {
       var b0 = uiFindBtn(document, ['mo rong'], { maxLen: 26 });
       if (b0) return b0;
@@ -9508,7 +9507,7 @@ class GameAutoPilot(
     // Mo Hanh trang: uu tien nut tab data-t="inv" (mobile hien; PC co the AN nhung .click() van chay) -> cho nut "Mo rong" (dau tui, canh so o) hien.
     // Log PC build 85: bam icon theo thu tu khong mo duoc tui (nut Mo rong van an 0x0) va quet nham 15 o cua thanh khac.
     var openBag = async function () {
-      var tbI = isPcUi() ? null : (document.querySelector('#tabs button[data-t="inv"]') || document.querySelector('[data-t="inv"]'));   // PC: bam icon data-n=dc
+      var tbI = isPcUi() ? null : (document.querySelector('#tabs button[data-t="inv"]') || document.querySelector('[data-t="inv"]'));   // PC: bam icon data-n=dc (mobile: nhu 1.0.84)
       if (tbI) { try { tbI.click(); } catch (eT) { uiClick(tbI); } await sleep(650); }
       var vis = await uiWait(findMoRongBtnVis, tbI ? 1800 : 300, 150);
       if (vis) return true;
@@ -9630,7 +9629,7 @@ class GameAutoPilot(
         if (i >= cells.length) break;
       }
       if (i === lastI) { if (++sameI > 40) { i++; sameI = 0; continue; } } else { lastI = i; sameI = 0; }
-      if (pcBag && !bagCellHasItem(cells[i])) { i++; continue; }   // o trong (tui PC 17/60) -> bo qua, khong bam
+      if (!bagCellHasItem(cells[i])) { i++; continue; }   // o trong (tui PC 17/60) -> bo qua, khong bam
       var ik = imgKeyOf(cells[i]);
       if (useImg && !((wantGoi && imgMem.goi[ik]) || (wantHb && imgMem.hb[ik]))) { nSkipImg++; i++; continue; }
       uiClick(cells[i]);
