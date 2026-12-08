@@ -1,4 +1,12 @@
 # Nhat ky sua (KHONG sua lai cac muc "on dinh" tru khi co log chung minh sai)
+## !!! DANH SACH KHOA - KHONG DUOC DONG VAO KHI USER CHUA NOI (user chot 08/12 10:37) !!!
+- MOBILE - Mo goi manh: ham goiMoRun = NGUYEN BAN 1.0.84 (commit ef83aca), da tra ve o 1.0.90. Chi duoc sua khi user yeu cau ro.
+- MOBILE - Lay goi manh trong Lo ren (mailPackFragments) + Gui thu (mailRunOnce, mailSelectedList, mailListAdded, mailFindConfirm, mailHandleConfirm): = ban 1.0.80 (commit 81f1aae).
+- MOBILE - Mua do Bang + Cong hien (muaVatPhamBangHoi): logic doc the/nut nhu 07/12; moi them cho PC phai chan isPcUi().
+- MOBILE - Gui thu / hong bao / party / Discord / CS-phai: da duyet.
+- QUY TAC: user chua yeu cau sua mobile thi KHONG sua duong chay mobile. Sua cho PC: dat ngoai cac ham tren hoac chan bang isPcUi() (co >=5 button.vn-n21 dang hien) sao cho mobile chay y nguyen. Truoc khi push: so sanh cac ham khoa voi commit da chot (python tach ham + difflib) - khong duoc co dong thay doi chay tren mobile.
+- User bao 'test ok' muc nao (mobile/PC) -> them ngay vao danh sach khoa nay kem ban + commit.
+
 ## On dinh - da chay tot tren mobile
 - Mua do Bang (muaVatPhamBangHoi) + Cong hien: mobile OK (user xac nhan 07/12). Chi moi noi thoi gian cho (4s) + fallback; KHONG doi logic doc the/nut.
 - Gui thu / mo goi / hong bao / party invite / Discord / CS-phai: da duyet, khong dong.
