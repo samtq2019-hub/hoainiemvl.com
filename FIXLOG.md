@@ -266,3 +266,4 @@
 - Khan PC: thu 2 lan chua xong -> khong giu Leo Thap (log: 'Cho xong viec mua/doi (Khan)' 20 phut).
 - Win+L (log 07:53-08:33): ca 2 acc 1 khung/giay suot luc khoa, DT 'game gan nhu khong duoc ve' -> khi khoa may Windows ngung ve -> nhan vat gan nhu dung. Chua sua (can doi cach ve: offscreen rendering) - cho user quyet.
 - Test: mock PC (5 icon vn-n21, data-n=dc) mo 4/4; mock mobile goi5-8, mail3/4, nav, nv, navimg khong doi.
+- (08/12 09:02) User CHOT: KHONG lam ve ngam (offscreen) cho Win+L - anh huong nhieu phan da on dinh, khong dang. Khuyen user: khong khoa may khi treo, chi tat man hinh (Sleep=Never) hoac An game / khay. Cho user test build 111 (1.0.87) truoc khi lam tiep.
