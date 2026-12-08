@@ -692,6 +692,11 @@
           bt.disabled = true; bt.textContent = 'Đang bắt đầu tải…'; API.updApply();
         };
         b.appendChild(bt);
+        // Tim ban moi hon ban dang bao (vd dang bao 112 ma da co 113)
+        var ck2 = el('button', 'btn sm', '⟳ Tìm bản mới nhất');
+        ck2.style.marginTop = '6px';
+        ck2.onclick = function () { ck2.disabled = true; ck2.textContent = 'Đang tìm…'; API.updCheck(); };
+        b.appendChild(ck2);
         return;
       }
       if (st === 'downloading') {

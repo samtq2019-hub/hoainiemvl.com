@@ -796,6 +796,8 @@ async function checkUpdate(manual) {
 }
 async function downloadAndApply() {
   if (updState.state === 'ready') return applyUpdate();
+  // Kiem tra lai ngay truoc khi tai: luon lay build MOI NHAT (tranh hien build 112 trong khi da co 113 -> phai cap nhat 2 lan)
+  if (updState.state === 'available') { try { await checkUpdate(false); } catch (eC) {} }
   if (updState.state !== 'available' || !updState.url) return false;
   updState.pct = 0; updSet('downloading');
   addLog(-1, 'Dang tai ban PC moi build ' + updState.ver + '...');

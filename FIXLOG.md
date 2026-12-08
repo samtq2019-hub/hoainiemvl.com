@@ -274,3 +274,5 @@
 - PC (log build 111): icon thanh duoi la nut BAT/TAT cua so -> uiClick gui nhieu su kien = mo roi dong ngay ('Bam Hanh trang nhung khong thay Mo rong', 'Khong thay muc Cong hien', 'Khong thay o nhap ten can moi'). Sua: tren PC bam icon vn-n21 DUNG 1 lan (el.click) trong uiOpenNav; icon Bang chi .click() (bo dispatchRealUiClick). Test mock icon bat/tat: mo 4/4.
 - PC an game / khay: 'an game: ve 1 khung/giay' -> cua so opacity 0 bi Windows coi la khong hien. Nay opacity 0.01 (gan nhu vo hinh).
 - Gui thu: game bao 'Can The Giao Dich de gui thu kem KNB / do' -> dung ngay, log huong dan bat 'Tu mua The Giao Dich' (truoc day thu lai nhieu muc KNB vo ich).
+## PC cap nhat (08/12 09:44)
+- Anh user: thanh ben bao 'Co ban PC moi build 112' trong khi da co 113 (ket qua kiem tra cu). Them nut '⟳ Tim ban moi nhat' ngay duoi 'Cap nhat ngay'; downloadAndApply kiem tra lai release pc-latest ngay truoc khi tai -> luon tai build moi nhat, khong phai cap nhat 2 lan.
