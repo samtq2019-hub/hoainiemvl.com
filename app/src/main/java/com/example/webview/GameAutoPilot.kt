@@ -589,7 +589,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-209"
+        const val SCRIPT_VER = "vlmauto-210"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -2600,6 +2600,8 @@ class GameAutoPilot(
     if (I && I.khan) { dayAdd('khanDone', 1); return; }
     if (dayGet('khanDone') > 0) return;
     if (I.dg || I.tower || I.sat || I.dead || !ranh() || !ready('khan', 90000)) return;
+    A.khanTry = (A.khanTry && A.khanTry.d === vnTradeDay()) ? A.khanTry : { d: vnTradeDay(), n: 0 };
+    A.khanTry.n++;
     var r = await api('khan', {}, 60000);
     if (r && r.ok && r.xong) {
       var I2 = await info();
@@ -6817,6 +6819,15 @@ class GameAutoPilot(
       var waitAndClickSubTab = async function (keywords, maxWaitMs) {
         var deadline = Date.now() + (maxWaitMs || 1500);
         while (Date.now() < deadline) {
+          if (keywords.indexOf('cong hien') >= 0 && isPcUi()) {
+            // PC: tab trong cua so Bang co data-t (bang=Thong tin, gop=Cong hien, shop=Cua hang); quet body bi cat 320 phan tu -> khong toi
+            var gpT = document.querySelector('[data-t="gop"]');
+            if (gpT && isVis(gpT) && !(gpT.closest && gpT.closest('nav#tabs'))) {
+              try { gpT.click(); } catch (eG0) {}
+              await sleep(320);
+              return true;
+            }
+          }
           if (keywords.indexOf('cua hang') >= 0) {
             var sbT = document.querySelector('button[data-t="shop"]');
             if (sbT && isVis(sbT) && !(sbT.closest && sbT.closest('nav#tabs'))) {
@@ -7983,6 +7994,8 @@ class GameAutoPilot(
         if (!/^(Khan|TheGD|KNB|SuKien|Bang)/.test(nm)) continue;
         // The Giao Dich da thu 2 lan ma chua mua duoc (thieu KNB khoa / khong thay nut) -> khong chan Leo Thap (log 22:25-22:27: ket o Nhiem Vu)
         if (nm === 'TheGD' && A.theGdTry && A.theGdTry.d === vnTradeDay() && A.theGdTry.n >= 2) continue;
+        // PC (log 08/12: 'Cho xong viec mua/doi (Khan)' giu 20 phut): Khan thu 2 lan chua xong -> khong giu Leo Thap
+        if (nm === 'Khan' && isPcUi() && A.khanTry && A.khanTry.d === vnTradeDay() && A.khanTry.n >= 2) continue;
         if (nm === 'KNB') {
           // Khong du luong de doi du 1 KNB thi coi nhu khong the lam -> khong chan thap
           var vi = viKnb(I);
@@ -8197,6 +8210,19 @@ class GameAutoPilot(
   }
   // Bam nut tren thanh menu duoi (Hanh trang, Lo ren, To doi, He thong, Nhan vat). Bang mo ra co the la modal HOAC bang ben duoi.
   var UI_NAV_DATA_N = { 'lo ren': 'lr', 'bang hoi': 'bang' };
+  // PC (log 08/12 08:33): thanh icon duoi button.vn-n21 co data-n: nv=Nhan vat, dc=Hanh trang, kn=Ky nang, lr=Lo ren, nvu=Nhiem vu,
+  // hh=Hao huu, doi=To doi, bang=Bang hoi, ht=He thong. CHI dung khi dang o giao dien PC (isPcUi) -> mobile giu nguyen.
+  var UI_NAV_DATA_N_PC = { 'nhan vat': 'nv', 'hanh trang': 'dc', 'vo cong': 'kn', 'ky nang': 'kn', 'lo ren': 'lr', 'nhiem vu': 'nvu', 'to doi': 'doi', 'bang hoi': 'bang', 'he thong': 'ht' };
+  function isPcUi() {
+    try { var v = document.querySelectorAll('button.vn-n21'), n = 0; for (var i = 0; i < v.length && n < 5; i++) if (isVis(v[i])) n++; return n >= 5; } catch (e) { return false; }
+  }
+  function pcNavIcon(name) {
+    try {
+      var dn = UI_NAV_DATA_N_PC[name]; if (!dn) return null;
+      var e = document.querySelector('button.vn-n21[data-n="' + dn + '"]');
+      return (e && isVis(e)) ? e : null;
+    } catch (x) { return null; }
+  }
   var UI_NAV_ORDER = ['nhan vat', 'hanh trang', 'vo cong', 'lo ren', 'nhiem vu', 'to doi', 'bang hoi', 'he thong'];
   var UI_NAV_DATA_T = { 'lo ren': 'forge', 'hanh trang': 'inv', 'nhan vat': 'char', 'vo cong': 'skill', 'nhiem vu': 'quest' };
   // ===== HOC ICON THANH DUOI TU CU BAM CUA NGUOI CHOI (PC: icon khong chu, data-n khac nhau) =====
@@ -8319,6 +8345,8 @@ class GameAutoPilot(
     return null;
   }
   function uiFindNavIcon(name) {
+    // PC: icon thanh duoi theo data-n (truoc moi cach khac; truoc day bam nham tab dien thoai AN -> khong mo duoc bang)
+    if (isPcUi()) { var pcI = pcNavIcon(name); if (pcI) return pcI; }
     try { installNavLearner(); var lrn = navFindBySig(navLearnGet()[name]); if (lrn) return lrn; } catch (eLn) {}
     // Giao dien dien thoai (body.mob): thanh duoi la nav#tabs > button[data-t] co chu
     try {
@@ -9461,7 +9489,7 @@ class GameAutoPilot(
     // Mo Hanh trang: uu tien nut tab data-t="inv" (mobile hien; PC co the AN nhung .click() van chay) -> cho nut "Mo rong" (dau tui, canh so o) hien.
     // Log PC build 85: bam icon theo thu tu khong mo duoc tui (nut Mo rong van an 0x0) va quet nham 15 o cua thanh khac.
     var openBag = async function () {
-      var tbI = document.querySelector('#tabs button[data-t="inv"]') || document.querySelector('[data-t="inv"]');
+      var tbI = isPcUi() ? null : (document.querySelector('#tabs button[data-t="inv"]') || document.querySelector('[data-t="inv"]'));   // PC: bam icon data-n=dc
       if (tbI) { try { tbI.click(); } catch (eT) { uiClick(tbI); } await sleep(650); }
       var vis = await uiWait(findMoRongBtnVis, tbI ? 1800 : 300, 150);
       if (vis) return true;
@@ -9988,6 +10016,16 @@ class GameAutoPilot(
   function partyInviteWatcherTick() {
     try {
       if (!A.cfg.on || A.cfg.partyRole !== 'MEMBER') return;
+      // PC: loi moi chi hien khi BAM icon To doi (user 08/12). Icon co dau bao (so / cham do) -> bam mo (30s/lan)
+      if (isPcUi()) {
+        var dI = pcNavIcon('to doi');
+        if (dI && ready('party_pc_icon', 30000)) {
+          var badge = dI.querySelector('[class*="badge"], [class*="dot"], [class*="red"], [class*="num"], [class*="cnt"], sup, i');
+          var hasB = (badge && isVis(badge)) || /\d/.test(String(dI.textContent || ''));
+          if (hasB) { try { dI.click(); } catch (eDi) {} if (ready('party_pc_note', 300000)) note('[ToDoi] PC: icon To doi co bao -> bam mo de nhan loi moi'); }
+          else A.cool.party_pc_icon = Date.now() - 30000 + 10000;   // khong co bao -> 10s sau xem lai
+        }
+      }
       var leader = uiNorm(A.cfg.partyLeader || '');
       var btns = document.querySelectorAll('button, [role="button"]');
       for (var i = 0; i < btns.length && i < 600; i++) {
@@ -9997,10 +10035,10 @@ class GameAutoPilot(
         var box = b.parentElement, hop = 0, txt = '';
         while (box && hop++ < 4) {
           txt = uiNorm(box.textContent || '');
-          if (txt.indexOf('moi ban vao to doi') >= 0) break;
+          if (txt.indexOf('moi ban vao to doi') >= 0 || (isPcUi() && txt.indexOf('to doi') >= 0 && txt.indexOf('moi') >= 0)) break;
           box = box.parentElement;
         }
-        if (!box || txt.indexOf('moi ban vao to doi') < 0) continue;
+        if (!box || !(txt.indexOf('moi ban vao to doi') >= 0 || (isPcUi() && txt.indexOf('to doi') >= 0 && txt.indexOf('moi') >= 0))) continue;
         if (leader && txt.indexOf(leader) < 0) {
           if (ready('party_skip_note', 60000)) note('[ToDoi] Bo qua loi moi: khong phai tu "' + A.cfg.partyLeader + '"');
           continue;
