@@ -113,9 +113,10 @@
       var z = /^doc/.test(md[0]) ? Math.min(1, b.width / 420, b.height / 800) : Math.min(1, b.width / 1100, b.height / 700);
       out.push({ i: i, x: b.left, y: b.top, width: b.width, height: b.height, zoom: Math.max(0.3, Math.round(z * 100) / 100) });
     });
-    var key = JSON.stringify(out) + (GR.cover ? 'c' : '') + GR.scale;
+    var mob = /^doc/.test(md[0]);
+    var key = JSON.stringify(out) + (GR.cover ? 'c' : '') + GR.scale + (mob ? 'm' : '');
     if (key === GR.last) return; GR.last = key;
-    API.setGrid({ cells: out, cover: GR.cover, scale: GR.scale });
+    API.setGrid({ cells: out, cover: GR.cover, scale: GR.scale, mob: mob });
   }
   function renderGameMsg() {
     var m = $('#gameMsg'); var run = !!S.running[S.sel]; m.style.display = run ? 'none' : 'flex'; m.innerHTML = '';

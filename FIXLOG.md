@@ -298,3 +298,9 @@
 - Nguyen nhan: o thu nho bang zoom trang (setZoomFactor < 1) -> devicePixelRatio cua game < 1 -> canvas canh game ve sai.
 - Sua (pc/main.js, pc/panel/panel.js): dung gia lap man hinh enableDeviceEmulation (scale) - game van chay o kich thuoc nhu tab rieng (zoom 1, dpr goc), chi thu nho hinh vao o. Da thu Electron 33: trang thay 800x600 dpr1, hinh thu 0.5 dung, click map dung toa do.
 - Nut moi tren thanh luoi: "Thu nho: Giong tab rieng / Zoom cu" de quay lai cach cu neu can. Log "[Luoi] o WxH -> game ve ...".
+
+## 1.0.92 (vlmauto-216) + PC luoi Doc 4/6 cot kieu mobi (user 08/12 10:58)
+- User: o Doc 4/6 cot cho chay dang mobi, dung code mobi da on. Cach lam: o Doc gia lap trang rong ~420px (nhu dien thoai), game tu hien giao dien mobi -> isPcUi()=false -> script TU DUNG duong chay mobile da khoa (mo goi 1.0.84, lo ren + gui thu 1.0.80, Bang 07/12). Khong chep/sua code mobile.
+- Script: chi them __vlmAuto.uiReset() (xoa nho isPcUi 15s) - PC goi khi o doi giao dien PC<->mobi; mobile khong goi.
+- PC main.js: gridMob (panel gui mob=true khi che do doc*), o Doc luon gia lap (ke ca he so 1); roi luoi -> tra ve PC + uiReset. Log '[Luoi] o WxH (doc, kieu mobi) -> game ve 420x980 dpr 1 | giao dien MOBI/PC (...)'.
+- Luu y: bam 'Mo rieng' (tab Game rong) acc quay ve giao dien PC -> auto dung duong PC.

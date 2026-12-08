@@ -21,10 +21,13 @@ let panel = null;            // cua so chinh (bang dieu khien + cac tab game ben
 const games = {};            // i -> { view, lastInput }
 let gameBounds = { x: 0, y: 0, width: 0, height: 0 };
 // Tab "Nhieu acc" (luoi): danh sach o {i, x, y, width, height, zoom}; null = khong o che do luoi
-let gridCells = null, gridCover = false, gridScale = 'emu';
+let gridCells = null, gridCover = false, gridScale = 'emu', gridMob = false;
 const zoomed = {};
 const emuSig = {};   // o luoi: ve game o kich thuoc that roi thu nho (gia lap man hinh) thay vi doi zoom trang
-function emuOff(i, v) { if (!emuSig[i]) return; emuSig[i] = ''; try { v.webContents.disableDeviceEmulation(); } catch (e) {} }
+const UI_RESET_JS = 'try{window.__vlmAuto&&window.__vlmAuto.uiReset&&window.__vlmAuto.uiReset()}catch(e){}';
+// Doc giao dien dang hien: PC (>=5 icon vn-n21) hay mobi (#tabs) -> ghi log; dong thoi bao script doc lai ngay (isPcUi nho 15s)
+const UI_DIAG_JS = "(function(){var n=0;try{document.querySelectorAll('button.vn-n21').forEach(function(b){if(b.offsetWidth>0)n++})}catch(e){}var t=document.querySelector('#tabs'),tv=!!(t&&t.offsetWidth>0);" + UI_RESET_JS + "return innerWidth+'x'+innerHeight+' dpr '+devicePixelRatio+' | giao dien '+(n>=5?'PC':(tv?'MOBI':'chua ro'))+' (icon PC '+n+', thanh mobi '+(tv?'hien':'an')+')'})()";
+function emuOff(i, v) { if (!emuSig[i]) return; emuSig[i] = ''; try { v.webContents.disableDeviceEmulation(); } catch (e) {} setTimeout(() => runJs(i, UI_RESET_JS), 800); }
 let activeGame = -1;         // acc dang hien trong tab Game (-1 = khong hien)
 let lastInputAll = Date.now();
 let savedPanelBounds = null;
@@ -320,15 +323,16 @@ function applyLayout() {
           // 08/12: zoom trang < 1 lam devicePixelRatio < 1 -> canh game (canvas) ve sai (toi/den, mat hoat anh) du nut van hien.
           // Gia lap: trang van rong nhu tab rieng (dpr goc, zoom 1), chi thu nho hinh ra o -> game ve y nhu khi mo tab rieng.
           if (zoomed[i] && zoomed[i] !== 1) { zoomed[i] = 1; try { v.webContents.setZoomFactor(1); } catch (eZ2) {} }
-          if (z >= 0.999) emuOff(i, v);
+          if (z >= 0.999 && !gridMob) emuOff(i, v);
           else {
-            const vw = Math.round(cell.width / z), vh = Math.round(cell.height / z), sig = vw + 'x' + vh + '@' + z;
+            const vw = Math.round(cell.width / z), vh = Math.round(cell.height / z), sig = vw + 'x' + vh + '@' + z + (gridMob ? 'm' : '');
             if (emuSig[i] !== sig) {
               const first = !emuSig[i]; emuSig[i] = sig;
               try {
-                v.webContents.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: { width: vw, height: vh }, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0, viewSize: { width: vw, height: vh }, scale: z });
+                v.webContents.enableDeviceEmulation({ screenPosition: 'desktop',   // o Doc: trang rong ~420px (nhu dien thoai) -> game tu doi sang giao dien mobi (da thu Electron 33: 420x980, bam dung toa do)
+                 screenSize: { width: vw, height: vh }, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0, viewSize: { width: vw, height: vh }, scale: z });
               } catch (eE) { addLog(i, '[Luoi] gia lap loi: ' + (eE && eE.message)); }
-              if (first) setTimeout(() => { runJs(i, 'innerWidth+"x"+innerHeight+" dpr "+devicePixelRatio').then((r) => { if (r) addLog(i, '[Luoi] o ' + Math.round(cell.width) + 'x' + Math.round(cell.height) + ' -> game ve ' + r + ' thu ' + z); }); }, 1500);
+              setTimeout(() => { runJs(i, UI_DIAG_JS).then((r) => { if (r) addLog(i, '[Luoi] o ' + Math.round(cell.width) + 'x' + Math.round(cell.height) + (gridMob ? ' (doc, kieu mobi)' : '') + ' -> game ve ' + r + ' thu ' + z); }); }, 2000);
             }
           }
         } else {
@@ -686,7 +690,7 @@ ipcMain.handle('p:layout', (e, d) => {
 });
 ipcMain.handle('p:hide', () => { setHidden(!hidden); return hidden; });
 ipcMain.handle('p:grid', (e, d) => {
-  if (d && Array.isArray(d.cells)) { gridCells = d.cells.map((c) => ({ i: c.i | 0, x: +c.x || 0, y: +c.y || 0, width: +c.width || 0, height: +c.height || 0, zoom: +c.zoom || 1 })); gridCover = !!d.cover; gridScale = d.scale === 'zoom' ? 'zoom' : 'emu'; }
+  if (d && Array.isArray(d.cells)) { gridCells = d.cells.map((c) => ({ i: c.i | 0, x: +c.x || 0, y: +c.y || 0, width: +c.width || 0, height: +c.height || 0, zoom: +c.zoom || 1 })); gridCover = !!d.cover; gridScale = d.scale === 'zoom' ? 'zoom' : 'emu'; gridMob = !!d.mob; }
   else { gridCells = null; gridCover = false; }
   applyLayout();
   for (let i = 0; i < nAcc(); i++) applyGridCover(i);
