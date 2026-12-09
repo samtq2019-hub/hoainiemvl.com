@@ -592,7 +592,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-217"
+        const val SCRIPT_VER = "vlmauto-218"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -6080,6 +6080,50 @@ class GameAutoPilot(
   }
   installRafCounter();
   function nvUiFresh(ms) { return !!(A.nvUi && A.nvUi.day === vnDay() && Date.now() - (A.nvUi.t || 0) < (ms || 25 * 60000)); }
+  /* 09/12 (user chot, CHI APP PC): DOC DU LIEU GAME TRUC TIEP (window.H5 - giong ban Vo Lam Luoi) - CHI DOC, khong bam / khong gui lenh.
+     H5.G('S') = ban luu song cua nhan vat (may chu dong bo): lvl, dt (Da Tau hom nay), dg (luot Pho ban / thuyen / Boss tuan), mats, inv; H5.st.wallet = KNB.
+     Dung song song voi bang Nhiem vu: ghi log so sanh; khoi dong PC khong bi ket khi bang Nhiem vu chua mo duoc. Mobile khong goi. */
+  function h5Win() {
+    try { var f = document.getElementById('g'); if (f && f.contentWindow && f.contentWindow.H5 && f.contentWindow.H5.on === true) return f.contentWindow; } catch (eF) {}
+    try { if (window.H5 && window.H5.on === true) return window; } catch (eW) {}
+    return null;
+  }
+  function h5Snap() {
+    var w = h5Win(); if (!w) return null;
+    try {
+      var H = w.H5, S = typeof H.G === 'function' ? H.G('S') : null, st = H.st || {};
+      if (!S || !S.fac) return null;
+      var vn = new Date(Date.now() + 252e5), today = vn.getUTCFullYear() + '-' + (vn.getUTCMonth() + 1) + '-' + vn.getUTCDate();
+      var lv = S.lvl | 0, reb = ((S.rw && S.rw.stat && S.rw.stat.reborn) | 0) || ((st.char && st.char.reborn) | 0);
+      var dg = S.dg || {}, dgF = dg.day === today, runs = dgF ? (dg.runs || {}) : {};
+      var DG = [['dvc', 20], ['tbk', 50], ['lal', 80], ['pdq', 110], ['kct', 140], ['mcb', 170], ['hsl', 190]], pbCon = 0, pbMax = 0;
+      for (var di = 0; di < DG.length; di++) if (lv >= DG[di][1] || reb > 0) { pbMax += 2; pbCon += Math.max(0, 2 - (runs[DG[di][0]] | 0)); }
+      var dt = S.dt || {}, dtF = dt.day === today, ldt = (S.mats && S.mats.misc && S.mats.misc.ldt) | 0;
+      var dtToday = dtF ? (dt.today | 0) : 0, dtLim = Math.min(200, 40 + (dtF ? (dt.extra | 0) : 0) + ldt);
+      var wl = st.wallet || {};
+      return { ten: String(S.name || ''), lv: lv, reb: reb, mode: String(S.mode || ''), dtToday: dtToday, dtLim: dtLim, dtCon: Math.max(0, dtLim - dtToday), ldt: ldt,
+        pbCon: pbCon, pbMax: pbMax, boatCon: Math.max(0, 3 - (dgF ? (dg.boat | 0) : 0)), boatOk: lv >= 90 || reb > 0,
+        knb: wl.knb == null ? -1 : wl.knb | 0, knbk: wl.knbk == null ? -1 : wl.knbk | 0, ws: !!(H.ws && H.ws.readyState === 1), inGame: H.inGame !== false,
+        tui: Array.isArray(S.inv) ? S.inv.length : -1 };
+    } catch (eS) { return null; }
+  }
+  function h5Txt(h) {
+    if (!h) return 'khong doc duoc';
+    return 'DaTau ' + h.dtToday + '/' + h.dtLim + ' (LB ' + h.ldt + ') | PhoBan con ' + h.pbCon + '/' + h.pbMax +
+      (h.boatOk ? ' | Thuyen con ' + h.boatCon + '/3' : '') + ' | KNB ' + h.knb + ' · khoa ' + h.knbk + ' | tui ' + h.tui + ' mon';
+  }
+  function h5Compare(why) {
+    var h = h5Snap(); if (!h) return;
+    var u = A.nvUi || {}, nv = [];
+    if (u.dt) nv.push('DaTau ' + u.dt.done + '/' + u.dt.max + (u.dt.het ? ' HET' : '') + (u.dt.lenh >= 0 ? ' LB ' + u.dt.lenh : ''));
+    if (u.pb) nv.push('PhoBan ' + (u.pb.xong ? 'het' : 'con ' + u.pb.vao + ' nut vao'));
+    if (u.pld) nv.push('Thuyen ' + u.pld.con + '/' + u.pld.max);
+    var sig = h5Txt(h) + '#' + nv.join('|');
+    if (sig === A.h5Sig && !why) return;
+    A.h5Sig = sig;
+    note('[H5] Du lieu game' + (why ? ' (' + why + ')' : '') + ': ' + h5Txt(h) + (nv.length ? ' || bang Nhiem vu: ' + nv.join(' | ') : ''));
+  }
+
   async function nvScanTick(I) {
     if (!A.cfg.on || A.cfg.thapNeDon) return;
     if (I && (I.dead || I.sat || I._fallback)) return;
@@ -10827,7 +10871,10 @@ class GameAutoPilot(
         if ((A.cfgSeq | 0) === runSeq) await safeStep(nvScanTick, 'nvScan');
         // CHI APP PC (log build 119): buoc quet bang Nhiem vu bi bo qua (dang co bang/hop mo...) ma van mua do + chay hoat dong -> sai tien trinh user dat.
         // Nay tren PC: chua quet xong thi CHO (toi da 3 phut), ghi ro ly do, thu lai ngay nhip sau. Mobile (khong co __vlmPcApp) giu nguyen.
-        if (window.__vlmPcApp && !A.nvLoadChecked && !A.cfg.thapNeDon && (A.cfg.dt || A.cfg.pb || A.cfg.pld) && Date.now() - A.bootStart < 180000) {
+        // 09/12: co du lieu game (H5) thi khong can cho bang Nhiem vu qua 45 giay - da biet con / het hoat dong.
+        var h5b = window.__vlmPcApp ? h5Snap() : null;
+        if (h5b && !A.nvLoadChecked && !A.h5BootLog && Date.now() - A.bootStart > 45000) { A.h5BootLog = 1; note('[Khoi dong] Chua mo duoc bang Nhiem vu nhung da doc du lieu game: ' + h5Txt(h5b) + ' -> tiep tuc mua do'); }
+        if (window.__vlmPcApp && !A.nvLoadChecked && !(h5b && Date.now() - A.bootStart > 45000) && !A.cfg.thapNeDon && (A.cfg.dt || A.cfg.pb || A.cfg.pld) && Date.now() - A.bootStart < 180000) {
           var nvWhy = [];
           try {
             if (I0.dead) nvWhy.push('nhan vat chet'); if (I0.sat) nvWhy.push('dang danh Sat Thu');
@@ -10852,8 +10899,11 @@ class GameAutoPilot(
         if (!bp.length || bootAge > 4 * 60000) {
           A.bootDone = true;
           note('[Khoi dong] ' + (bp.length ? ('Het 4 phut, con chua xong: ' + bp.join(', ') + ' -> van bat dau hoat dong (se thu mua lai sau)') : 'Da mua xong do theo ngay') + ' -> bat dau chay hoat dong theo thu tu');
+          if (window.__vlmPcApp) try { h5Compare('tong ket khoi dong'); } catch (eH5) {}
         } else if (ready('boot_wait', 60000)) note('[Khoi dong] Dang mua do theo ngay: ' + bp.join(', ') + ' (cho toi da 4 phut)');
       }
+
+      if (window.__vlmPcApp && A.bootDone && ready('h5cmp', 15 * 60000)) try { h5Compare(''); } catch (eH5c) {}   // PC: so du lieu game voi bang Nhiem vu (chi ghi log khi doi)
 
       // BUOC 1: Viec nhe chay qua API (khong can modal, chay moi luc)
       var apiTasks = [

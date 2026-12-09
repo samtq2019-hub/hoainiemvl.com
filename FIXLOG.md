@@ -314,3 +314,10 @@
 - Log: '[Khoi dong] Vao game: quet hoat dong...' roi NGAY 'Da mua xong do theo ngay -> bat dau chay hoat dong' nhung KHONG co '[NV] Quet hoat dong sau khi vao game' (Acc chinh khong quet trong 1.5 phut; Acc 2 quet sau 1 phut) -> buoc quet bi bo qua (nvScanTick return som: bang game dang mo / nguoi dung thao tac / khoa bang...) ma tien trinh van chay tiep.
 - Sua: preload-game.js dat window.__vlmPcApp=true. Tren app PC: chua quet xong bang Nhiem vu -> KHONG mua do / chay hoat dong, log '[Khoi dong] Chua quet duoc bang Nhiem vu (ly do) -> cho...' (30s/lan), thu lai ngay nhip sau (toi da 3 phut). Mobile khong co co nay -> y nguyen.
 - Chua thay trong log dong nao danh dau Pho Ban xong cho Acc chinh (Quet ngay van ghi PhoBan con) -> cho anh/log cho user thay 'da xong'.
+
+## 1.0.94 (vlmauto-218) - DOT 1 bo sung tu 3 ban auto khac (user 09/12 10:55) - CHI PC
+- Doc du lieu game truc tiep (window.H5, giong ban Vo Lam Luoi, CHI DOC): h5Snap() = DaTau hom nay/gioi han + LB, PhoBan con/toi da (7 phong x 2 luot theo cap), Thuyen con, KNB/KNB khoa, so mon trong tui. Log '[H5] Du lieu game: ... || bang Nhiem vu: ...' khi tong ket khoi dong va moi 15 phut neu doi -> doi chieu vai ngay roi moi dung thay cho bang Nhiem vu.
+- Khoi dong PC: chua mo duoc bang Nhiem vu nhung doc duoc H5 -> sau 45 giay tiep tuc mua do (khong cho 3 phut), log '[Khoi dong] ... da doc du lieu game'.
+- Thanh Boss: them 'CPU x% · RAM y% · GPU z%' (re chuot: RAM app, thoi gian chay). Tieu de + thanh ben: 'Sang lap: Thanh Tung'.
+- Tu tai lai khi RAM vuot muc: them muc 850 MB (khuyen dung); chi khi acc chay >= 2 gio, ngoai khung Boss HK, moi 3 phut toi da 1 acc.
+- Mobile: khong doi (cac ham moi chi goi khi co window.__vlmPcApp).

@@ -255,14 +255,15 @@ function samplePerf() {
     if (m) used.add(pid);
     rows.push({ i, cpu: m ? m.cpu.percentCPUUsage : 0, ramMB: m ? Math.round(m.memory.workingSetSize / 1024) : 0, meter: meter[i] || null });
   }
-  let other = { cpu: 0, ramMB: 0 }, ui = { cpu: 0, ramMB: 0 };
+  let other = { cpu: 0, ramMB: 0 }, ui = { cpu: 0, ramMB: 0 }, gpu = 0;
+  metrics.forEach((m) => { if (m.type === 'GPU') gpu += m.cpu.percentCPUUsage; });
   const panelPid = (() => { try { return panel.webContents.getOSProcessId(); } catch (e) { return 0; } })();
   metrics.forEach((m) => {
     if (used.has(m.pid)) return;
     const t = (m.pid === panelPid || m.type === 'Browser') ? ui : other;
     t.cpu += m.cpu.percentCPUUsage; t.ramMB += Math.round(m.memory.workingSetSize / 1024);
   });
-  sendPanel('p:perf', { rows, ui, other, cores: os.cpus().length, sysFreeMB: Math.round(os.freemem() / 1048576), sysTotalMB: Math.round(os.totalmem() / 1048576) });
+  sendPanel('p:perf', { rows, ui, other, gpu, upMin: Math.round(process.uptime() / 60), cores: os.cpus().length, sysFreeMB: Math.round(os.freemem() / 1048576), sysTotalMB: Math.round(os.totalmem() / 1048576) });
 }
 setInterval(samplePerf, 2000);
 
@@ -777,10 +778,16 @@ function ramGuard() {
     let pid = 0; try { pid = wc(i).getOSProcessId(); } catch (e) {}
     const m = metrics.find((x) => x.pid === pid);
     const mb = m ? Math.round(m.memory.workingSetSize / 1024) : 0;
-    if (mb > lim && Date.now() - (ramReloadAt[i] || 0) > 3 * 3600e3 && i !== activeGame) {
+    // 09/12 (giong ban Vo Lam Luoi): game ro bo nho theo gio (400 -> 900+ MB sau ~6 gio). Chi tai lai khi acc da chay >= 2 gio, ngoai khung Boss HK
+    // (12:00 / 15:30 / 19:30 / 22:00, truoc 5 phut - sau 40 phut), moi lan quet (3 phut) toi da 1 acc -> cac acc khong tai lai cung luc.
+    const vn = new Date(Date.now() + 7 * 3600e3), mi = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+    const bossWin = [720, 930, 1170, 1320].some((b) => mi >= b - 5 && mi < b + 40);
+    const ranLong = Date.now() - ((games[i] && games[i].loadAt) || 0) >= 2 * 3600e3;
+    if (mb > lim && ranLong && !bossWin && Date.now() - (ramReloadAt[i] || 0) > 3 * 3600e3 && i !== activeGame) {
       ramReloadAt[i] = Date.now();
-      addLog(i, 'RAM ' + mb + ' MB > ' + lim + ' MB -> tu tai lai de giai phong (acc se tu dang nhap lai)');
-      try { wc(i).reloadIgnoringCache(); } catch (e) {}
+      addLog(i, 'RAM ' + mb + ' MB > ' + lim + ' MB (da chay ' + Math.round((Date.now() - games[i].loadAt) / 3600e3) + ' gio) -> tu tai lai de giai phong (acc se tu dang nhap lai)');
+      try { games[i].loadAt = Date.now(); wc(i).reloadIgnoringCache(); } catch (e) {}
+      break;
     }
   }
 }

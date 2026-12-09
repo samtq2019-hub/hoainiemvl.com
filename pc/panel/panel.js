@@ -220,7 +220,7 @@
     var sp = el('span', 'hint', '(' + esc(S.config.hide.key) + ')'); $('#btnHide').appendChild(sp);
     $('#hkWarn').hidden = !!S.hotkeyOk;
     $('#ver').textContent = (S.appVer ? 'v' + S.appVer + ' · ' : '') + (S.build ? 'build ' + S.build + ' · ' : '') + (S.ver ? 'auto ' + S.ver : '');
-    try { document.title = 'Hoai Niem VL ' + (S.appVer ? 'v' + S.appVer : '') + (S.build ? ' (build ' + S.build + ')' : '') + ' - Bang dieu khien'; } catch (eT) {}
+    try { document.title = 'Hoài Niệm VL ' + (S.appVer ? 'v' + S.appVer : '') + (S.build ? ' (build ' + S.build + ')' : '') + ' · Sáng lập: Thanh Tùng'; } catch (eT) {}
   }
 
   // ---- tab dieu khien ----
@@ -624,7 +624,7 @@
     card2.appendChild(numSel('Ảnh thu nhỏ "sống" trong Tổng quan (thấy game có chạy không) – chỉ chụp khi đang mở tab Tổng quan', 'thumbSec', [[5, 'Mỗi 5 giây (khuyên dùng)'], [2, 'Mỗi 2 giây (mượt hơn)'], [10, 'Mỗi 10 giây (rất nhẹ)'], [0, 'Tắt']]));
     card2.appendChild(ck2('Xoá hiển thị bản đồ (như bản mobi): không vẽ nền bản đồ → giảm tải CPU/GPU, nhân vật & quái vẫn hiện', 'hideMap', false));
     card2.appendChild(ck2('Tiết kiệm RAM (cache nhỏ, gộp tiến trình, dọn rác 3 phút/lần) – cần khởi động lại app để áp dụng', 'lowRam', true));
-    card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB'], [900, '900 MB']]));
+    card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB'], [900, '900 MB'], [850, '850 MB (khuyên dùng)']]));
     card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
     card2.appendChild(ck2('Ưu tiên CPU thấp cho game (máy vẫn mượt khi mở nhiều acc)', 'lowPriority', true));
     card2.appendChild(el('div', 'hint', 'Auto vẫn chạy bình thường ở mọi mức. Các acc không nằm ở tab Game chỉ chạy logic, không vẽ hình. Khi bấm Ẩn game, ứng dụng còn giảm tiếp (xem tab "Ẩn &amp; nhẹ máy").'));
@@ -734,7 +734,15 @@
       var h = Math.floor(diff / 3600), m = Math.floor(diff % 3600 / 60), s = diff % 60;
       var txt = (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s);
       var sl = ''; for (var k = 0; k < BHK.length; k++) sl += '<span' + (k === nx ? ' class="nx"' : '') + '>' + p2(BHK[k][0]) + ':' + p2(BHK[k][1]) + '</span>';
-      var html = '<span class="bt">🐲 Boss Hoàng Kim</span><span>Sắp tới ' + p2(BHK[nx][0]) + ':' + p2(BHK[nx][1]) + ' · còn</span><span class="cd">' + txt + '</span><div class="sl">' + sl + '</div>';
+      var sys = '';
+      if (PF && PF.cores) {   // 09/12: CPU / RAM / GPU nhanh (giong ban Hung Le) - re chuot xem chi tiet
+        var cpu = 0, ram = 0; (PF.rows || []).forEach(function (r) { cpu += r.cpu || 0; ram += r.ramMB || 0; });
+        cpu += (PF.ui ? PF.ui.cpu : 0) + (PF.other ? PF.other.cpu : 0); ram += (PF.ui ? PF.ui.ramMB : 0) + (PF.other ? PF.other.ramMB : 0);
+        var cpuP = Math.round(cpu / PF.cores), gpuP = Math.round((PF.gpu || 0) / PF.cores), sysP = PF.sysTotalMB ? Math.round(100 * (PF.sysTotalMB - PF.sysFreeMB) / PF.sysTotalMB) : 0;
+        var tip = 'CPU, GPU: cả app (chia ' + PF.cores + ' nhân) · RAM: cả máy ' + sysP + '%, app dùng ' + (ram / 1024).toFixed(1) + ' GB · app đã chạy ' + (PF.upMin >= 60 ? Math.floor(PF.upMin / 60) + ' giờ ' : '') + (PF.upMin % 60) + ' phút';
+        sys = '<span class="sys' + (cpuP >= 80 || sysP >= 90 ? ' hot' : '') + '" title="' + tip + '">CPU ' + cpuP + '% · RAM ' + sysP + '% · GPU ' + gpuP + '%</span>';
+      }
+      var html = '<span class="bt">🐲 Boss Hoàng Kim</span><span>Sắp tới ' + p2(BHK[nx][0]) + ':' + p2(BHK[nx][1]) + ' · còn</span><span class="cd">' + txt + '</span><div class="sl">' + sl + '</div>' + sys;
       if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
       b.classList.toggle('soon', diff <= 600);
     }
