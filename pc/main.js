@@ -115,6 +115,13 @@ function addNotice(i, title, text) {
   notices.unshift(rec);
   if (notices.length > 100) notices.length = 100;
   sendPanel('p:notice', rec);
+  // 09/12: loai thong bao (giong bang panel) -> chi nhay taskbar / gui Discord cho loai user chon (mac dinh: do quy, can xu ly, cap nhat)
+  const tx = (rec.title + ' ' + rec.text).toLowerCase();
+  const kind = (i < 0 && /bản|build|cập nhật/.test(tx)) ? 'cap' : /nhặt được|hoàng kim|hkmp|đồ phổ|đồ đặc biệt|thần mã|vô danh|càn khôn/.test(tx) ? 'quy'
+    : /chưa |không |mất kết nối|lỗi|thất bại|đứng|trắng|chết|thiếu|bị /.test(tx) ? 'loi' : 'khac';
+  const kinds = Array.isArray(config.notiKinds) ? config.notiKinds : ['quy', 'loi', 'cap'];
+  if (!kinds.includes(kind)) return;
+  try { if (panel && !panel.isDestroyed() && !panel.isFocused()) panel.flashFrame(true); } catch (eF) {}
   try {
     const a = config.accounts[i];
     const t = rec.title.replace(/^\[Tab \d+\]\s*/, '');
@@ -679,6 +686,7 @@ ipcMain.handle('p:save', (e, c) => {
     for (let i = nAcc(); i < oldN; i++) closeGame(i);   // acc bi xoa -> dong cua so
     if (c.hide) config.hide = Object.assign(config.hide, c.hide);
     if (c.discord) config.discord = { on: !!c.discord.on, url: String(c.discord.url || '').trim() };
+    if (Array.isArray(c.notiKinds)) config.notiKinds = c.notiKinds.filter((k) => ['quy', 'loi', 'cap', 'khac'].includes(k));
     saveConfig();
     for (let i = 0; i < nAcc(); i++) { if (i >= oldN || oldCfgJson[i] !== JSON.stringify(config.accounts[i].cfg || {})) pushCfg(i); }
     if (oldKey !== config.hide.key) registerHotkey();

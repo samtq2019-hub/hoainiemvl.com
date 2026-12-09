@@ -321,3 +321,8 @@
 - Thanh Boss: them 'CPU x% · RAM y% · GPU z%' (re chuot: RAM app, thoi gian chay). Tieu de + thanh ben: 'Sang lap: Thanh Tung'.
 - Tu tai lai khi RAM vuot muc: them muc 850 MB (khuyen dung); chi khi acc chay >= 2 gio, ngoai khung Boss HK, moi 3 phut toi da 1 acc.
 - Mobile: khong doi (cac ham moi chi goi khi co window.__vlmPcApp).
+
+## 1.0.95 (vlmauto-219) - DOT 2 (CHI PC)
+- Trung tam thong bao (kieu VL-IDLE Manager): loc theo loai (Do quy / Can xu ly / Cap nhat / Khac, co so dem), gop tin trung (cung acc + tieu de + noi dung trong 60 phut -> 'xN'), chua doc to vang, bam de danh dau da doc, 'Da doc tat ca', 'Xoa tat ca', phan trang 25/trang. Chon loai nao duoc dem so do + nhay taskbar + gui Discord (mac dinh: Do quy, Can xu ly, Cap nhat; config.notiKinds).
+- Tong quan them cot: KN/gio (+% cap, tu cong trang thai game xph/xpp), Pho ban 'Con x/y' (du lieu H5), KNB · khoa · Luong (van), Do quy hom nay (dem thong bao).
+- Script: telemetry them xph/xpp/luong (cong trang thai) + pbCon/pbMax/tui (H5, chi PC). Mobile bo qua cac truong nay.

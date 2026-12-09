@@ -477,22 +477,77 @@
     b.scrollTop = b.scrollHeight;
   }
   function fmtTs(ts) { var d = new Date(ts), z = function (n) { return String(n).padStart(2, '0'); }; return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()) + ' ' + z(d.getDate()) + '/' + z(d.getMonth() + 1); }
+  // ---- 09/12: TRUNG TAM THONG BAO (kieu ban VL-IDLE Manager): loc theo loai, gop tin trung, da doc / chua doc, phan trang ----
+  var NK = [['quy', '⭐ Đồ quý'], ['loi', '⚠ Cần xử lý'], ['cap', '⬆ Cập nhật'], ['khac', '📌 Khác']];
+  function nKind(r) {
+    var t = String((r.title || '') + ' ' + (r.text || '')).toLowerCase();
+    if ((r.i | 0) < 0 && /bản|build|cập nhật/.test(t)) return 'cap';
+    if (/nhặt được|hoàng kim|hkmp|đồ phổ|đồ đặc biệt|thần mã|vô danh|càn khôn/.test(t)) return 'quy';
+    if (/chưa |không |mất kết nối|lỗi|thất bại|đứng|trắng|chết|thiếu|bị /.test(t)) return 'loi';
+    return 'khac';
+  }
+  var NS = { f: lsGet('vlm_noti_f', 'all'), page: 0, read: null };
+  function nKinds() { try { var k = JSON.parse(lsGet('vlm_noti_kinds', '["quy","loi","cap"]')); return Array.isArray(k) ? k : ['quy', 'loi', 'cap']; } catch (e) { return ['quy', 'loi', 'cap']; } }
+  function nKey(r) { return r.ts + '|' + r.i + '|' + r.title; }
+  function nRead() { if (!NS.read) { try { NS.read = JSON.parse(lsGet('vlm_noti_read', '[]')) || []; } catch (e) { NS.read = []; } } return NS.read; }
+  function nMarkRead(list) {
+    var rd = nRead(), set = {}; rd.forEach(function (k) { set[k] = 1; });
+    list.forEach(function (r) { var k = nKey(r); if (!set[k]) { set[k] = 1; rd.push(k); } });
+    if (rd.length > 400) rd.splice(0, rd.length - 400);
+    lsSet('vlm_noti_read', JSON.stringify(rd));
+  }
+  function nIsRead(r) { var k = nKey(r), rd = nRead(); for (var i = rd.length - 1; i >= 0; i--) if (rd[i] === k) return true; return r.ts < (S.notiBase || 0); }
+  function nGroups(list) {   // gop tin trung: cung acc + cung tieu de + cung noi dung trong 60 phut -> 1 dong (xN)
+    var out = [];
+    list.forEach(function (r) {
+      var g = null;
+      for (var j = out.length - 1; j >= 0 && j >= out.length - 30; j--) { var o = out[j]; if (o.r.i === r.i && o.r.title === r.title && o.r.text === r.text && Math.abs(o.last - r.ts) < 3600e3) { g = o; break; } }
+      if (g) { g.n++; g.last = r.ts; g.items.push(r); } else out.push({ r: r, n: 1, last: r.ts, items: [r] });
+    });
+    return out;
+  }
   function renderNotices() {
     var b = $('#notBox'); if (!b) return; b.innerHTML = '';
-    var list = S.notices || [];
-    if (!list.length) { b.appendChild(el('div', 'hint', 'Chưa có thông báo nào.')); }
-    list.forEach(function (r) {
-      var a = S.config && S.config.accounts[r.i];
-      var d = el('div', '', '<span class="t">' + fmtTs(r.ts) + '</span> <b>' + esc(a ? a.name : ((r.i | 0) < 0 ? 'Ứng dụng' : 'Tab ' + ((r.i | 0) + 1))) + '</b> · ' + esc(r.title) + (r.text ? ' — ' + esc(r.text) : ''));
+    var all = S.notices || [], kinds = nKinds();
+    var bar = el('div', 'nbar', '');
+    var cnt = { all: all.length }; NK.forEach(function (k) { cnt[k[0]] = 0; }); all.forEach(function (r) { cnt[nKind(r)]++; });
+    [['all', 'Tất cả']].concat(NK).forEach(function (k) {
+      var c = el('button', 'chip' + (NS.f === k[0] ? ' on' : ''), k[1] + ' <small>' + (cnt[k[0]] || 0) + '</small>');
+      c.onclick = function () { NS.f = k[0]; NS.page = 0; lsSet('vlm_noti_f', k[0]); renderNotices(); };
+      bar.appendChild(c);
+    });
+    var rdAll = el('button', 'btn sm', '✓ Đã đọc tất cả'); rdAll.onclick = function () { nMarkRead(all); renderNotices(); }; bar.appendChild(rdAll);
+    b.appendChild(bar);
+    var kb = el('div', 'nkinds hint', 'Đếm số đỏ + nháy thanh taskbar + gửi Discord cho: ');
+    NK.forEach(function (k) {
+      var lb = el('label', 'chk', ''), cb = el('input', ''); cb.type = 'checkbox'; cb.checked = kinds.indexOf(k[0]) >= 0;
+      cb.onchange = function () { var ks = nKinds().filter(function (x) { return x !== k[0]; }); if (cb.checked) ks.push(k[0]); lsSet('vlm_noti_kinds', JSON.stringify(ks)); try { if (S.config) { S.config.notiKinds = ks; API.saveConfig(S.config); } } catch (e) {} updNBadge(); };
+      lb.appendChild(cb); lb.appendChild(el('span', '', k[1])); kb.appendChild(lb);
+    });
+    b.appendChild(kb);
+    var list = NS.f === 'all' ? all : all.filter(function (r) { return nKind(r) === NS.f; });
+    var groups = nGroups(list), PER = 25, pages = Math.max(1, Math.ceil(groups.length / PER));
+    if (NS.page >= pages) NS.page = pages - 1;
+    if (!groups.length) b.appendChild(el('div', 'hint', 'Chưa có thông báo nào.'));
+    groups.slice(NS.page * PER, NS.page * PER + PER).forEach(function (g) {
+      var r = g.r, a = S.config && S.config.accounts[r.i], unread = g.items.some(function (x) { return !nIsRead(x); });
+      var d = el('div', 'nitem k-' + nKind(r) + (unread ? ' unread' : ''), '<span class="t">' + fmtTs(g.last) + '</span> <b>' + esc(a ? a.name : ((r.i | 0) < 0 ? 'Ứng dụng' : 'Tab ' + ((r.i | 0) + 1))) + '</b> · ' + esc(r.title) + (r.text ? ' — ' + esc(r.text) : '') + (g.n > 1 ? ' <span class="nx">×' + g.n + '</span>' : ''));
+      d.title = 'Bấm để đánh dấu đã đọc';
+      d.onclick = function () { nMarkRead(g.items); d.classList.remove('unread'); updNBadge(); };
       b.appendChild(d);
     });
+    if (pages > 1) {
+      var pg = el('div', 'npage', ''), pv = el('button', 'btn sm', '‹'), nx = el('button', 'btn sm', '›');
+      pv.disabled = NS.page <= 0; nx.disabled = NS.page >= pages - 1;
+      pv.onclick = function () { NS.page--; renderNotices(); }; nx.onclick = function () { NS.page++; renderNotices(); };
+      pg.appendChild(pv); pg.appendChild(el('span', '', (NS.page + 1) + ' / ' + pages)); pg.appendChild(nx); b.appendChild(pg);
+    }
     updNBadge();
   }
   function updNBadge() {
-    var seen = S.noticeSeen || 0, n = (S.notices || []).filter(function (r) { return r.ts > seen; }).length;
+    var kinds = nKinds(), n = (S.notices || []).filter(function (r) { return kinds.indexOf(nKind(r)) >= 0 && !nIsRead(r); }).length;
     var bd = $('#nBadge'); if (!bd) return;
-    if (S.tab === 'not') n = 0;
-    bd.hidden = !n; bd.textContent = n;
+    bd.hidden = !n; bd.textContent = n > 99 ? '99+' : n;
   }
   function addLog(r) {
     S.logs.push(r); if (S.logs.length > 800) S.logs.shift();
@@ -527,6 +582,12 @@
     return badge('off', esc(x.mode || x.map || 'Đang chờ'));
   }
   function renderOverviewSoon() { if (S.tab !== 'ov' || ovT) return; ovT = setTimeout(function () { ovT = 0; renderOverview(); }, 400); }
+  function fmtK(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + 'tỷ' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); }
+  function quyToday(i) {   // dem thong bao loai 'do quy' cua acc trong ngay (gio VN)
+    var d0 = new Date(Date.now() + 7 * 3600e3); d0.setUTCHours(0, 0, 0, 0); var start = d0.getTime() - 7 * 3600e3, n = 0;
+    (S.notices || []).forEach(function (r) { if (r.i === i && r.ts >= start && nKind(r) === 'quy') n++; });
+    return n;
+  }
   function renderOverview() {
     var p = $('#tab-ov'); if (!p || !S.config) return; var keep = (p.querySelector('.ovwrap') || {}).scrollLeft || 0;
     var rows = [], openN = 0, autoN = 0;
@@ -540,29 +601,32 @@
       h += '<td>' + (THUMB[i] ? '<img class="th" data-th="' + i + '" src="' + THUMB[i] + '">' : '<span class="hint" data-thn="' + i + '">—</span>') + '</td>';
       h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
       if (!x) {
-        h += '<td colspan="16" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
+        h += '<td colspan="19" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
         rows.push(h); return;
       }
       h += '<td>' + (x.lvl ? x.lvl + (x.cs > 0 ? ' <span class="hint">CS ' + x.cs + '</span>' : '') : '—') + '</td>';
+      h += '<td title="Kinh nghiệm mỗi giờ (game tự tính)' + (x.xpp != null ? ' · cấp hiện tại ' + x.xpp + '%' : '') + '">' + (x.xph != null ? '<b>' + fmtK(x.xph) + '</b>/h' + (x.xpp != null ? ' <span class="hint">' + x.xpp + '%</span>' : '') : '<span class="hint">—</span>') + '</td>';
       h += '<td class="l">' + whereNow(x) + '</td>';
       h += '<td>' + (x.towerMax ? ('<b>' + x.towerMax + '</b> <span class="hint">(+' + Math.max(0, x.towerMax - (x.towerStart || x.towerMax)) + ' hôm nay)</span>') : '<span class="hint">—</span>') + '</td>';
       h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
       h += '<td>' + num(x.ldt) + '</td>';
       h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
-      h += '<td>' + yn(x.pbDone) + '</td>';
+      h += '<td>' + (x.pbMax ? (x.pbCon > 0 ? badge('no', 'Còn ' + x.pbCon + '/' + x.pbMax) : badge('ok', '✔ Hết lượt')) : yn(x.pbDone)) + '</td>';
       var pld = x.pld; h += '<td>' + (pld == null ? badge('off', '—') : (pld > 0 ? badge('no', 'Còn ' + pld) : badge('ok', '✔ Xong'))) + '</td>';
       h += '<td>' + (x.stDone ? ((x.lb || 0) > 0 ? '<span class="b no fixbtn" data-fix="' + i + '|stx" title="Game vẫn còn Lệnh Bài Sát Thủ trong túi. Bấm để bỏ đánh dấu xong và làm tiếp" style="cursor:pointer">Xong? còn LB ' + x.lb + ' ⟲</span>' : badge('ok', '✔ Xong')) : badge('no', 'LB ' + (x.lb || 0))) + '</td>';
       h += '<td>' + yn(x.quaDone) + '</td>';
       h += '<td>' + yn(x.khanDone) + '</td>';
       h += '<td>' + esc(d.daiHongBao || '—') + ' · ' + esc(d.hongBao || '—') + '</td>';
       h += '<td>' + esc(d.knbSummary || '—') + '</td>';
+      h += '<td class="l" title="KNB · KNB khóa · lượng (vạn)">' + (x.knb != null || x.luong != null ? '<b>' + num(x.knb) + '</b> · 🔒 ' + num(x.knbk) + (x.luong != null ? ' · ' + num(x.luong) + ' vạn' : '') : '—') + '</td>';
+      var qN = quyToday(i); h += '<td>' + (qN ? '<span class="b ok" title="Số lần nhặt đồ quý hôm nay (Hoàng Kim / Đồ phổ / đồ đặc biệt)">⭐ ' + qN + '</span>' : '<span class="hint">0</span>') + '</td>';
       h += '<td>' + (x.mailOn ? yn(x.mailDone, '✔ Đã gửi', '✘ Chưa') : badge('off', '—')) + '</td>';
       h += '<td class="act" title="' + esc(d.actionStatus || '') + '">' + esc((d.actionStatus || '').replace(/^🤖\s*/, '').slice(0, 70)) + '</td>';
       h += '<td>' + ago(tl.t) + '</td></tr>';
       rows.push(h);
     });
     p.innerHTML = '<div class="ovsum"><div class="card">Đang mở<br><b>' + openN + '</b> / ' + S.config.accounts.length + '</div><div class="card">Auto đang bật<br><b>' + autoN + '</b></div></div>' +
-      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Màn hình</th><th>Auto</th><th>Cấp</th><th class="l">Đang ở / làm gì</th><th title="Tầng tháp cao nhất đã thấy · số tầng leo được trong ngày (tính từ tầng cuối hôm qua)">Tháp (tầng)</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
+      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Màn hình</th><th>Auto</th><th>Cấp</th><th title="Kinh nghiệm mỗi giờ">KN/giờ</th><th class="l">Đang ở / làm gì</th><th title="Tầng tháp cao nhất đã thấy · số tầng leo được trong ngày (tính từ tầng cuối hôm qua)">Tháp (tầng)</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th class="l">KNB · khóa · Lượng</th><th title="Đồ quý nhặt hôm nay">Đồ quý</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
         '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
       '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
     var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
@@ -651,7 +715,7 @@
   function refresh() {
     return API.getState().then(function (st) {
       if (!st) return;
-      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.appVer = st.appVer || ''; S.build = st.build || 0; S.logs = st.logs || []; S.tele = st.tele || {}; S.notices = st.notices || []; if (S.noticeSeen == null) S.noticeSeen = Date.now();
+      S.config = st.config; S.running = st.running; S.hidden = st.hidden; S.hotkeyOk = st.hotkeyOk; S.ver = st.ver; S.appVer = st.appVer || ''; S.build = st.build || 0; S.logs = st.logs || []; S.tele = st.tele || {}; S.notices = st.notices || []; if (S.noticeSeen == null) S.noticeSeen = Date.now(); if (!S.notiBase) { S.notiBase = +lsGet('vlm_noti_base', 0) || 0; if (!S.notiBase) { S.notiBase = Date.now() - 1; lsSet('vlm_noti_base', S.notiBase); } }
       if (!S.dcFilled) { S.dcFilled = true; try { window.__dcFill && window.__dcFill(); } catch (e) {} }
       renderAll();
     });
@@ -663,8 +727,8 @@
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
     API.onLog(addLog);
-    API.onNotice(function (r) { S.notices = S.notices || []; S.notices.unshift(r); if (S.notices.length > 100) S.notices.length = 100; if (S.tab === 'not') { S.noticeSeen = Date.now(); renderNotices(); } else updNBadge(); });
-    $('#notClear').onclick = function () { S.notices = []; API.clearNotices(); renderNotices(); };
+    API.onNotice(function (r) { S.notices = S.notices || []; S.notices.unshift(r); if (S.notices.length > 100) S.notices.length = 100; if (S.tab === 'not') renderNotices(); else updNBadge(); });
+    $('#notClear').onclick = function () { S.notices = []; NS.read = []; lsSet('vlm_noti_read', '[]'); API.clearNotices(); renderNotices(); };
     (function () {
       // S.config chi co sau refresh(): dien o Discord khi da co du lieu, khong doc S.config o day
       window.__dcFill = function () { var dc = (S.config && S.config.discord) || {}; $('#dcOn').checked = !!dc.on; $('#dcUrl').value = dc.url || ''; };

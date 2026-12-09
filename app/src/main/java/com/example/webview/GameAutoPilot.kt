@@ -592,7 +592,7 @@ class GameAutoPilot(
         private const val TICK_MS = 25_000L
         private const val FULL_EVERY = 5L
         private const val SWEEP_7M_MS = 7L * 60L * 1000L
-        const val SCRIPT_VER = "vlmauto-218"
+        const val SCRIPT_VER = "vlmauto-219"
         const val KNB_NGAY_MAX = 1000
         const val EV_DHB_MAX = 1
         const val EV_HB_MAX = 3
@@ -1274,6 +1274,18 @@ class GameAutoPilot(
           tower: !!(I.tower || (typeof isInTowerNow === 'function' && isInTowerNow())), onlyTower: !!A.cfg.thapNeDon, sat: !!I.sat, stage: ''
         };
         try { var stg0 = document.getElementById('stageLbl'); if (stg0) payload.x.stage = String(stg0.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40); } catch (eSt) {}
+        // 09/12: them so lieu tu cong trang thai game (A.st: xph = kinh nghiem/gio, xpp = %, luong = van) + du lieu H5 (CHI PC) cho bang Tong quan
+        try {
+          var st9 = (A.st && Date.now() - (A.stT || 0) < 60000) ? A.st : null;
+          if (st9) {
+            if (typeof st9.xph === 'number') payload.x.xph = st9.xph;
+            if (typeof st9.xpp === 'number') payload.x.xpp = st9.xpp;
+            if (payload.x.luong == null && typeof st9.luong === 'number') payload.x.luong = st9.luong;
+            if (payload.x.knb == null && typeof st9.knb === 'number') payload.x.knb = st9.knb;
+            if (payload.x.knbk == null && typeof st9.knbk === 'number') payload.x.knbk = st9.knbk;
+          }
+          if (window.__vlmPcApp) { var h9 = h5Snap(); if (h9) { payload.x.pbCon = h9.pbCon; payload.x.pbMax = h9.pbMax; payload.x.tui = h9.tui; if (payload.x.knb == null && h9.knb >= 0) payload.x.knb = h9.knb; if (payload.x.knbk == null && h9.knbk >= 0) payload.x.knbk = h9.knbk; } }
+        } catch (eX9) {}
       } catch (eX) {}
       window.AndroidBridge.onLiveTelemetry(TAB, JSON.stringify(payload));
     } catch (eTel) {}
